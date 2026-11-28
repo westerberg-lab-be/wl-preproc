@@ -29,7 +29,7 @@ correction through, deliberately, and keeps every file already built honest abou
 their ids, canonicals, groups and files; every activation it does change is marked, never silently rebuilt; a request
 built from a listing older than the correction is refused.
 
-**Non-goals.** Correcting a built file in place. Reopening anything but positions (runs, marks and the nickname
+**Non-goals.** Correcting a built file's data in place (only its description, §4.3). Reopening anything but positions (runs, marks and the nickname
 already reach files only by a replacement). Running sorts (Phase 2b).
 
 **Anti-goals.** A montage id that points at a different montage than it did when a request named it. A file that is
@@ -68,7 +68,13 @@ then matches the result to what is stored:
 - **Shared groups follow the same rule** (unchanged when serial, insertion number, montage ids after matching,
   electrodes and sortable runs all equal), with never-reused `group_id`s.
 - `PlacedPosition` rows are replaced, and `ephys.link_insertions` relinks on that pass, as for any position change.
-- After the pass the session is fixed again: a further change needs another reopen.
+- **The matching, retiring and new ids happen only when the re-derivation reaches `placed` or `not_needed`.** A reopen
+  whose correction is itself ambiguous (an edge touching two gaps, a named gap its time does not touch, overlapping
+  positions of one serial) leaves the stored montages and groups untouched and unlisted, lists `positions_status`
+  `ambiguous` with its flags, and **keeps the session open**: further `PUT /positions` at higher seqs are accepted
+  without `reopen`, latest wins, as before a first request, until a pass places it. Requests are refused meanwhile
+  (the status is not `placed` or `not_needed`). *(The builder check's question 1; my call.)*
+- After the pass that places it, the session is fixed again: a further change needs another reopen.
 
 ### 4.3 What a retired montage or group does to its activations
 
@@ -78,6 +84,14 @@ then matches the result to what is stored:
   is null here. The file stays where it is, readable (the requester's choice).
 - Nothing new may name a retired montage or group (a `422` naming the reopen's seq).
 - New canonicals for the new montages are fired by wl.works, as any canonical is; this host builds nothing unasked.
+- **An unchanged montage whose shared groups changed** keeps its id and its file, but its canonical's description
+  names the groups touching it (montages spec §4.7). That sentence is **corrected in place**, through the existing
+  correction path subject corrections use (`nwb/correct.py`, an `NwbChange` of kind `corrected`), so the file names
+  the current groups; its data is untouched. *(The builder check's question 2; my call, following the subject
+  correction precedent rather than retiring every montage a changed group touches.)*
+- `superseded` `NwbChange` rows are written for every activation the correction supersedes, so `GET /nwb`'s cursor
+  carries the new marks (as `note_superseded` does for a replacement). An activation of a retired montage that was
+  never built is not built.
 
 ### 4.4 What `GET /sessions` lists
 
@@ -90,8 +104,16 @@ then matches the result to what is stored:
 ### 4.5 A request names the positions it was built from
 
 Every `POST /jobs` request for a session with stored positions carries **`selection.positions_seq`**, the
-`positions_seq` of the listing it was built from. It must equal the derivation's seq; otherwise a `422` (send it
-again from a fresh `GET /sessions`). This closes our known minor M3 (a frozen request naming a montage id after a
+`positions_seq` of the listing it was built from. The derivation stores both the seq its montages were **derived
+from** and the latest seq a same-set `PUT` recorded (the listed `positions_seq`, which wl.works' Confirm gate
+compares). A request is accepted when its seq lies **between the two, inclusive**: the montages did not change over
+that range, so a same-set send does not refuse a request built a moment before it. Otherwise a `422` (send it again
+from a fresh `GET /sessions`). *(The builder check's question 3; my call.)*
+- **A same-set `PUT` records no seq while a reopen awaits its pass**, so the reopen's trigger (its seq above the
+  derivation's) cannot be overtaken.
+- **An honest retry is answered first.** A request whose idempotency key and content match an accepted one gets its
+  stored answer before any of these checks, so a request accepted before a reopen and retried after it is not
+  refused. *(The builder check's question 4; my call: an idempotency key's answer never changes.)* This closes our known minor M3 (a frozen request naming a montage id after a
 re-derivation) for reopens and for the window before the first acceptance alike. A session with no stored positions
 (no ephys) sends null.
 
