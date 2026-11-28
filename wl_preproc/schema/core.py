@@ -33,8 +33,10 @@ class Montage(dj.Manual):
     # selection; the grain of unit identity. Derived here, by the daemon's
     # montage stage (`montage/stage.py`), from wl.works' probe positions and
     # the probe census; never sent (design spec 2026-11-24-montages-design.md
-    # section 4.3). Numbered 1, 2, ... by first run, and fixed once the
-    # session's first request is accepted. Its runs are not stored: they are
+    # section 4.3). Numbered 1, 2, ... by first run when first derived, and fixed
+    # once the session's first request is accepted; a later positions reopen
+    # keeps an unchanged montage's id and gives a new one an id never used
+    # (reopen-positions plan D7, D8). Its runs are not stored: they are
     # the runs whose start lies in [start_s, end_s).
     # Key: (subject, session_datetime, montage_id).
     -> pipeline.Session

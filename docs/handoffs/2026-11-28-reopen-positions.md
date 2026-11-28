@@ -24,7 +24,7 @@ By task, each with its commits.
 - **Task 3, the matching** (`abfa75d`). `montage/rematch.py`: an unchanged montage or group keeps its id, the rest
   take ids above every one the session ever used (D7, D8).
 - **Task 4, `PUT /positions`** (`f9feec6`). `reopen` after firing, the D5 table, the derivation's two seqs
-  (`derived_seq` and the listed `positions_seq`), `set_seq`, `request.PositionReopen`, `CodedRefusal`.
+  (`derived_seq` and the listed `positions_seq`), `set_seq`, `request.PositionSet.PositionReopen`, `CodedRefusal`.
 - **Task 5, the stage** (`1aedef8`, `c54fb10`). A session with a pending reopen is derived again, matched to what is
   stored, and placed or kept open; `core.RetiredMontage` and `core.RetiredGroup`; the 127 bound (D8, D9).
 - **Task 6, the listing** (`bcadc8a`). `reopening`, the retirement lists with their `activation_ids`, and `reopens`
@@ -101,7 +101,7 @@ The ledger holds the full wording of each. Copied from it.
 - Task 6: minor (deferred): retirement unit test covers placed/reopening only; `reopens: list[dict] = ()` annotation.
 - Task 7: minor (deferred): duplicated session string in _listed; dead `if derivation else None` branches; malformed check precedes the retry check (harmless).
 - Task 7: minor (deferred): the race test borrows tests.schema.test_request._raw_connection (a private helper of another module).
-- Task 8: minor (deferred): test_helpers' pre-existing pynwb UserWarning; schema/nwb.py NwbChange comment still says superseded only by a replacement.
+- Task 8: minor (deferred): test_helpers' pre-existing pynwb UserWarning.
 - Task 9: minor (deferred): historical montages spec/plan/handoff still quote the old sentence (history, superseded by the reopening spec §4.3).
 
 ## Carried to later parts
@@ -116,7 +116,7 @@ SUITE_RESULTS
 
 ## Deploy
 
-- **Development databases are rebuilt, never migrated.** New tables `request.PositionReopen`, `core.RetiredMontage`
+- **Development databases are rebuilt, never migrated.** New tables `request.PositionSet.PositionReopen`, `core.RetiredMontage`
   and `core.RetiredGroup`; new columns `PositionSet.set_seq`, `MontageDerivation.derived_seq`, and the flag's
   `probe_serial`, `insertion_number` and `edge`; `positions_status` takes `reopening`.
 - **`READ COMMITTED` needs `binlog_format` `ROW` or `MIXED`** where binary logging is on, as for the montages piece.

@@ -237,9 +237,11 @@ def write(session_key: dict, stored: StoredMontages) -> bool:
         if request.first_accepted_request(key) is not None:
             return False
         # Children before parents: `delete_quick` does not cascade, so a row something else still names stops it.
-        for table in (core.SharedGroup.SortableRun, core.SharedGroup.Member, core.SharedGroup,
-                      core.MontageSortableRun, core.MontageProbe, core.PlacedPosition, core.MontageDerivation.Flag,
-                      core.MontageDerivation, core.Montage):
+        # The retirement rows of a reopened session first (an operator's `wlpp delete --from-stage Request` leaves
+        # them), as they name the montages and groups below; with no accepted request nothing is retired any more.
+        for table in (core.RetiredGroup, core.RetiredMontage, core.SharedGroup.SortableRun, core.SharedGroup.Member,
+                      core.SharedGroup, core.MontageSortableRun, core.MontageProbe, core.PlacedPosition,
+                      core.MontageDerivation.Flag, core.MontageDerivation, core.Montage):
             (table & key).delete_quick()
 
         core.MontageDerivation.insert1({**key, "positions_status": stored.status,

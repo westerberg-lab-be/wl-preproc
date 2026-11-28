@@ -691,6 +691,32 @@ def test_after_the_placing_pass_a_change_needs_another_reopen(daemon_module, pre
     assert _seqs(key) == ("placed", 2, 2)
 
 
+def test_an_operators_delete_from_request_leaves_a_reopened_session_derivable(
+        daemon_module, prefix, tmp_path_factory):
+    """Final review M2: `wlpp delete --from-stage Request` on a reopened session removes its requests and their
+    activations, and leaves `RetiredMontage` and `RetiredGroup` (they name montages and groups, not requests).
+    With no accepted request the stage derives the session again through `write()`, which deletes montages and
+    groups: it deletes the retired rows first, or their foreign keys refuse it and the session fails every pass."""
+    from wl_preproc.schema import core, request
+
+    fired = reopen_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key = fired["key"]
+    assert _retired("RetiredMontage", key) == [(2, 2)] and _retired("RetiredGroup", key) == [(1, 2)]
+    keys = [{"idempotency_key": name} for name in
+            {*(request.Activation & key).to_arrays("request_key"), *(request.SharedActivation & key).to_arrays(
+                "request_key")}]
+    assert keys
+    (request.Request & keys).delete(prompt=False)
+    assert not request.Activation & key
+
+    _pass(daemon_module, prefix, key)  # derives from the stored set; a foreign key's refusal would be an error here
+
+    assert _seqs(key) == ("placed", 2, 2)
+    assert _retired("RetiredMontage", key) == [] and _retired("RetiredGroup", key) == []
+    ids = sorted(int(i) for i in (core.Montage & key).to_arrays("montage_id"))
+    assert ids and ids == list(range(ids[0], ids[0] + len(ids)))
+
+
 def test_two_corrections_before_the_pass_retire_at_the_latest_reopen(daemon_module, prefix, tmp_path_factory):
     """Review Focus 1: reopens at 2 and 3, then a plain set at 4, then one pass. It derives from seq 4's set,
     retires at seq 3 (D6), and places both reopens."""

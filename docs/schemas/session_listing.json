@@ -478,7 +478,7 @@
     },
     "ListedRetiredGroup": {
       "additionalProperties": false,
-      "description": "A shared group a reopen retired, and the activations built on it.",
+      "description": "A shared group a reopen retired, and every accepted activation the retirement superseded, built or not.",
       "properties": {
         "activation_ids": {
           "items": {
@@ -506,7 +506,7 @@
     },
     "ListedRetiredMontage": {
       "additionalProperties": false,
-      "description": "A montage a reopen retired, and the activations built on it (design\nspec `2026-11-28-reopen-positions-design.md`).",
+      "description": "A montage a reopen retired, and every accepted activation the retirement superseded, built or not (design\nspec `2026-11-28-reopen-positions-design.md`).",
       "properties": {
         "activation_ids": {
           "items": {

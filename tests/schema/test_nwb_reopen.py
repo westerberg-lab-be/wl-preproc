@@ -326,3 +326,16 @@ def test_a_retired_montages_invalid_file_survives_its_details_arriving(reopened,
     assert after and (after[0]["status"], after[0]["built_at"], after[0]["path"]) == (
         "invalid", before["built_at"], before["path"])
     assert Path(before["path"]).is_file()
+
+
+def test_a_reopened_session_passes_the_canonical_check_on_its_current_montages(reopened, prefix, monkeypatch):
+    """Final review I1: reclaim counts a session's CURRENT montages only. Montage 2, retired by the correction,
+    holds a canonical whose file is `invalid`; it must not block the session for good, while montages 1 and 3 have
+    their canonicals written and (as the publish stage would have left them) placed."""
+    from wl_preproc.archive.reclaim import _canonical_nwb
+    from wl_preproc.schema import core
+
+    key = reopened["key"]
+    assert (core.RetiredMontage & key).to_arrays("montage_id").tolist() == [2]
+    monkeypatch.setattr("wl_preproc.nwb.publish.current_placement", lambda activation: {"tier": "fast"})
+    assert _canonical_nwb(key, prefix) == (True, "")

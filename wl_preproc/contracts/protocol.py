@@ -874,7 +874,7 @@ class ListedSharedGroup(BaseModel):
 
 
 class ListedRetiredMontage(BaseModel):
-    """A montage a reopen retired, and the activations built on it (design
+    """A montage a reopen retired, and every accepted activation the retirement superseded, built or not (design
     spec `2026-11-28-reopen-positions-design.md`)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -885,7 +885,7 @@ class ListedRetiredMontage(BaseModel):
 
 
 class ListedRetiredGroup(BaseModel):
-    """A shared group a reopen retired, and the activations built on it."""
+    """A shared group a reopen retired, and every accepted activation the retirement superseded, built or not."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

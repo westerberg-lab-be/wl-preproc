@@ -794,7 +794,14 @@ def _locked_pending_reopens(session_key: dict) -> list[int]:
     """`request.pending_reopens`, read `FOR UPDATE` inside the caller's transaction, after the derivation's lock:
     the reopens committed before that lock was granted, which a plain read from the transaction's snapshot would not
     show. Called with the derivation's row held, so no `PUT /positions` writes these rows meanwhile, and the lock
-    order stays the derivation's row, then `PositionSet`'s."""
+    order stays the derivation's row, then `PositionSet`'s.
+
+    The lock is range-shaped (a restriction on the session and `placed_at IS NULL`, not one primary key), which is
+    safe here for three reasons. The one inserter, `put_positions`, runs under the responder's process lock and
+    after the derivation lock this caller already holds, so no insert waits on a gap this read locks while
+    holding something this transaction needs. The montage stage only updates these rows, by primary key (it sets
+    `placed_at`), and does so under the same derivation lock. And no other reader takes a lock on them. So the
+    range lock can neither deadlock with an insert nor with an update."""
     import datajoint as dj
 
     key = {name: session_key[name] for name in ("subject", "session_datetime")}

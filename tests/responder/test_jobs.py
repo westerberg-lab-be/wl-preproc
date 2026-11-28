@@ -1841,6 +1841,30 @@ def test_a_retry_is_answered_before_the_checks(daemon_module, prefix, tmp_path_f
         "rebuild the request from a fresh GET /sessions")
 
 
+def test_a_shared_request_retried_after_its_group_is_retired_gets_its_stored_answer(
+        daemon_module, prefix, tmp_path_factory):
+    """Final review M6, D12: a shared request accepted before the reopen, whose group the correction retired, sent
+    again under its key with the payload it was accepted with (seq 1) gets its stored answer, as a retried
+    montage request does, though its group is retired and its seq is out of range."""
+    from tests.positions import fired_moved_probe, reopen_serial_moved
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import core
+    from wl_preproc.schema import request as schema_request
+
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key, subject = fired["key"], fired["key"]["subject"]
+    request = _group_request(key, f"{subject}-shared-1")
+    answer = accept(request, prefix=prefix)
+    assert answer == {**key, "group_id": 1, "activation_id": 0}
+    reopen_serial_moved(daemon_module, prefix, fired)
+    assert (core.RetiredGroup & key).to_arrays("group_id").tolist() == [1]
+    assert listed_seq(key) == 2
+
+    shared = len(schema_request.SharedActivation & key)
+    assert accept(request, prefix=prefix) == answer
+    assert len(schema_request.SharedActivation & key) == shared
+
+
 def test_a_retry_answer_never_changes_across_a_replacement(landed_session, prefix, monkeypatch):
     """The 2b final review's M2, kept through `answered`: once a replacement exists, the first canonical's key
     answers with the montage's current canonical, and the replacement's key with the replacement, before
