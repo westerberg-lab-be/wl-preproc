@@ -29,7 +29,7 @@ correction through, deliberately, and keeps every file already built honest abou
 their ids, canonicals, groups and files; every activation it does change is marked, never silently rebuilt; a request
 built from a listing older than the correction is refused.
 
-**Non-goals.** Correcting a built file's data in place (only its description, §4.3). Reopening anything but positions (runs, marks and the nickname
+**Non-goals.** Correcting a built file in place. Reopening anything but positions (runs, marks and the nickname
 already reach files only by a replacement). Running sorts (Phase 2b).
 
 **Anti-goals.** A montage id that points at a different montage than it did when a request named it. A file that is
@@ -93,11 +93,13 @@ then matches the result to what is stored:
   only moves on), and `"positions_reopening"` (a reopen awaits its pass, or left the session ambiguous: passing).
   Existing `422`s are unchanged.
 - New canonicals for the new montages are fired by wl.works, as any canonical is; this host builds nothing unasked.
-- **An unchanged montage whose shared groups changed** keeps its id and its file, but its canonical's description
-  names the groups touching it (montages spec §4.7). That sentence is **corrected in place**, through the existing
-  correction path subject corrections use (`nwb/correct.py`, an `NwbChange` of kind `corrected`), so the file names
-  the current groups; its data is untouched. *(The builder check's question 2; my call, following the subject
-  correction precedent rather than retiring every montage a changed group touches.)*
+- **A canonical's description no longer names shared groups by id.** The montages piece's sentence (montages spec
+  §4.7: "group G (probe S, montages …, N electrodes)") would go false for an unchanged montage whose groups a
+  correction retires, and the file's description is written once and checksummed, so correcting it would need a new
+  correction path. Instead the sentence becomes one no reopen can falsify: "Electrodes it shares with other montages
+  at one position are also sorted across those montages, in shared-group files that name the montages they span."
+  *(The plan's finding; my call, reversing my own §4.7 call: no real file carries the old sentence, since no lab host
+  has run the pipeline.)*
 - `superseded` `NwbChange` rows are written for every activation the correction supersedes, so `GET /nwb`'s cursor
   carries the new marks (as `note_superseded` does for a replacement). An activation of a retired montage that was
   never built is not built.
