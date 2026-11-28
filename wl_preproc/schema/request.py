@@ -891,6 +891,17 @@ def is_superseded(key: dict) -> bool:
     return superseded_by(key) is not None
 
 
+def retired_by(key: dict) -> int | None:
+    """The `positions_seq` of the reopen that retired this activation's
+    montage (`core.RetiredMontage`), or None while the montage is current
+    (reopen-positions spec 2026-11-28 section 4.3; plan decision D13). An
+    activation of a retired montage is superseded by that correction and is
+    never built."""
+    montage = {k: key[k] for k in ("subject", "session_datetime", "montage_id")}
+    rows = (core.RetiredMontage & montage).to_dicts()
+    return int(rows[0]["positions_seq"]) if rows else None
+
+
 # How long a replacement waits for its montage's lock before failing
 # retryably. A module constant so a test can make it 0.
 # How long a replacement waits for its montage's lock before failing

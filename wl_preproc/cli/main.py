@@ -787,6 +787,13 @@ def main(argv: list[str] | None = None) -> int:
                 if successor is not None:
                     print(f"superseded by activation {successor}: a superseded activation is not built")
                     return 1
+                # As the stage never builds one (reopen-positions spec
+                # 2026-11-28 section 4.3; plan decision D13).
+                retired = request_schema.retired_by(key)
+                if retired is not None:
+                    print(f"retired by the positions correction at seq {retired}: an activation of a retired "
+                          "montage is not built")
+                    return 1
                 # As the daemon's stage skips them: a freed session's files are gone
                 # from scratch, and another session may have landed at its path.
                 if {"subject": args.subject, "session_datetime": args.session_datetime} in scratch.currently_freed(
