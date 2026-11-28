@@ -4,7 +4,8 @@
 A montage is one position and one channel selection per probe, session-wide. Each position's two edges are placed in
 gaps between runs (`edges.place`); the montages are cut at the gaps where a probe changes position (a `moved` end, or
 the start of a serial's position that is not its first) and where a probe's selection changes (D6). A first insertion
-and a last withdrawal split nothing (wl.works' P11).
+and a last withdrawal split nothing (wl.works' P11). A position that covers no measured run splits nothing and is no serial's
+first (the requester's answer 21).
 
 Gaps are indexed 0..n as in `edges`. A position placed from gap `s` to gap `e` covers the runs at indices `s..e-1`.
 """
@@ -56,6 +57,7 @@ class DerivationInput:
     census_complete: bool
     selections: Mapping[tuple[int, str], RunSelection]  # (run_number, serial), only where a placed segment covers it
     recorded_serials: frozenset[str]
+    set_seq: int | None = None  # PositionSet.set_seq; None with no positions
 
 
 @dataclass(frozen=True)
@@ -89,10 +91,17 @@ class Derivation:
     montages: tuple[DerivedMontage, ...]
     placed: tuple[PlacedPosition, ...]
     flags: tuple[dict, ...]  # the listing's `_flag` shape
+    derived_seq: int | None = None  # echoes DerivationInput.set_seq at every status
 
 
-def _flag(code: str, message: str, run_number: int | None = None) -> dict:
-    return {"code": code, "message": message, "run_number": run_number, "block_number": None, "segment_id": None}
+def _flag(
+    code: str, message: str, run_number: int | None = None, *,
+    serial: str | None = None, insertion_number: int | None = None, edge: Literal["start", "end"] | None = None,
+) -> dict:
+    return {
+        "code": code, "message": message, "run_number": run_number, "block_number": None, "segment_id": None,
+        "serial": serial, "insertion_number": insertion_number, "edge": edge,
+    }
 
 
 @dataclass(frozen=True)
@@ -127,6 +136,8 @@ def _place_edge(
     """The edge's gap (None when it cannot be placed) and the run an `inside` edge leaves out."""
     field = "inserted_after_run" if edge == "insertion" else "ended_after_run"
     runs = facts.runs
+    at_edge = {"serial": p.serial, "insertion_number": p.insertion_number,
+               "edge": "start" if edge == "insertion" else "end"}
     who = f"probe {p.serial}'s {edge} (insertion {p.insertion_number})"
     lo, hi = window(at, facts.t0, widen_for(facts.t0_source))
     placement = place(lo, hi, runs, named_after_run=named)
@@ -139,23 +150,26 @@ def _place_edge(
             "position_edge_inside_run",
             f"{who} falls inside run {r}: it is placed after run {r}, and run {r} is sorted for probe {p.serial} on "
             f"neither side",
-            run_number=r))
+            run_number=r, **at_edge))
         return placement.gap, r
     if placement.kind == "ambiguous":
         where = " or ".join(gap_name(g, runs) for g in placement.candidates)
         flags.append(_flag(
             "position_edge_ambiguous",
-            f"{who} at {when} could lie {where}: name the gap with {field}; no montage is listed until then"))
+            f"{who} at {when} could lie {where}: name the gap with {field}; no montage is listed until then",
+            **at_edge))
     elif placement.kind == "unfit":
         flags.append(_flag(
             "position_edge_ambiguous",
             f"{who} at {when} names the gap {gap_name(placement.gap, runs)} in {field}, which its time does not touch; "
-            f"no montage is listed until the name or the time is corrected"))
+            f"no montage is listed until the name or the time is corrected",
+            **at_edge))
     else:  # unknown_run
         flags.append(_flag(
             "position_edge_ambiguous",
             f"{who} names run {placement.run_number} in {field}, which is not a measured run of this session; no "
-            f"montage is listed until it names one"))
+            f"montage is listed until it names one",
+            **at_edge))
     return None, None
 
 
@@ -188,7 +202,8 @@ def _place_positions(facts: DerivationInput, flags: list[dict]) -> list[_Placed]
                 "position_edge_ambiguous",
                 f"probe {a.position.serial}'s insertion {a.position.insertion_number} ends "
                 f"{gap_name(a.end_gap, facts.runs)}, before it starts {gap_name(a.start_gap, facts.runs)}; no montage "
-                f"is listed until its gaps are named"))
+                f"is listed until its gaps are named",
+                serial=a.position.serial, insertion_number=a.position.insertion_number))
         for b in placed[i + 1:]:
             if b.position.serial == a.position.serial and b.start_gap < a.end_gap:
                 contradicted = True
@@ -196,7 +211,8 @@ def _place_positions(facts: DerivationInput, flags: list[dict]) -> list[_Placed]
                     "position_edge_ambiguous",
                     f"probe {a.position.serial}'s insertions {a.position.insertion_number} and "
                     f"{b.position.insertion_number} overlap once placed between runs; no montage is listed until their "
-                    f"gaps are named"))
+                    f"gaps are named",
+                    serial=a.position.serial, insertion_number=a.position.insertion_number))
     return None if unplaced or contradicted else placed
 
 
@@ -208,6 +224,8 @@ def _splits(facts: DerivationInput, placed: list[_Placed]) -> tuple[set[int], se
     cuts: set[int] = set()
     seen: set[str] = set()
     for pl in placed:  # in wall order per serial
+        if pl.start_gap >= pl.end_gap:
+            continue  # covers no measured run (answer 21): it splits nothing and is no serial's first
         if pl.position.end_kind == "moved":
             cuts.add(pl.end_gap)
         if pl.position.serial in seen:
@@ -249,9 +267,9 @@ def _probe(
 def derive(facts: DerivationInput) -> Derivation:
     seq = facts.positions_seq
     if not facts.has_ephys:
-        return Derivation("not_needed", seq, _one_montage(facts.runs), (), ())
+        return Derivation("not_needed", seq, _one_montage(facts.runs), (), (), facts.set_seq)
     if facts.positions is None or facts.t0 is None or not facts.census_complete or not facts.runs:
-        return Derivation("waiting", seq, (), (), ())
+        return Derivation("waiting", seq, (), (), (), facts.set_seq)
 
     runs = facts.runs
     n = len(runs)
@@ -261,9 +279,10 @@ def derive(facts: DerivationInput) -> Derivation:
     flags.extend(_flag(
         "probe_without_position",
         f"probe {serial} is recorded, and no position from wl.works names it: its runs are sortable in no montage, and "
-        f"its area is unknown") for serial in sorted(facts.recorded_serials - named))
+        f"its area is unknown",
+        serial=serial) for serial in sorted(facts.recorded_serials - named))
     if placed is None:
-        return Derivation("ambiguous", seq, (), (), tuple(flags))
+        return Derivation("ambiguous", seq, (), (), tuple(flags), facts.set_seq)
 
     cuts, changed_inside = _splits(facts, placed)
     bounds = [0, *sorted(cuts), n]
@@ -283,4 +302,4 @@ def derive(facts: DerivationInput) -> Derivation:
         PlacedPosition(pl.position.serial, pl.position.insertion_number,
                        tuple(r.run_number for r in runs[pl.start_gap:pl.end_gap]))
         for pl in by_serial)
-    return Derivation("placed", seq, tuple(montages), placed_out, tuple(flags))
+    return Derivation("placed", seq, tuple(montages), placed_out, tuple(flags), facts.set_seq)

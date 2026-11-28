@@ -264,3 +264,58 @@ def test_a_probe_with_no_sortable_run_in_a_montage_is_listed_without_a_hash():
     d = derive(facts((pos(1, M(8, 50)),), selections, runs=RUNS[1:]))
     assert runs_of(d) == [(2,), (3,)]
     assert probes_of(d) == [(DerivedProbe("S1", 1, None, ()),), (DerivedProbe("S1", 1, "B", (3,)),)]
+
+
+def _flag_keys(d):
+    return [(f["serial"], f["insertion_number"], f["edge"]) for f in d.flags]
+
+
+def test_a_position_over_no_run_splits_nothing():
+    positions = (
+        pos(1, M(8, 50)),
+        pos(1, S(9, 5, 30), S(9, 6, 10), "moved", serial="S2"),
+        pos(2, S(9, 7, 30), serial="S2"),
+    )
+    selections = {(r.run_number, "S1"): RunSelection("A", "A", False) for r in RUNS}
+    selections[(3, "S2")] = RunSelection("B", "B", False)
+    d = derive(facts(positions, selections, recorded_serials=frozenset({"S1", "S2"})))
+    assert d.status == "placed"
+    assert d.montages == (DerivedMontage(1, 0.0, 800.0, (1, 2, 3), (
+        DerivedProbe("S1", 1, "A", (1, 2, 3)), DerivedProbe("S2", 2, "B", (3,)))),)
+    assert d.placed == (PlacedPosition("S1", 1, (1, 2, 3)), PlacedPosition("S2", 1, ()), PlacedPosition("S2", 2, (3,)))
+
+
+def test_a_position_over_no_run_is_not_its_serials_first():
+    positions = (pos(1, M(8, 50), M(8, 52), "withdrawn"), pos(2, S(9, 5, 30)))
+    d = derive(facts(positions))
+    assert d.status == "placed"
+    assert d.montages == (DerivedMontage(1, 0.0, 800.0, (1, 2, 3), (DerivedProbe("S1", 2, "A", (2, 3)),)),)
+
+
+def test_an_edge_flag_names_its_position_and_edge():
+    d = derive(facts(AMBIGUOUS, t0_source="manifest"))
+    assert _flag_keys(d) == [("S1", 1, "end"), ("S1", 2, "start")]
+
+
+def test_a_flag_about_two_positions_names_the_first():
+    named = (replace(AMBIGUOUS[0], ended_after_run=2), replace(AMBIGUOUS[1], inserted_after_run=1))
+    d = derive(facts(named, t0_source="manifest"))
+    assert _flag_keys(d) == [("S1", 1, None)]
+    assert "insertions 1 and 2" in d.flags[0]["message"]
+
+
+def test_a_position_that_ends_before_it_starts_names_itself():
+    one = (pos(1, M(9, 7), M(9, 7), "withdrawn", inserted_after_run=2, ended_after_run=1),)
+    assert _flag_keys(derive(facts(one, t0_source="manifest"))) == [("S1", 1, None)]
+
+
+def test_a_probe_without_a_position_is_named_by_serial():
+    d = derive(facts(MOVE, recorded_serials=frozenset({"S1", "S2"})))
+    assert _flag_keys(d) == [("S2", None, None)]
+
+
+@pytest.mark.parametrize("status_facts", [{}, {"census_complete": False}])
+def test_the_set_seq_is_echoed_as_the_derived_seq(status_facts):
+    d = derive(facts(MOVE, set_seq=3, positions_seq=5, **status_facts))
+    assert d.status == ("placed" if not status_facts else "waiting")
+    assert (d.derived_seq, d.positions_seq) == (3, 5)
