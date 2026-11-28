@@ -686,9 +686,10 @@ carries one of these notes where the file cannot place it or join it:
   an Intan (RHS) session, which names no probe, *probe `S` (insertion `N`) is listed from wl.works' report
   alone: no SpikeGLX recording names it, and an Intan (RHS) header does not name its probe*.
 
-A **canonical's** session description (the file's `description` text) also names the shared groups its montage belongs to: *Electrodes it
-shares with other montages are sorted in shared groups: group `G` (probe `S`, montages `A, B`, `K` electrodes)*,
-with *every channel* where the group's electrodes are not listed. The file itself holds only its own montage's
+A **canonical's** session description (the file's `description` text) ends, when a shared group touches its montage, with one fixed
+sentence that names no group by id: *Electrodes it shares with other montages at one position are also sorted across those
+montages, in shared-group files that name the montages they span.* A reopen can retire a group, and a built file is written once.
+The file itself holds only its own montage's
 runs; a shared group's sort, and its file, wait for sorting (see the `shared` role under `POST /jobs`).
 
 ## `PUT /nwb/active`

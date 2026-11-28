@@ -528,15 +528,17 @@ def test_a_recorded_probe_without_a_position_is_unknown_and_says_why(daemon_modu
         f"probe {c} is named by no position from wl.works, so its insertion and area are unknown"]
 
 
-def _shared_sentence(*groups):
-    return " Electrodes it shares with other montages are sorted in shared groups: " + "; ".join(groups) + "."
+def _shared_sentence():
+    return (" Electrodes it shares with other montages at one position are also sorted across those montages,"
+            " in shared-group files that name the montages they span.")
 
 
 def test_a_canonical_names_the_shared_groups_over_its_montage(daemon_module, prefix, tmp_path_factory):
-    """Section 4.7 and plan decision D16: `other` moves after run 1, so the
+    """Reopening spec section 4.3 and plan decision D14 (reversing montages
+    section 4.7): `other` moves after run 1, so the
     stationary probe's four electrodes are shared by montages 1 and 2, in
-    group 1. Each canonical's description names it, last; a derivative's
-    does not."""
+    group 1. Each canonical's description ends with the one fixed sentence, and
+    names no group by id; a derivative's has none."""
     from wl_preproc.nwb.gather import gather
 
     serial, other = new_serial(), new_serial()
@@ -547,12 +549,13 @@ def test_a_canonical_names_the_shared_groups_over_its_montage(daemon_module, pre
         _position(serial, 1, before_t0(key)),
         _position(other, 2, before_t0(key), ended_at=before_t0(key, 0), end_kind="moved", ended_after_run=1),
         _position(other, 3, before_t0(key, 0), inserted_after_run=1)])
-    sentence = _shared_sentence(f"group 1 (probe {serial}, montages 1, 2, 4 electrodes)")
+    sentence = _shared_sentence()
 
     for montage_id in (1, 2):
         data = gather(_canonical(daemon_module, prefix, key, f"{key['subject']}-m{montage_id}", [],
                                  montage_id=montage_id))
         assert data.session["description"].endswith(sentence), data.session["description"]
+        assert "group 1" not in data.session["description"]
     derivative = gather(_canonical(daemon_module, prefix, key, f"{key['subject']}-d1", [], run_numbers=[1]))
     assert "shared groups" not in derivative.session["description"]
 
@@ -574,5 +577,5 @@ def test_a_group_of_a_probe_with_no_channel_map_shares_every_channel(daemon_modu
 
     data = gather(_canonical(daemon_module, prefix, key, f"{key['subject']}-m1", []))
 
-    assert data.session["description"].endswith(
-        _shared_sentence("group 1 (probe R-a, montages 1, 2, every channel)")), data.session["description"]
+    assert data.session["description"].endswith(_shared_sentence()), data.session["description"]
+    assert "group 1" not in data.session["description"]

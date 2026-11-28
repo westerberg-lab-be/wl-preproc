@@ -272,6 +272,22 @@ def test_no_reason_reaches_the_file(reopened, noted, prefix):
         assert _REASON not in repr(listed[_tuple(activation)])
 
 
+def test_a_kept_canonicals_file_stays_true_after_the_correction(reopened, noted, prefix):
+    """Spec section 4.3, amended (D14): montage 1's canonical, built while
+    group 1 touched it, ends its description with the fixed sentence, which
+    names no group. The reopen retires group 1 and keeps the file: no new
+    change, and no superseded mark."""
+    from wl_preproc.schema import nwb as nwb_schema
+    from tests.schema.test_nwb_probes import _shared_sentence
+
+    kept = reopened["canonicals"][1]
+    path = (nwb_schema.NwbFile & kept).fetch1("path")
+    assert _holding(path, _shared_sentence().strip())
+    assert not _holding(path, "group 1")
+    assert not (nwb_schema.NwbChange & kept & f"change_seq > {reopened['cursor']}")
+    assert _listed(prefix)[_tuple(kept)]["superseded_by_positions_seq"] is None
+
+
 def _session(reopened) -> dict:
     return {"subject": reopened["key"]["subject"], "session_datetime": reopened["key"]["session_datetime"]}
 
