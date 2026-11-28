@@ -57,7 +57,7 @@ def _report(key, idempotency_key, probes, prefix):
     each sorting every run. A second one for the same montage returns the
     same activation, and its report is recorded all the same. Montage 0 is
     stored first with the probes' positions, as this host would list it (`tests/positions.py::seed_montage`)."""
-    from tests.positions import seed_montage
+    from tests.positions import listed_seq, seed_montage
     from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
     from wl_preproc.responder.jobs import accept
     from wl_preproc.schema import core
@@ -70,7 +70,8 @@ def _report(key, idempotency_key, probes, prefix):
     return accept(JobRequest(
         domain="neural", parameters={}, idempotency_key=idempotency_key,
         selection={"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC), "montage_id": 0,
-                   "probe_runs": {probe["serial"]: [run["run_number"] for run in runs] for probe in probes}},
+                   "probe_runs": {probe["serial"]: [run["run_number"] for run in runs] for probe in probes},
+                   "positions_seq": listed_seq(key)},
         metadata=MetadataBundle(runs=runs, probes=probes, experimenter="jw", subject=key["subject"], task_types=[]),
     ), prefix=prefix)
 

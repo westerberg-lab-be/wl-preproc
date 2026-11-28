@@ -55,6 +55,22 @@ def seed_montage(key: dict, montage: dict, probes: list[dict] = (), status: str 
                                     for probe in probes for run in probe["sortable_runs"]], skip_duplicates=True)
 
 
+def listed_seq(key: dict) -> int | None:
+    """The `positions_seq` the session's stored derivation lists (`GET /sessions`), which a request built from that
+    listing names in `selection.positions_seq` (reopen-positions spec section 4.5); None with no derivation, or one
+    derived with no positions. `key`'s `session_datetime` may be aware, or an ISO-8601 string, as a request carries
+    it."""
+    from wl_preproc.ingest import landing
+    from wl_preproc.schema import core
+
+    when = key["session_datetime"]
+    if isinstance(when, str):
+        when = datetime.datetime.fromisoformat(when)
+    session = {"subject": key["subject"], "session_datetime": landing.to_naive_utc(when)}
+    rows = (core.MontageDerivation & session).to_dicts()
+    return None if not rows or rows[0]["positions_seq"] is None else int(rows[0]["positions_seq"])
+
+
 def seed_group(key: dict, group: dict) -> None:
     """Store `group` ({group_id, serial, insertion_number, montage_ids, sortable_runs, and optionally
     electrode_config_hash, probe_type and n_electrodes}) for the session `key` as the montage stage would list it:
@@ -105,7 +121,8 @@ def passed(daemon, prefix: str, key: dict) -> dict:
 
 def job(key: dict, idempotency_key: str, montage_id: int, **selection):
     """wl.works' request naming `montage_id`, asserting every run, with no probes: a canonical, or with
-    `run_numbers` a derivative."""
+    `run_numbers` a derivative. It names the seq the session lists now (`listed_seq`) unless `selection` names
+    another."""
     from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
     from wl_preproc.schema import core
 
@@ -114,7 +131,7 @@ def job(key: dict, idempotency_key: str, montage_id: int, **selection):
     return JobRequest(
         domain="neural", parameters={}, idempotency_key=idempotency_key,
         selection={"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC),
-                   "montage_id": montage_id, **selection},
+                   "montage_id": montage_id, "positions_seq": listed_seq(key), **selection},
         metadata=MetadataBundle(runs=runs, probes=[], experimenter="jw", subject=key["subject"], task_types=[]))
 
 

@@ -30,13 +30,13 @@ def _request(key, idempotency_key, montage, runs, run_numbers=None):
     """wl.works' request naming `montage`, which is stored for the session first as this host would list it
     (`tests/positions.py::seed_montage`): call it after the session's last daemon pass before `accept()`. The
     session records no ephys, so the daemon derived it `not_needed`, and the derivation keeps that status."""
-    from tests.positions import seed_montage
+    from tests.positions import listed_seq, seed_montage
     from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
     from wl_preproc.schema import core
 
     seed_montage(key, montage, status=(core.MontageDerivation & key).fetch1("positions_status"))
     selection = {"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC),
-                 "montage_id": montage["montage_id"]}
+                 "montage_id": montage["montage_id"], "positions_seq": listed_seq(key)}
     if run_numbers is not None:
         selection["run_numbers"] = run_numbers
     return JobRequest(

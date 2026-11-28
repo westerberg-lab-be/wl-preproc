@@ -79,6 +79,7 @@ def _canonical(daemon_module, prefix, key, idempotency_key, probes, run_numbers=
     With `run_numbers`, a derivative over those runs instead. The montage is
     the stage's, from the session's stored positions: call `_positioned` (or
     `_position_each_probe`) first."""
+    from tests.positions import listed_seq
     from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
     from wl_preproc.montage.stored import read_stored
     from wl_preproc.responder.jobs import accept
@@ -94,7 +95,7 @@ def _canonical(daemon_module, prefix, key, idempotency_key, probes, run_numbers=
     activation = accept(JobRequest(
         domain="neural", parameters={}, idempotency_key=idempotency_key,
         selection={"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC),
-                   "montage_id": montage_id,
+                   "montage_id": montage_id, "positions_seq": listed_seq(key),
                    **({"probe_runs": every} if run_numbers is None else {"run_numbers": run_numbers})},
         metadata=MetadataBundle(
             blocks=[], runs=runs, probes=probes, experimenter="jw", subject=key["subject"], task_types=[],

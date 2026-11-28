@@ -1454,9 +1454,13 @@ def landed_session(dj_conn, prefix):
 
 
 def _real_job_payload(*, subject: str, session_datetime_iso: str, idempotency_key: str) -> dict:
+    """A request naming montage 0 and the seq the session lists (reopen-positions spec section 4.5)."""
+    from tests.positions import listed_seq
+
+    positions_seq = listed_seq({"subject": subject, "session_datetime": session_datetime_iso})
     return {
         "domain": "neural",
-        "selection": {"session_datetime": session_datetime_iso, "montage_id": 0},
+        "selection": {"session_datetime": session_datetime_iso, "montage_id": 0, "positions_seq": positions_seq},
         "parameters": {},
         "idempotency_key": idempotency_key,
         "metadata": {

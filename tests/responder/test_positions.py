@@ -6,7 +6,7 @@ import datetime
 
 import pytest
 
-from tests.positions import put, seed_group, seed_montage
+from tests.positions import listed_seq, put, seed_group, seed_montage
 
 _AT = datetime.datetime(2027, 6, 1, 9, 0)
 
@@ -146,7 +146,8 @@ def test_after_the_first_request_the_set_is_fixed(landed_session, prefix):
     put(key, _two(), seq=2, prefix=prefix)
     seed_montage(key, {"montage_id": 0, "start_s": 0.0, "end_s": 12.0})
     job = JobRequest(
-        domain="neural", selection={"session_datetime": _AT.replace(tzinfo=datetime.UTC), "montage_id": 0},
+        domain="neural", selection={"session_datetime": _AT.replace(tzinfo=datetime.UTC), "montage_id": 0,
+                                    "positions_seq": listed_seq(key)},
         parameters={}, idempotency_key="pstfixed-k1",
         metadata=MetadataBundle(
             runs=[{"run_number": n, "start_s": a, "end_s": b, "works_run_id": f"wr-{n}"}
@@ -185,7 +186,7 @@ def test_a_shared_request_also_fixes_the_set(landed_session, prefix):
     job = JobRequest(
         domain="neural", parameters={}, idempotency_key="pstshare-k1",
         selection={"role": "shared", "group_id": 1, "session_datetime": _AT,
-                   "probe_runs": {"19011110001": [1, 2]}},
+                   "probe_runs": {"19011110001": [1, 2]}, "positions_seq": listed_seq(key)},
         metadata=MetadataBundle(
             runs=[{"run_number": n, "start_s": a, "end_s": b, "works_run_id": f"wr-{n}"}
                   for n, a, b in ((1, 0.0, 4.0), (2, 5.0, 11.0))],
@@ -267,7 +268,8 @@ def _fire(key, prefix, idempotency_key: str) -> None:
 
     seed_montage(key, {"montage_id": 0, "start_s": 0.0, "end_s": 12.0})
     accept(JobRequest(
-        domain="neural", selection={"session_datetime": _AT.replace(tzinfo=datetime.UTC), "montage_id": 0},
+        domain="neural", selection={"session_datetime": _AT.replace(tzinfo=datetime.UTC), "montage_id": 0,
+                                    "positions_seq": listed_seq(key)},
         parameters={}, idempotency_key=idempotency_key,
         metadata=MetadataBundle(
             runs=[{"run_number": n, "start_s": a, "end_s": b, "works_run_id": f"wr-{n}"}

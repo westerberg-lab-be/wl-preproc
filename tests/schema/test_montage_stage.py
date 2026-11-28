@@ -17,8 +17,8 @@ import datetime
 import pytest
 
 from tests.identities import new_animal, new_serial
-from tests.positions import (before_t0, fired_moved_probe, job, land, moved_probe_positions, put, reopen_moved_probe,
-                             reopen_serial_moved)
+from tests.positions import (before_t0, fired_moved_probe, job, land, listed_seq, moved_probe_positions, put,
+                             reopen_moved_probe, reopen_serial_moved)
 from tests.schema.test_spikeglx_restart import RESTART
 
 _EPHYS = ("syncbox", "spikeglx")
@@ -246,7 +246,8 @@ def test_without_a_pending_reopen_a_fired_session_is_left_alone(daemon_module, p
              "works_run_id": f"wr-{row['run_number']}"} for row in _runs(key)]
     accept(JobRequest(
         domain="neural", parameters={}, idempotency_key=f"{key['subject']}-canonical",
-        selection={"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC), "montage_id": 1},
+        selection={"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC), "montage_id": 1,
+                   "positions_seq": listed_seq(key)},
         metadata=MetadataBundle(runs=runs, probes=[], experimenter="jw", subject=key["subject"], task_types=[]),
     ), prefix=prefix)
     assert request.first_accepted_request(key) == f"{key['subject']}-canonical"
@@ -339,7 +340,7 @@ def test_a_request_accepted_while_the_write_waits_for_its_lock_is_seen(daemon_mo
 
 
 def _job(key, idempotency_key: str, **selection):
-    """wl.works' request naming montage 1, asserting every run, with no probes."""
+    """wl.works' request naming montage 1, asserting every run, with no probes, and the seq the session lists."""
     from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
 
     runs = [{"run_number": row["run_number"], "start_s": row["run_start_time"], "end_s": row["run_stop_time"],
@@ -347,7 +348,7 @@ def _job(key, idempotency_key: str, **selection):
     return JobRequest(
         domain="neural", parameters={}, idempotency_key=idempotency_key,
         selection={"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC), "montage_id": 1,
-                   **selection},
+                   "positions_seq": listed_seq(key), **selection},
         metadata=MetadataBundle(runs=runs, probes=[], experimenter="jw", subject=key["subject"], task_types=[]))
 
 
@@ -374,7 +375,8 @@ def test_a_seq_recorded_alone_after_a_request_is_listed_and_requests_go_on(daemo
     assert (entry["positions_status"], entry["positions_seq"]) == ("placed", 2)
     derivative = accept(_job(key, f"{key['subject']}-k2", run_numbers=[1]), prefix=prefix)
     assert (request.Activation & derivative).fetch1("role") == "derivative"
-    assert accept(_job(key, f"{key['subject']}-k1"), prefix=prefix) == first
+    # The first request, retried as it was accepted: built from the listing at seq 1.
+    assert accept(_job(key, f"{key['subject']}-k1", positions_seq=1), prefix=prefix) == first
     # Nothing but the seq moved.
     after = _rows(key)
     assert [{k: v for k, v in row.items() if k != "positions_seq"} for row in after.pop("MontageDerivation")] == [

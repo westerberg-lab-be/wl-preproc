@@ -55,6 +55,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
+from typing import Literal
 
 import datajoint as dj
 
@@ -430,6 +431,82 @@ def _payload_differs(stored, given) -> bool:
         return pack(_canonicalise(stored)) != pack(_canonicalise(given))
 
 
+def _content_conflicts(
+    stored: dict,
+    *,
+    task_type: str,
+    origin: str,
+    payload: dict,
+    requested_by: str | None,
+    read_stored_payload: Callable[[dict], dict] | None = None,
+) -> list[str]:
+    """How the stored `Request` differs from the request given under its key: its task type, origin, requester and
+    payload, each named, or none. The content half of `_reject_key_reuse`, which `answered` shares: a request is a
+    retry only when this is empty."""
+    conflicts = []
+    if stored["task_type"] != task_type:
+        conflicts.append(f"task_type {stored['task_type']!r} vs {task_type!r}")
+    if stored["origin"] != origin:
+        conflicts.append(f"origin {stored['origin']!r} vs {origin!r}")
+    if stored["requested_by"] != requested_by:
+        conflicts.append(f"requested_by {stored['requested_by']!r} vs {requested_by!r}")
+    # `read_stored_payload` re-reads a payload recorded under an older contract as today's model would
+    # have dumped it, so a field added with a default since is not a difference. The caller owns the
+    # model; this module imports none.
+    stored_payload = stored["payload"] if read_stored_payload is None else read_stored_payload(stored["payload"])
+    if _payload_differs(stored_payload, payload):
+        conflicts.append("payload differs from the one already recorded")
+    return conflicts
+
+
+def answered(
+    idempotency_key: str,
+    *,
+    role: Literal["canonical", "derivative", "shared"],
+    target: dict,
+    task_type: str,
+    origin: str,
+    payload: dict,
+    requested_by: str | None,
+    run_numbers: list[int] | tuple[int, ...] = (),
+    supersedes: int | None = None,
+    read_stored_payload: Callable[[dict], dict] | None = None,
+) -> dict | None:
+    """The answer a retry under `idempotency_key` is given, or None when it is not a retry of a request on file
+    (reopen-positions spec section 4.5; plan decision D12). Read before any check, so a request accepted before a
+    reopen and sent again after it is answered, not refused: an idempotency key's answer never changes.
+
+    A retry is a `Request` under the key whose task type, origin, requester and payload match
+    (`_content_conflicts`, as `_reject_key_reuse` compares them). Its answer is the one `submit*()` gives it:
+    - a canonical (`supersedes` None): the current canonical of `target`, the montage (`current_canonical`; the 2b
+      final review's M2, kept), so the first key of a replaced canonical answers with its replacement;
+    - a replacement: the activation the key produced;
+    - a derivative: the activation of `target` with its `selection_hash` over `run_numbers`;
+    - a shared request: `target` group's `SharedActivation`.
+
+    None when the content differs or nothing is found: the caller goes on as for a new request, and key reuse is
+    still `_reject_key_reuse`'s `KeyReuseError` inside `submit*()`. It only reads, and writes nothing a retry would
+    write again."""
+    prior = (Request & {"idempotency_key": idempotency_key}).to_dicts()
+    if not prior or _content_conflicts(prior[0], task_type=task_type, origin=origin, payload=payload,
+                                       requested_by=requested_by, read_stored_payload=read_stored_payload):
+        return None
+    if role == "shared":
+        group = {k: target[k] for k in ("subject", "session_datetime", "group_id")}
+        rows = (SharedActivation & group).to_dicts()
+        return {k: rows[0][k] for k in SharedActivation.primary_key} if rows else None
+    montage = {k: target[k] for k in ("subject", "session_datetime", "montage_id")}
+    if role == "derivative":
+        rows = (Activation & {**montage, "selection_hash": selection_hash(task_type, run_numbers)}).to_dicts()
+    elif supersedes is None:
+        current = current_canonical(montage)
+        rows = [] if current is None else [current]
+    else:
+        rows = (Activation & {"request_key": idempotency_key}
+                & {**montage, "role": "canonical", "supersedes": int(supersedes)}).to_dicts()
+    return {k: rows[0][k] for k in Activation.primary_key} if rows else None
+
+
 def _reject_key_reuse(
     stored: dict,
     *,
@@ -500,19 +577,8 @@ def _reject_key_reuse(
     paragraph is inert for canonical submissions; it only fires when a caller
     (only `submit_derivative` does) asks for it.
     """
-    conflicts = []
-    if stored["task_type"] != task_type:
-        conflicts.append(f"task_type {stored['task_type']!r} vs {task_type!r}")
-    if stored["origin"] != origin:
-        conflicts.append(f"origin {stored['origin']!r} vs {origin!r}")
-    if stored["requested_by"] != requested_by:
-        conflicts.append(f"requested_by {stored['requested_by']!r} vs {requested_by!r}")
-    # `read_stored_payload` re-reads a payload recorded under an older contract as today's model would
-    # have dumped it, so a field added with a default since is not a difference. The caller owns the
-    # model; this module imports none.
-    stored_payload = stored["payload"] if read_stored_payload is None else read_stored_payload(stored["payload"])
-    if _payload_differs(stored_payload, payload):
-        conflicts.append("payload differs from the one already recorded")
+    conflicts = _content_conflicts(stored, task_type=task_type, origin=origin, payload=payload,
+                                   requested_by=requested_by, read_stored_payload=read_stored_payload)
 
     # .to_dicts(), not .keys(): keys() returns primary-key columns only, and
     # selection_key may now name a column outside the primary key --
