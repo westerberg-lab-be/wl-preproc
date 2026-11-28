@@ -74,6 +74,10 @@ then matches the result to what is stored:
   `ambiguous` with its flags, and **keeps the session open**: further `PUT /positions` at higher seqs are accepted
   without `reopen`, latest wins, as before a first request, until a pass places it. Requests are refused meanwhile
   (the status is not `placed` or `not_needed`). *(The builder check's question 1; my call.)*
+- **A reopen stays pending until a pass places it.** The stage's trigger is a pending reopen, not the latest seq:
+  positions stored at higher seqs without `reopen`, while a reopen is pending (before its pass, or after a pass left
+  it ambiguous), are accepted, latest wins, and the next pass derives from them. A pending reopen is cleared only by
+  the pass that places it. *(wl.works' questions 2 and 3, 2026-11-28.)*
 - After the pass that places it, the session is fixed again: a further change needs another reopen.
 
 ### 4.3 What a retired montage or group does to its activations
@@ -83,6 +87,11 @@ then matches the result to what is stored:
   `superseded_by_positions_seq: int | None`, the reopen's seq; `superseded_by` stays the same-montage replacement and
   is null here. The file stays where it is, readable (the requester's choice).
 - Nothing new may name a retired montage or group (a `422` naming the reopen's seq).
+- **The new `422`s carry a stable machine field**, `"code"`, beside `"error"`, so a sender that resends frozen
+  requests can tell a final refusal from a passing one (wl.works' question 1): `"montage_retired"` (names a retired
+  montage or group: final), `"positions_seq_out_of_range"` (§4.5: final once a reopen has placed, since the range
+  only moves on), and `"positions_reopening"` (a reopen awaits its pass, or left the session ambiguous: passing).
+  Existing `422`s are unchanged.
 - New canonicals for the new montages are fired by wl.works, as any canonical is; this host builds nothing unasked.
 - **An unchanged montage whose shared groups changed** keeps its id and its file, but its canonical's description
   names the groups touching it (montages spec §4.7). That sentence is **corrected in place**, through the existing
@@ -97,8 +106,10 @@ then matches the result to what is stored:
 
 - `positions_status` gains **`"reopening"`**: a reopen is stored and the next pass has not re-derived it. Montages
   and groups are null while it holds, as at `waiting`.
-- `SessionEntry` gains `retired_montages: list[{montage_id, positions_seq}]` and `retired_groups:
-  list[{group_id, positions_seq}]` (empty when none), and `reopens: list[{positions_seq, reason, at}]`, so wl.works
+- `SessionEntry` gains `retired_montages: list[{montage_id, positions_seq, activation_ids}]` and `retired_groups:
+  list[{group_id, positions_seq, activation_ids}]` (empty when none). `activation_ids` names every accepted
+  activation the retirement superseded, built or not, so an activation that was never built (and so has no `GET
+  /nwb` entry) is stated, not inferred (wl.works' question 4); and `reopens: list[{positions_seq, reason, at}]`, so wl.works
   shows which canonicals a correction superseded and why.
 
 ### 4.5 A request names the positions it was built from
