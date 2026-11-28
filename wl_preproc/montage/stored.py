@@ -36,6 +36,8 @@ class StoredMontages:
     groups: tuple[dict, ...]
     # Each {serial, insertion_number, start_s, end_s}, by insertion_number: `core.PlacedPosition`.
     placed: tuple[dict, ...] = ()
+    # The `PositionSet.set_seq` the montages came from, None with no positions (reopen plan D3).
+    derived_seq: int | None = None
 
 
 def _session(row: dict) -> tuple[str, datetime.datetime]:
@@ -105,8 +107,11 @@ def read_stored(keys: list[dict]) -> dict[tuple[str, datetime.datetime], StoredM
         stored[session] = StoredMontages(
             status=str(master["positions_status"]),
             positions_seq=_int(master["positions_seq"]),
+            derived_seq=_int(master["derived_seq"]),
             flags=tuple({"code": str(row["code"]), "message": str(row["message"]),
-                         "run_number": _int(row["run_number"]), "block_number": None, "segment_id": None}
+                         "run_number": _int(row["run_number"]), "block_number": None, "segment_id": None,
+                         "serial": _str(row["probe_serial"]), "insertion_number": _int(row["insertion_number"]),
+                         "edge": _str(row["edge"])}
                         for row in flags.get(session, [])),
             montages=tuple({"montage_id": int(row["montage_id"]), "start_s": float(row["start_s"]),
                             "end_s": float(row["end_s"]), "probes": tuple(probes_of[int(row["montage_id"])])}
@@ -137,17 +142,19 @@ def _derivation_query(session_key: dict, lock: str) -> dict | None:
     key = {name: session_key[name] for name in _SESSION}
     # Raw rows, as `schema/request.py::_locking_read_one` reads one: DataJoint's fetch cannot lock. None of these
     # columns is a blob, so nothing is left undecoded.
-    sql = (core.MontageDerivation & key).proj("positions_status", "positions_seq", "derived_at").make_sql()
+    sql = (core.MontageDerivation & key).proj("positions_status", "positions_seq", "derived_seq",
+                                              "derived_at").make_sql()
     rows = list(dj.conn().query(sql + lock, as_dict=True).fetchall())
     if not rows:
         return None
     row = rows[0]
     return {"positions_status": str(row["positions_status"]), "positions_seq": _int(row["positions_seq"]),
-            "derived_at": row["derived_at"]}
+            "derived_seq": _int(row["derived_seq"]), "derived_at": row["derived_at"]}
 
 
 def derivation_row(session_key: dict) -> dict | None:
-    """The session's stored derivation, `{positions_status, positions_seq, derived_at}`, or None when it has none.
+    """The session's stored derivation, `{positions_status, positions_seq, derived_seq, derived_at}`, or None when
+    it has none.
     Every write of the session's rows gives it a new `derived_at`, so a row read before a check and equal to the
     row `lock_derivation` takes after it means nothing was rewritten in between."""
     return _derivation_query(session_key, "")
@@ -191,10 +198,13 @@ def write(session_key: dict, stored: StoredMontages) -> bool:
             (table & key).delete_quick()
 
         core.MontageDerivation.insert1({**key, "positions_status": stored.status,
-                                        "positions_seq": stored.positions_seq, "derived_at": _now()})
+                                        "positions_seq": stored.positions_seq, "derived_seq": stored.derived_seq,
+                                        "derived_at": _now()})
         core.MontageDerivation.Flag.insert([
             {**key, "flag_number": number, "code": flag["code"], "message": flag["message"],
-             "run_number": flag["run_number"]} for number, flag in enumerate(stored.flags, start=1)])
+             "run_number": flag["run_number"], "probe_serial": flag["serial"],
+             "insertion_number": flag["insertion_number"], "edge": flag["edge"]}
+            for number, flag in enumerate(stored.flags, start=1)])
         core.Montage.insert([{**key, "montage_id": m["montage_id"], "start_s": m["start_s"], "end_s": m["end_s"]}
                              for m in stored.montages])
         core.MontageProbe.insert([

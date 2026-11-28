@@ -101,6 +101,7 @@ def gather_input(session_key: dict) -> DerivationInput:
         runs=runs,
         positions=positions,
         positions_seq=None if stored is None else stored[0],
+        set_seq=None if stored is None else stored[2],
         t0=references[0]["reference_time"] if references else None,
         t0_source=str(references[0]["reference_source"]) if references else None,
         census_complete=_census_complete(key, systems),
@@ -162,9 +163,11 @@ def to_stored(derivation: Derivation, groups: tuple[DerivedGroup, ...], runs: tu
          "end_s": spans[p.covered_runs[-1]].end_s if p.covered_runs else None}
         for p in sorted(derivation.placed, key=lambda p: p.insertion_number))
     flags = tuple({"code": f["code"], "message": _fitted(f["message"]), "run_number": f["run_number"],
-                   "block_number": None, "segment_id": None} for f in derivation.flags)
+                   "block_number": None, "segment_id": None, "serial": f["serial"],
+                   "insertion_number": f["insertion_number"], "edge": f["edge"]} for f in derivation.flags)
     return StoredMontages(status=derivation.status, positions_seq=derivation.positions_seq, flags=flags,
-                          montages=montages, groups=tuple(stored_groups), placed=placed)
+                          montages=montages, groups=tuple(stored_groups), placed=placed,
+                          derived_seq=derivation.derived_seq)
 
 
 def _electrodes_of(derivation: Derivation) -> dict[str, frozenset[int]]:

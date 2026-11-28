@@ -68,6 +68,10 @@ _PARENTS: dict[str, tuple[str, ...]] = {
     "SharedGroup": (),
     "SharedGroup.Member": ("SharedGroup", "Montage"),
     "SharedGroup.SortableRun": ("SharedGroup",),
+    # A montage or group a positions reopen retired (design spec
+    # `2026-11-28-reopen-positions-design.md` section 4.2; plan decision D2).
+    "RetiredMontage": ("Montage",),
+    "RetiredGroup": ("SharedGroup",),
     # A shared group's request (design spec `2026-11-24-montages-design.md`
     # section 4.6): its activation hangs from the group, and its runs' other
     # parent, `core.Run`, is left out of the map as above.
@@ -98,6 +102,8 @@ def _tables() -> dict:
         "SharedGroup": core.SharedGroup,
         "SharedGroup.Member": core.SharedGroup.Member,
         "SharedGroup.SortableRun": core.SharedGroup.SortableRun,
+        "RetiredMontage": core.RetiredMontage,
+        "RetiredGroup": core.RetiredGroup,
         "SharedActivation": request.SharedActivation,
         "SharedActivation.ProbeRun": request.SharedActivation.ProbeRun,
     }

@@ -434,7 +434,7 @@ def _check_probes(session_key: dict, probes: list[ProbeEntry]) -> None:
     stored = stored_positions(session_key)
     if stored is None:
         return
-    _seq, positions = stored
+    _seq, positions, _set_seq = stored
     held = {(position["serial"], position["insertion_number"]) for position in positions}
     for probe in probes:
         if (probe.serial, probe.insertion_number) not in held:

@@ -77,6 +77,7 @@ inherits it and keeps no copy.
 | Body parsing | `json.JSONDecodeError` (bad JSON), `UnicodeDecodeError` (non-UTF-8 body), a non-digit or oversized `Content-Length` | `422` | all are `ValueError` -- confirmed directly against this project's installed Python/pydantic -- so a single `except ValueError` catches every one of them along with the two rows below, with no special-casing needed. See `_parse_job_request`'s own docstring for why `Content-Length` is validated with `str.isdigit()` rather than a bare `int(...)` |
 | Body parsing | `pydantic.ValidationError` from `JobRequest.model_validate` | `422`, with `.errors()` as `detail` | design spec section 4.2: "A malformed body is 422 with the pydantic error, never a traceback." `ValidationError` **is** a `ValueError` subclass in pydantic v2 -- confirmed directly -- so it falls through the identical `except ValueError` as the row above; no separate branch was needed, only a richer body for this one type |
 | `accept_fn` | `ValueError` (bad `selection` keys, an oversized subject, a block outside its montage window, an unknown block, a non-finite boundary, a malformed `session_datetime`, ...) | `422` | `responder/jobs.py::accept`'s own documented contract: "Raises `ValueError` for every rejection it owns." A well-formed JSON body asking for something `accept()` refuses is exactly as much "the caller's mistake" as a body that fails pydantic, so it shares the same status and the same catch clause |
+| `accept_fn` | `CodedRefusal`, a `ValueError` carrying a stable `code` (`montage_retired`, `positions_reopening`, `positions_seq_out_of_range`: reopen plan D11) | `422`, `{"error", "code"}` | the same clause as the row above; `_error_body` adds the code, so a sender that resends frozen requests tells a final refusal from a passing one. Every other `422` body is unchanged |
 | `accept_fn` | `ConflictError` (this module's own type -- `schema/request.py::KeyReuseError` translated at `server.py`'s seam) | `409` | See "Why key reuse maps to `409`" below |
 | `accept_fn` | `pymysql.err.DataError` / any other raw, untranslated `pymysql` exception, or ANY `dj.DataJointError` other than `KeyReuseError` -- `LostConnectionError`, `AccessError`, `MissingTableError`, `IntegrityError`, `ThreadSafetyError` -- which `server.py`'s seam deliberately leaves untranslated | `500`, *handled* | Not a `ConflictError`, and this module still imports no DataJoint to recognise any of them by name -- they fall into the same generic, final `except Exception`, which is what makes each a **handled** 500 with a clean body, never an unhandled one with a real traceback. `500` is also the *correct* answer for every one of them: they are infrastructure faults a retry clears, and wl.works retries a `500` |
 | `accept_fn` / `health_fn` | anything else (`AttributeError`, `KeyError`, a genuine bug) | `500` | the blanket backstop. "Nothing may return a traceback to the client under any input" is unconditional, not "under every input this module's author thought of" |
@@ -296,6 +297,20 @@ class ConflictError(Exception):
     """
 
 
+class CodedRefusal(ValueError):
+    """A `422` whose body carries a stable machine `code` beside `error`
+    (reopen-positions spec 2026-11-28 section 4.3; plan decision D11), so a
+    sender that resends frozen requests tells a final refusal from a passing
+    one: `montage_retired` and `positions_seq_out_of_range` (final),
+    `positions_reopening` (passing). A `ValueError`, so every `except
+    ValueError` that answers `422` answers it; only `_error_body` adds the
+    code. Every other `422` keeps its body."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 class NotFoundError(Exception):
     """Raised by a `positions_fn` for a session this host has not landed: a
     `404` `{"error": str}`. Plain, as `ConflictError` is, so this module
@@ -377,6 +392,8 @@ def _error_body(exc: Exception) -> dict[str, Any]:
     """
     if isinstance(exc, ValidationError):
         return {"error": "invalid request body", "detail": exc.errors(include_url=False)}
+    if isinstance(exc, CodedRefusal):
+        return {"error": str(exc), "code": exc.code}
     return {"error": str(exc)}
 
 
@@ -1010,8 +1027,10 @@ def make_handler(
             """`PUT /positions`: 200 `{positions_seq, changed}`; 404 for a
             session not landed; 409 `{error, positions_seq}` for a refused
             set; 422 for a malformed one, its pydantic error as the detail
-            (each refusal names the field and the `insertion_number`); 408
-            when the body never arrives."""
+            (each refusal names the field and the `insertion_number`), and
+            for a `ValueError` `positions_fn` raises (a reopen before any
+            accepted request: reopen plan D5), `_error_body`'s; 408 when the
+            body never arrives."""
             try:
                 request = self._parse_body(PositionsRequest)
             except ValueError as exc:
@@ -1027,6 +1046,9 @@ def make_handler(
                 return
             except PositionsConflict as exc:
                 self._send_json(409, {"error": str(exc), "positions_seq": exc.positions_seq})
+                return
+            except ValueError as exc:
+                self._send_json(422, _error_body(exc))
                 return
             except Exception as exc:  # noqa: BLE001 -- see module docstring's table
                 self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})

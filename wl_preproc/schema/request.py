@@ -207,10 +207,13 @@ class PositionSet(dj.Manual):
     # One session's probe positions as wl.works last sent them (`PUT /positions`;
     # design spec 2026-11-24-montages-design.md section 4.1): stored as received,
     # nothing derived. The highest `positions_seq` wins until the session's first
-    # accepted request. Key: (subject, session_datetime).
+    # accepted request, and after it only with a reopen, or while one is pending
+    # (reopen-positions spec 2026-11-28 sections 4.1-4.2; plan decision D1).
+    # Key: (subject, session_datetime).
     -> pipeline.Session
     ---
-    positions_seq : int unsigned
+    positions_seq : int unsigned  # the latest seq recorded, a same-set seq included
+    set_seq       : int unsigned  # the seq at which the stored set last changed
     received_at   : datetime(6)  # naive UTC, when this host stored the seq
     """
 
@@ -228,6 +231,23 @@ class PositionSet(dj.Manual):
         end_kind = null : enum('withdrawn','moved')
         inserted_after_run = null : smallint
         ended_after_run = null : smallint
+        """
+
+    class PositionReopen(dj.Part):
+        definition = """
+        # A changed set sent with `reopen` after the session's first accepted
+        # request (reopen-positions spec 2026-11-28 section 4.1; plan decision
+        # D1): its seq, the reason a person gave and when it arrived. Pending
+        # while `placed_at` is null; only the montage pass that places it sets
+        # that (spec section 4.2). The reason is listed in `GET /sessions` and
+        # never written to an NWB file (D19).
+        # Key: (subject, session_datetime, positions_seq).
+        -> master
+        positions_seq : int unsigned
+        ---
+        reason : varchar(1000)
+        received_at : datetime(6)  # naive UTC
+        placed_at = null : datetime(6)  # naive UTC, when a pass placed it
         """
 
 
@@ -271,6 +291,14 @@ def first_accepted_request(session_key: dict) -> str | None:
     if not rows:
         return None
     return min(rows)[1]
+
+
+def pending_reopens(session_key: dict) -> list[int]:
+    """The seqs of the session's reopens no pass has placed yet (`placed_at`
+    null), ascending; empty when none is pending (plan decision D1)."""
+    key = {k: session_key[k] for k in ("subject", "session_datetime")}
+    pending = PositionSet.PositionReopen & key & "placed_at IS NULL"
+    return sorted(int(seq) for seq in pending.to_arrays("positions_seq"))
 
 
 def selection_hash(task_type: str, run_numbers: list[int] | tuple[int, ...]) -> str:

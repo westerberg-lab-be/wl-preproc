@@ -7,15 +7,17 @@ import datetime
 _MINUTE = datetime.timedelta(minutes=1)
 
 
-def put(key: dict, positions: list[dict], seq: int = 1, prefix: str = "t_") -> dict:
-    """`responder.positions.put_positions` for the session `key`, sending `positions` at `seq`."""
+def put(key: dict, positions: list[dict], seq: int = 1, prefix: str = "t_", reopen: str | None = None) -> dict:
+    """`responder.positions.put_positions` for the session `key`, sending `positions` at `seq`, with `reopen`'s
+    reason when given one."""
     from wl_preproc.contracts.protocol import PositionsRequest
     from wl_preproc.responder.positions import put_positions
 
-    request = PositionsRequest.model_validate({
-        "subject": key["subject"], "session_datetime": key["session_datetime"],
-        "positions_seq": seq, "positions": positions,
-    })
+    body = {"subject": key["subject"], "session_datetime": key["session_datetime"], "positions_seq": seq,
+            "positions": positions}
+    if reopen is not None:
+        body["reopen"] = {"reason": reopen}
+    request = PositionsRequest.model_validate(body)
     return put_positions(request, prefix=prefix)
 
 
@@ -23,7 +25,8 @@ def seed_montage(key: dict, montage: dict, probes: list[dict] = (), status: str 
     """Store `montage` ({montage_id, start_s, end_s}) for the session `key` as the montage stage would list it:
     its `core.Montage` row, a `MontageProbe` and its `MontageSortableRun` rows for each of `probes` ({serial,
     insertion_number, sortable_runs, and optionally electrode_config_hash and probe_type}), and the session's
-    `MontageDerivation` at `status`, inserted or updated, derived from the stored positions' seq when there is one.
+    `MontageDerivation` at `status`, inserted or updated, derived from the stored positions when there are some: its
+    `positions_seq` theirs, and its `derived_seq` their `set_seq`.
     A montage row already stored is kept.
 
     Call it after the session's last daemon pass and its last `PUT /positions` before `accept()`: until a request
@@ -37,7 +40,7 @@ def seed_montage(key: dict, montage: dict, probes: list[dict] = (), status: str 
                   "derived_at": datetime.datetime.now(datetime.UTC).replace(tzinfo=None)}
     positions = stored_positions(session)
     if positions is not None:
-        derivation["positions_seq"] = positions[0]
+        derivation["positions_seq"], derivation["derived_seq"] = positions[0], positions[2]
     if core.MontageDerivation & session:
         core.MontageDerivation.update1(derivation)
     else:

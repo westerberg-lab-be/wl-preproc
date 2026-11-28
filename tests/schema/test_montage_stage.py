@@ -397,6 +397,56 @@ def test_an_empty_set_after_a_request_on_a_session_without_ephys_leaves_requests
     assert accept(_job(key, f"{key['subject']}-k2", run_numbers=[1]), prefix=prefix) != first
 
 
+def test_a_session_fixed_as_empty_takes_a_reopen(daemon_module, prefix, tmp_path_factory):
+    """Reopen plan D20 and D5: a session without ephys, requested with no positions on file, is fixed as the empty
+    set. A non-empty set without `reopen` is the *... adds them* 409, which says how to send it; with `reopen` it is
+    stored, and the session is `reopening`."""
+    from wl_preproc.responder.handler import PositionsConflict
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import core, request
+
+    key, serial = _landed(tmp_path_factory, systems=("syncbox",))
+    _pass(daemon_module, prefix, key)
+    accept(_job(key, f"{key['subject']}-k1"), prefix=prefix)
+    sent = [_position(serial, 1, before_t0(key))]
+
+    with pytest.raises(PositionsConflict) as raised:
+        put(key, sent, seq=1, prefix=prefix)
+    assert raised.value.positions_seq == 0
+    assert str(raised.value) == (f"the positions are fixed by the request '{key['subject']}-k1'; positions_seq 1 "
+                                 "adds them: a correction after firing is sent with reopen")
+    assert not request.PositionSet & key
+
+    assert put(key, sent, seq=1, prefix=prefix, reopen="the probe was in after all") == {
+        "positions_seq": 1, "changed": True}
+    assert (request.PositionSet & key).fetch1("positions_seq", "set_seq") == (1, 1)
+    assert (request.PositionSet.PositionReopen & key).fetch1("positions_seq", "reason", "placed_at") == (
+        1, "the probe was in after all", None)
+    assert (core.MontageDerivation & key).fetch1("positions_status", "positions_seq", "derived_seq") == (
+        "reopening", None, None)
+
+
+def test_a_derivation_records_the_set_seq_it_came_from(daemon_module, prefix, tmp_path_factory):
+    """Reopen plan D3 and D21: a pass stores the `PositionSet.set_seq` it derived from as `derived_seq`; a same-set
+    `PUT` after it raises the derivation's `positions_seq` alone, and the next pass finds nothing to rewrite."""
+    from wl_preproc.montage.stage import derive_session, gather_input
+    from wl_preproc.schema import core
+
+    key, serial = _landed(tmp_path_factory)
+    sent = [_position(serial, 1, key["session_datetime"] - datetime.timedelta(minutes=10))]
+    put(key, sent, seq=1, prefix=prefix)
+    _pass(daemon_module, prefix, key)
+    assert (core.MontageDerivation & key).fetch1("positions_status", "positions_seq", "derived_seq") == (
+        "placed", 1, 1)
+
+    assert put(key, sent, seq=3, prefix=prefix)["changed"] is False
+    assert (gather_input(key).positions_seq, gather_input(key).set_seq) == (3, 1)
+    assert (core.MontageDerivation & key).fetch1("positions_seq", "derived_seq") == (3, 1)
+    stored = _rows(key)
+    assert derive_session(key) is False
+    assert _rows(key) == stored
+
+
 def test_the_derivation_changes_only_when_its_result_does(daemon_module, prefix, tmp_path_factory):
     from wl_preproc.montage.stage import derive_session, run_stage
 

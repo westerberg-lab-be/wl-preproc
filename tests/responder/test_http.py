@@ -2225,6 +2225,36 @@ def test_a_malformed_positions_body_is_a_422():
     assert "insertion_number 1" in json.dumps(json.loads(field_body)["detail"])
 
 
+def test_a_positions_value_error_is_a_422():
+    """Reopen plan D5's first row: `put_positions` refuses a reopen before any request with a `ValueError`, a 422
+    with today's body."""
+    message = ("reopen is for positions fixed by an accepted request, and none has been accepted for "
+               "s1/2027-06-01T09:00:00: send the set without reopen")
+
+    def positions(request):
+        raise ValueError(message)
+
+    with _positions_server(positions) as base:
+        status, body = _request(f"{base}/positions", method="PUT", token=TOKEN,
+                                body={**_POSITIONS_BODY, "reopen": {"reason": "a typing slip"}})
+    assert (status, json.loads(body)) == (422, {"error": message})
+
+
+def test_a_coded_refusal_carries_its_code(start_server):
+    """Reopen plan D11: a `CodedRefusal` is a 422 whose body carries its `code` beside `error`."""
+    from wl_preproc.responder.handler import CodedRefusal
+
+    def accept(request):
+        raise CodedRefusal("montage_retired", "m")
+
+    refusal = CodedRefusal("positions_reopening", "a reopen awaits its pass")
+    assert isinstance(refusal, ValueError) and refusal.code == "positions_reopening"
+    assert str(refusal) == "a reopen awaits its pass"
+    base = start_server(TOKEN, _health_ok, accept)
+    status, body = _request(f"{base}/jobs", method="POST", token=TOKEN, body=_valid_job_payload())
+    assert (status, json.loads(body)) == (422, {"error": "m", "code": "montage_retired"})
+
+
 def test_put_elsewhere_is_still_the_foreign_verb_answer():
     with _positions_server(_unused) as base:
         status, body = _request(f"{base}/positionsx", method="PUT", token=TOKEN, body=_POSITIONS_BODY)
