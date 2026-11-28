@@ -362,6 +362,21 @@ than something one side can do quietly.
   of the `montages` in that session's `GET /sessions` entry, whose `positions_status` is `placed` or
   `not_needed`. The request never describes a montage; this host reads the one it stored and holds the
   request to it. A montage that is not listed is a `422`; see *What the montages add to the refusals*.
+  **`selection.positions_seq` names the positions the request was built from** (since 2026-11-28, reopening
+  design spec `2026-11-28-reopen-positions-design.md` §4.5): the `positions_seq` of the `GET /sessions` entry it
+  was built from. This key exists in this prose only: `selection` is an untyped object in
+  [`docs/schemas/job_request.json`](../schemas/job_request.json), which did not change.
+  - **A session with stored positions** sends its listed `positions_seq`; **a session with none** (no ephys)
+    sends it absent or null. An absent key is null.
+  - A value that is not null or one integer from 0 to 4294967295 (`true`, `"1"`, `-1` and `2**32` among them)
+    is a `422` that names `selection['positions_seq']`, with no `code`.
+  - **The range.** This host stores two seqs for a session's montages: the seq they were **derived from**, and the
+    latest seq a same-set `PUT /positions` recorded for them, which is the listed `positions_seq`. The request is
+    accepted when its seq lies **between the two, inclusive**, since the montages did not change over that range:
+    a same-set `PUT` does not refuse a request built a moment before it. Montages derived with no positions
+    accept only a null seq, and montages derived from positions accept only a number.
+  - **Once a session's montages come from positions, a request without `selection.positions_seq` is refused**
+    (`positions_seq_out_of_range`, below).
   **A request names runs** (design spec
   `2026-10-01-session-listing-and-run-requests-design.md` §3):
   - `run_numbers`, when present and non-empty, makes the request a **derivative**
@@ -533,19 +548,48 @@ does.
 
 All of these are a `422` (nothing is written), and each message names what was wrong. A request is
 checked against the stored derivation `GET /sessions` lists, never against a montage derived again, and the
-refusals come in this order.
+refusals come in this order. **Three carry a `code`** (since 2026-11-28): the body is
+`{"error": "<message>", "code": "<code>"}` for them, and `{"error": "<message>"}` for every other `422`, as
+before. A sender that resends frozen requests (wl.works freezes each at firing) classifies the refusal **by
+`code`**, never by its message:
+
+| `code` | Final or passing | Meaning |
+|---|---|---|
+| `montage_retired` | final | The request names a montage or group a positions correction retired. Resending it can never succeed. |
+| `positions_seq_out_of_range` | final | The request's `selection.positions_seq` is not one the listed montages were derived from. Rebuild it from a fresh `GET /sessions`; resending it unchanged never succeeds. |
+| `positions_reopening` | passing | A reopen awaits the pass that places it. Resend, or rebuild from `GET /sessions`, once the session is listed `placed` again. |
+
+- **A montage or group that is retired** (`montage_retired`): *montage `N` of `<subject>`/`<session_datetime>` was
+  retired by the positions correction at seq `M`: nothing new may name it; rebuild the request from a fresh GET
+  /sessions* (*shared group `N`* for a `shared` request). It is checked **first**, for a canonical under a new key,
+  a derivative, a shared request, and **a replacement of its canonical, which is this refusal and never the `409`
+  that says a person must look**. A key reused with another request for a retired montage is this refusal too.
+- **A reopen is pending** (`positions_reopening`): *the positions of `<subject>`/`<session_datetime>` are reopened
+  (seq `N`) and await a pass that places them: positions_status is `<status>`; send the request again from GET
+  /sessions once it lists them placed*. It holds from the `PUT /positions` that stores the reopen, at
+  `reopening`, and at `ambiguous` after a pass that could not place the correction, for any montage id. **It is
+  also what a reopen is answered with when it lands while a request is being checked**: the request is refused
+  with this code under the derivation's lock, never with an uncoded message. (A reopen that a pass places while a
+  request is being checked is the uncoded *derived again* refusal below, and safe to resend.)
 - **A montage or group that is not listed**: *no montage `N` is listed for `<subject>`/`<session_datetime>`:
   positions_status is `<status>`; send PUT /positions, or rebuild the request from a fresh GET /sessions*
   (*no shared group `N`* for a `shared` request). A montage or group is refused unless the session's
   `positions_status` is `placed` or `not_needed`, so a `waiting` or `ambiguous` session refuses every
   request, whatever montage id it names. Until a session's first accepted request its montage ids and
-  group ids may change when its positions do; once a request has named one, they are never renumbered.
+  group ids may change when its positions do; once a request has named one, they are never renumbered: a
+  reopen keeps the id of every montage it does not change, gives every other new one an id never used before,
+  and retires the rest (see *Reopening a session's positions*, under `PUT /positions`).
 - **Positions changed since the montages were derived**: *session `<subject>` `<session_datetime>`: its
   positions changed (seq `N`) since its montages were derived `(seq M)`* (*with no positions*, when it
   was derived with none), *send the request again once GET /sessions lists seq `N`*. `PUT /positions` stores
   a seq at once, and the daemon derives and lists it on its next pass; **a request built from a listing
   older than the stored seq is refused, never applied.** Send it again once the session's
   `positions_seq` is the seq you sent.
+- **A seq outside the range** (`positions_seq_out_of_range`), right after the check above that positions did
+  not change: *selection.positions_seq `S` is outside the seqs `L`..`H` the listed montages of
+  `<subject>`/`<session_datetime>` were derived from; rebuild the request from a fresh GET /sessions*, with `null`
+  written for an absent seq or a bound that is null. `L` is the seq the montages were derived from and `H` the
+  listed `positions_seq`; it is final once a reopen has placed, since the range only moves on.
 - **A probe that names no stored position**: with positions stored, a `metadata.probes` entry that is not
   one of them is a *metadata.probes names probe `S` at insertion_number `N`, and no stored position is that
   probe at that insertion: the positions stored for `<subject>`/`<session_datetime>` are …; send PUT
@@ -589,6 +633,17 @@ An aborted request is safe to repeat. If wl.works' client times out and retries 
 same key, and this host had in fact already accepted the first attempt, the retry returns
 that same activation.
 
+**A retry is answered before every check that reads this host's state** (since 2026-11-28; reopening design spec
+§4.5). A request whose key and content match one this host accepted gets its stored answer first, so a request
+accepted before a reopen and sent again after it is **answered, never refused**, though its montage is retired,
+its `selection.positions_seq` is out of range or a reopen is pending: an idempotency key's answer never changes.
+The answer is the one the first send got: a canonical's is the montage's current canonical, a replacement's the
+activation its key produced, a derivative's the activation of its montage with the same runs, a shared
+request's its group's activation. **A retry writes nothing**: no subject details, no insertion reports, no
+request row. Only the checks of the request's own shape come ahead of it (a malformed `selection` among them,
+`selection.positions_seq` included). A key with another task type, requester or content is not a retry: it is checked as a new
+request, and a retired montage is refused with `montage_retired` before key reuse (`409`) is looked at.
+
 ---
 
 ## `GET /nwb`
@@ -615,8 +670,9 @@ Authorization: Bearer <token>
   `{"cursor": <int>, "files": [...]}`. Send `cursor` as the next `since`; it only increases.
 - **Each file:**
   - `activation`: the key;
-  - `superseded_by_positions_seq`: the `positions_seq` of the reopened positions that replaced this file's
-    montage, or `null`;
+  - `superseded_by_positions_seq`: the `positions_seq` of the reopen that retired this file's montage, or
+    `null` (since 2026-11-28). `superseded_by` stays the same-montage replacement's `activation_id` and is `null`
+    for such a file;
   - `identifier` and `status` (`written`, `invalid` or `refused`), and `reason`;
   - `placement`: `tier` (`fast` or `slow`), `host`, `share`, `path` relative to the share,
     and `n_bytes`, or `null` until published;
@@ -665,6 +721,22 @@ on record stays, and the request's other details are still corrected. A correcti
 checksums of the subject's four datasets (`/general/subject/species`, `sex`, `date_of_birth` and
 `description`), which `description.checksums` lists with the file's written-once data; every other
 checksum stays as built.
+
+### A file of a retired montage is kept and marked (since 2026-11-28)
+
+A positions reopen retires the montages it changes (see *Reopening a session's positions*, under `PUT
+/positions`). **Every file of a retired montage, a canonical's, a replacement's or a derivative's, stays where it
+is, readable, and is marked** with `superseded_by_positions_seq`, the seq the montage was retired at. **Nothing is
+deleted**, and an invalid file of a retired montage is not discarded when its details arrive.
+- The daemon writes one `superseded` change for each such file, so the cursor carries the mark: a file already
+  superseded by a replacement before the reopen is listed again with both fields set. A file of a montage the
+  reopen kept is untouched, and its description is not rewritten.
+- **An activation of a retired montage that was never built is never built**, and `wlpp nwb build` refuses it:
+  *retired by the positions correction at seq `N`: an activation of a retired montage is not built*. It has no
+  entry in `GET /nwb`; `GET /sessions` names it in `retired_montages[].activation_ids`.
+- A shared group retired by a reopen has no file to mark: nothing builds a shared activation yet.
+- The reopen's `reason` is not in any file, description or note.
+- **Fire the new montages' canonicals as any canonical is fired**: this host builds nothing unasked.
 
 ### The notes a probe can carry, and the shared-groups sentence (since 2026-11-24)
 
@@ -730,9 +802,10 @@ The body is [`docs/schemas/positions_request.json`](../schemas/positions_request
 `Content-Length` rules as `POST /jobs`. Request fields: `subject`, `session_datetime`, `positions_seq`,
 `positions` and `reopen`.
 - **`reopen`** (optional, null in an ordinary request) is `{"reason": "<text>"}`: it reopens the session's
-  positions after it fired. **`reason`** is free text, 1 to 1000 characters and not only white space; it is
-  stored and listed in `GET /sessions` and never reaches an NWB file. (The behaviour is described below once
-  it lands.)
+  positions after it fired (see *Reopening a session's positions*, below). **`reason`** is free text, 1 to 1000
+  characters and not only white space (*reopen.reason is only white space: say why the positions are reopened*);
+  it is stored and listed in `GET /sessions` as `reopens[].reason` and **never reaches an NWB file**. wl.works
+  writes it, from the correction; this host carries no author and expects no person's name in it.
 - **`positions_seq`** (0 to 4294967295) is wl.works' own counter for the set: it orders the sets it sends.
   The highest wins (see *The seq*, below). `subject` is 1 to 64 characters. `session_datetime` and each
   time below are ISO-8601, with or without an offset; one without is taken as UTC, and every time is stored
@@ -774,28 +847,75 @@ The body is [`docs/schemas/positions_request.json`](../schemas/positions_request
   the whole set. The same seq with the same set is a `200` with `changed` false; the same seq with another
   set, or a lower seq, is a `409`.
 - **After it, the set is fixed** (the request's activation covers montages derived from it). A changed set is a
-  `409`. A **higher seq with the same set** records the seq alone (`changed` false); the stored
+  `409`, unless it is sent with `reopen` (below). A **higher seq with the same set** records the seq alone (`changed` false); the stored
   derivation's `positions_seq` moves on the same call, and a `GET /sessions` cursor reader sees the new
   seq after the next listing pass, so wl.works' gate that compares its own seq with the listed one
   never sticks. An empty set sent for a session whose request was accepted with no positions on file
   records its seq the same way, but answers `changed` **true**: no set was stored before, so this is the first.
   **A non-empty set for a session that was accepted with no positions** is a
-  `409` carrying `positions_seq` `0`: nothing is stored, so there is no seq to carry.
+  `409` carrying `positions_seq` `0`: nothing is stored, so there is no seq to carry (sent with `reopen`, it is
+  stored: see below).
 
 **Refusals.** `422` for a body that fails the schema, each message naming the field and the position's
 `insertion_number` (wl.works shows them): an `ended_at` without an `end_kind`, an `end_kind` or `ended_after_run`
 without an `ended_at`, an `ended_at` before `inserted_at` (*ended_at is before inserted_at for insertion_number
 `N`*), an `insertion_number` given twice (*insertion_number `N` is given twice in positions*), and two positions
 of one serial that overlap (*positions of serial `S` overlap: insertion_number `A` and insertion_number
-`B`*; an end equal to the next start touches and is not an overlap, and an open end runs on). `404` for a session
+`B`*; an end equal to the next start touches and is not an overlap, and an open end runs on); and a `reopen`
+whose `reason` is empty or only white space, or that holds any key but `reason` (*reopen.reason: …*). `404` for a session
 this host has not landed, `{"error": "no session of subject '<subject>' at <session_datetime> has landed
 here"}`. `409`, `{"error": "<why>", "positions_seq": <the seq this host holds>}`:
 - *positions_seq `N` is below the `M` this host holds*;
 - *positions_seq `N` is the one this host holds, with another set of positions*;
-- *the positions are fixed by the request `'<idempotency key>'`; positions_seq `N` changes them*, and *… adds them*
-  (with `positions_seq` 0), after the session's first accepted request.
+- *the positions are fixed by the request `'<idempotency key>'`; positions_seq `N` changes them: a correction after
+  firing is sent with reopen*, and *… adds them: …* (with `positions_seq` 0), after the session's first accepted
+  request and without `reopen`;
+- *positions_seq `N` with reopen sends the set this host holds: nothing to reopen*.
+
+A `reopen` before any request has been accepted is a `422` (*reopen is for positions fixed by an accepted
+request, …*), with `{"error": "…"}` and no `code`.
 
 The `404` and `422` carry no `positions_seq`. A `408` means the body never arrived and nothing was stored.
+
+### Reopening a session's positions (since 2026-11-28)
+
+`2026-11-28-reopen-positions-design.md`. A position that was wrong when the session fired is corrected by sending
+the corrected whole set at a **higher `positions_seq`** with `reopen`. Without `reopen` a changed set after firing
+stays the `409` it was. In order, after the `404` and the seq checks above:
+
+| Stored | Sent | Answer |
+|---|---|---|
+| the stored seq, the same set | with or without `reopen` | `200`, `changed` false: a retry, nothing written |
+| no request accepted yet, any other seq | `reopen` | `422`: *reopen is for positions fixed by an accepted request, and none has been accepted for `<subject>`/`<session_datetime>`: send the set without reopen* |
+| a higher seq, the same set | `reopen` | `409`: *positions_seq `N` with reopen sends the set this host holds: nothing to reopen* |
+| a higher seq, the same set | no `reopen` | `200`, `changed` false: the seq is recorded |
+| a higher seq, a changed set, no reopen pending | no `reopen` | `409`: *the positions are fixed by the request `'<key>'`; positions_seq `N` changes them: a correction after firing is sent with reopen* (*adds them*, for a session accepted with no positions) |
+| a higher seq, a changed set, no reopen pending | `reopen` | `200`, `changed` true: the set is stored, the reopen is recorded with its seq, reason and time, and `positions_status` is `reopening` at once |
+| a higher seq, a changed set, a reopen pending | with or without `reopen` | `200`, `changed` true: the set is stored (the latest wins), a reopen is recorded only when `reopen` is given, and `positions_status` is `reopening` |
+
+The `409`s carry `positions_seq` as always (the seq this host holds, `0` for a set that was accepted as empty
+and has no stored seq). A session accepted with no positions (no ephys) is fixed as the empty set and follows the
+same table.
+
+- **A reopen is pending until a pass places it.** The daemon derives a session that has an accepted request only
+  while it has a pending reopen. The pass **matches** the new montages to the stored current ones: a montage whose
+  window, run numbers and, per probe, serial, insertion number, `electrode_config_hash` and sortable runs are all
+  unchanged **keeps its `montage_id`**, with its canonical, derivatives and file; every other new montage takes an
+  id above the highest the session ever used; a stored montage the new derivation does not contain is
+  **retired**. Shared groups follow the same rule. **A montage or group id is never reused.** More than 127
+  montage ids in one session stops that session's pass with an error (`core.Montage.montage_id` is a tinyint) and
+  writes nothing.
+- **A correction that is itself ambiguous** (`position_edge_ambiguous`) places nothing: the stored montages stay
+  as they were and stay unlisted, `positions_status` is `ambiguous` with its flags, and **the session stays
+  open**. A higher seq sent without `reopen` is stored then (the latest wins) until a pass places it.
+- **While a reopen is pending**, a same-set `PUT` at a higher seq records its seq on the positions only, so the
+  derivation's listed `positions_seq` does not move until the placing pass lists it. After that pass the session
+  is fixed again, and a further change needs another reopen.
+- **Two corrections before the pass** are both listed in `reopens`; the pass retires at the seq of the latest
+  pending one and places every pending reopen. A session whose correction changes no montage keeps every id,
+  retires nothing, and lists the new seq.
+- **Requests are refused from the `PUT`, not from the pass**: see the `positions_reopening` code under
+  `POST /jobs`.
 
 ## `GET /sessions`
 
@@ -899,10 +1019,20 @@ Authorization: Bearer <token>
       passed the session (and while no positions were sent). **Compare it with the seq you sent**: a request
       built before it lists your seq is refused. After the session's first accepted request it follows a
       seq-only `PUT /positions` after the next listing pass (the stored derivation moves on the PUT itself).
-    - `positions_status` also takes `reopening` (the positions were reopened and are not placed again yet; no montages, and the position flags an earlier pass stored are not listed).
-    - `retired_montages` and `retired_groups`, `[]` when none: each a `montage_id` or `group_id`, the
-      `positions_seq` that retired it and the `activation_ids` built on it; `reopens`, `[]` when none: each a
-      `positions_seq`, the `reason` given and the time `at` it was reopened.
+    - `positions_status` also takes **`reopening`** (since 2026-11-28): a reopen is stored and no pass has placed
+      it yet. `montages` and `shared_groups` are null as at `waiting`, and the position flags an earlier pass
+      stored are not listed, since they describe positions that have been replaced. A pass that cannot place the
+      correction lists `ambiguous` instead, with the flags of the new positions, and the reopen stays pending.
+      Every request is refused at both (see `positions_reopening`, under `POST /jobs`).
+    - **What a reopen retired, at every status** (since 2026-11-28; `[]` when none):
+      - `retired_montages` and `retired_groups`: each a `montage_id` or `group_id`, the `positions_seq` it was
+        retired at (always the `positions_seq` of an entry of `reopens`) and its `activation_ids`. They are **every
+        accepted activation the retirement superseded, built or not**: a montage's canonical, its replacements and
+        its derivatives, so an activation that was never built, and so has no entry in `GET /nwb`, is stated here,
+        not inferred. A group's is its one shared activation, `0`. A retired montage or group is no longer in
+        `montages` or `shared_groups`, and nothing new may name it. Its id is never given to another.
+      - `reopens`: each reopen by `positions_seq`, with the `reason` given and the time `at` it was received.
+        The reason is the free text wl.works sent; it is listed here and never put in an NWB file.
     - `montages`, null unless `positions_status` is `placed` or `not_needed`: each a `montage_id` (this host's,
       from 1), `start_s` and `end_s` (the window `[start_s, end_s)` in session seconds; the last ends at its
       last run's end, or 1 ms after a zero-length last run's start), `run_numbers` (the runs whose start lies in
@@ -920,8 +1050,8 @@ Authorization: Bearer <token>
       at one position, A-and-B is shared over montages 1 to 3 and all of A over montages 1 and 3. A
       `shared` request names one (see `POST /jobs`).
   - `flags`, each a `code`, a `message`, and the `run_number`, `block_number` or `segment_id` (a
-    SpikeGLX file) it is about; a position flag also names its `serial`, `insertion_number` and `edge`
-    (`start` or `end`), each null otherwise:
+    SpikeGLX file) it is about; **a position flag also names its `serial`, `insertion_number` and `edge`
+    (`start` or `end`), each null otherwise** (since 2026-11-28; see below):
     `waiting_for_run_markers` (no measured run yet), `repeated_run_number` and
     `repeated_block_number` (a crash restart before wl-xcon's XC-026; only the first is
     listed), `run_without_block`, `bank_change_in_run`, `block_type_unknown`, `task_unknown`,
@@ -942,6 +1072,14 @@ Authorization: Bearer <token>
     names: its runs are sortable in no montage, and its area is unknown). A session in `ambiguous` lists all
     three kinds it has at once, so everything to correct is in one listing. **None of them blocks anything
     here**; a montage that is not listed is what stops a request, with its own `422`.
+    **The three new fields, by flag** (since 2026-11-28), so a person can be asked to say which gap of which edge
+    without anyone reading the message: an edge flag (an edge that touches more than one gap, names a gap its time
+    does not touch, names a run that is not measured, or falls inside a run) carries the position's `serial` and
+    `insertion_number`, and `edge` `start` for its insertion or `end` for its end; *ends before it starts* carries
+    the serial and the number, `edge` null; *overlap* carries the serial and the **first** insertion's number,
+    `edge` null, and its message names both; `probe_without_position` carries the serial only.
+    **The split rule is fixed** (since 2026-11-28): a position that covers no measured run splits nothing and is
+    no serial's first, so a failed insertion in the middle of a session no longer cuts every probe's montage.
 
 ### `t0_datetime` is fixed when it is stored: re-timing a session
 
@@ -984,9 +1122,9 @@ Every code this host can return, on any endpoint.
 | `405` | all | `{"error": "method not allowed"}` | Known path, wrong verb — `GET /jobs`, `POST /health`, `GET /nwb/active`, authenticated `PUT /health`. | No |
 | `408` | `POST /jobs`, `PUT /nwb/active`, `PUT /positions` | `{"error": "request timed out"}` | The declared body never fully arrived. | **Yes** |
 | `409` | `POST /jobs` | `{"error": "<what differed>"}` | Idempotency key reused for materially different content (a `shared` request's too); a replacement naming a canonical that is not the montage's current one; or a run named under a `works_run_id` other than the one recorded, or a `works_run_id` recorded for another run. | **No — needs a human** |
-| `409` | `PUT /positions` | `{"error": "<why>", "positions_seq": <the seq this host holds>}` | A `positions_seq` below the stored one; the stored seq with another set; or, after the session's first accepted request, a changed set (the message names that request's idempotency key). | No — send a higher seq, or the stored set |
+| `409` | `PUT /positions` | `{"error": "<why>", "positions_seq": <the seq this host holds>}` | A `positions_seq` below the stored one; the stored seq with another set; after the session's first accepted request, a changed set sent without `reopen` (the message names that request's idempotency key and says a correction after firing is sent with reopen); or a `reopen` that sends the set this host holds (*nothing to reopen*). | No — send a higher seq, the stored set, or the correction with `reopen` |
 | `414` | all | `{"error": "request line too long"}` | Over-long request line. | No |
-| `422` | `POST /jobs`, `PUT /nwb/active`, `PUT /positions`, `GET /nwb` and `GET /sessions` (a `since` that is not one non-negative integer, a `limit` that is not one positive integer, any other key, or a key sent twice) | `{"error": "…"}` or `{"error": "invalid request body", "detail": […]}` | The request is malformed, or asks for something this host cannot do — **including, for `POST /jobs`, naming a session it has not ingested yet** (`PUT /positions` answers that with a `404`), a montage or group it has not listed, or positions that changed since its montages were derived. | No — fix and resend; for a not-yet-ingested session, or a montage or seq not listed yet, resend once the transfer lands or `GET /sessions` lists it |
+| `422` | `POST /jobs`, `PUT /nwb/active`, `PUT /positions`, `GET /nwb` and `GET /sessions` (a `since` that is not one non-negative integer, a `limit` that is not one positive integer, any other key, or a key sent twice) | `{"error": "…"}`, or `{"error": "…", "code": "…"}`, or `{"error": "invalid request body", "detail": […]}` | The request is malformed, or asks for something this host cannot do — **including, for `POST /jobs`, naming a session it has not ingested yet** (`PUT /positions` answers that with a `404`), a montage or group it has not listed, or positions that changed since its montages were derived. **Three refusals of `POST /jobs` carry a `code`**: `montage_retired` and `positions_seq_out_of_range` are final, `positions_reopening` is passing (see *What the montages add to the refusals*); a `PUT /positions` `reopen` before any request was accepted is a `422` without one. | No — fix and resend; for a not-yet-ingested session, or a montage or seq not listed yet, or `positions_reopening`, resend once the transfer lands or `GET /sessions` lists it; for `montage_retired` and `positions_seq_out_of_range`, rebuild the request from a fresh `GET /sessions` |
 | `431` | all | `{"error": "request header fields too large"}` | Oversized header. | No |
 | `500` | all | `{"error": "<ExceptionType>: <message>"}` | This host's own fault, infrastructure included. | **Yes** |
 | `505` | all | `{"error": "http version not supported"}` | `HTTP/2.0` or later. See the framing note below. | No |
@@ -1022,8 +1160,9 @@ arrive as ordinary responses with a status line, as does every other code above.
   hold; `run_numbers` on a canonical, or `probe_runs` on a derivative; the retired
   `block_ids` or a non-empty `metadata.blocks`; a `role` other than `canonical`,
   `derivative`, or `shared`; `supersedes_activation_id` without `"role": "canonical"`, or not a
-  non-negative integer; `"role": "derivative"` without `run_numbers`; or any refusal under *What
-  the montages add to the refusals*. The message names what was wrong.
+  non-negative integer; `"role": "derivative"` without `run_numbers`; a `selection.positions_seq` that is not null or one integer in
+  range; or any refusal under *What the montages add to the refusals*, the three coded ones included. The message
+  names what was wrong.
 - **A session not ingested yet is a `422` for `POST /jobs`, and a `404` for `PUT /positions`**: a positions set
   carries no job to refuse, and its `404` carries its own message (see the status table).
 

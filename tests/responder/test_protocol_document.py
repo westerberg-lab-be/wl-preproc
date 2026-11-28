@@ -84,3 +84,18 @@ def test_the_shared_role_and_the_retired_boundaries_are_documented():
     assert any("`PUT /positions`" in row for row in rows)
     assert "(Task 12" not in text
     assert "recorded **if absent**" not in text and "records it **if absent**" not in text
+
+
+def test_reopening_and_its_codes_are_documented():
+    """The reopening piece (`2026-11-28-reopen-positions-design.md`): wl.works builds a reopen from
+    `PUT /positions`, classifies a resent frozen request by the `code` of its 422 from `POST /jobs`, and reads a
+    file's mark from `GET /nwb`."""
+    positions = _section("`PUT /positions`")
+    assert "`reopen`" in positions and "nothing to reopen" in positions
+    jobs = _section("`POST /jobs`")
+    for name in ("`positions_seq`", "`montage_retired`", "`positions_seq_out_of_range`", "`positions_reopening`"):
+        assert name in jobs
+    assert "`superseded_by_positions_seq`" in _section("`GET /nwb`")
+    text = PROTOCOL.read_text(encoding="utf-8")
+    row = next(line for line in text.splitlines() if line.startswith("| `422` |"))
+    assert "`code`" in row

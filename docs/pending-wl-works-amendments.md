@@ -1,9 +1,117 @@
 # Amendments to wl-works
 
-**Fifteen are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, one 2026-11-28.** The earlier two
+**Sixteen are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28.** The earlier two
 batches are closed; their records are kept below, because
 [`specs/2026-08-12-wl-preproc-design.md`](superpowers/specs/2026-08-12-wl-preproc-design.md)
 §14 items 10–11 point at it and a reference that dead-ends teaches nothing.
+
+---
+
+# OPEN — reopening a session's positions after it fires, and what a request names of the listing it was built from
+
+**Added by the reopening piece (2026-11-28).** Opened with
+[`specs/2026-11-28-reopen-positions-design.md`](superpowers/specs/2026-11-28-reopen-positions-design.md) (wl.works'
+questions 1 to 4 and its rulings of 2026-11-28 are folded in). A probe position corrected in wl.works after a
+session's first accepted request now reaches the montages, through one explicit act. **Shipped at that merge**, not
+before. The prose is in `docs/ops/lab-host-protocol.md` (`PUT /positions`, *Reopening a session's positions*,
+`GET /sessions`, `POST /jobs`, `GET /nwb`).
+
+**The pins at this merge: four files, three of them changed.**
+- **`docs/schemas/positions_request.json`, `docs/schemas/session_listing.json` and `docs/schemas/nwb_listing.json`
+  change** and must be taken at or after the merge.
+- **`docs/schemas/job_request.json` does NOT change** (D18). `selection` is an untyped object there, so
+  `selection.positions_seq` exists in the protocol prose only. Pin the file you hold; nothing in it is new.
+- `nwb_description.json` does not change either.
+
+**`PUT /positions`: `docs/schemas/positions_request.json`** (Tasks 1 and 4)
+- **`reopen`, new and optional:** `{"reason": "<1 to 1000 characters, not only white space>"}`, with no other key.
+  It is how a corrected set is sent after the session fired. A refusal names the field (*reopen.reason: …*).
+- **After the first accepted request, a changed set needs `reopen`.** Without it the `409` is what it was, and its
+  message now ends *a correction after firing is sent with reopen*. Sent with `reopen`, a changed set at a higher
+  seq is stored, the reopen is recorded (seq, reason, time) and the session's `positions_status` is `reopening` at
+  once, so requests are refused from the `PUT` and not from the next pass. **The same set with `reopen` is a `409`**
+  (*nothing to reopen*); **`reopen` before any request was accepted is a `422`**; a retry at the stored seq with the
+  same set is a `200` with `changed` false, with or without `reopen`. The table is in the protocol.
+- **A reopen stays pending until a pass places it.** A correction that is itself ambiguous is listed `ambiguous`
+  with its flags, keeps the stored montages unlisted and the session open; a further higher seq is stored without
+  `reopen` until a pass places it.
+- **The pass matches before it retires** (spec 4.2): an unchanged montage or group keeps its id, canonical,
+  derivatives and file; every other new one takes an id never used before; the rest are retired. **Ids are never
+  reused.** More than 127 montage ids in one session stops that session's pass with an error; nothing is written.
+
+**`GET /sessions`: `docs/schemas/session_listing.json`** (Tasks 1, 2 and 6)
+- **`positions_status` gains `reopening`:** montages and groups are null, and the position flags an earlier pass
+  stored are not listed (they describe positions that were replaced).
+- **`retired_montages` and `retired_groups`** (`[]` when none), listed at every status: `montage_id` or
+  `group_id`, the `positions_seq` it was retired at, and `activation_ids`: **every accepted activation the
+  retirement superseded, built or not.** An activation that was never built has no `GET /nwb` entry, so it is
+  stated here and not inferred. A retired id never comes back.
+- **`reopens`** (`[]` when none): `positions_seq`, `reason` and `at`, by seq. Every retirement's seq is one of them.
+  wl.works writes the reason itself, from the correction, so no person's name is expected in it; it is listed and
+  never reaches an NWB file (D19).
+- **`flags` gain `serial`, `insertion_number` and `edge`** (`start` or `end`; each null for other flags), so "Say
+  which gap" can name the edge without reading a message. An edge flag names the position and its edge; *ends
+  before it starts* names the position and a null edge; *overlap* names the serial and the first insertion's number,
+  a null edge; `probe_without_position` names the serial only (D16).
+- **The split fix:** a position that covers no measured run splits nothing and is no serial's first, so a failed
+  insertion in the middle of a session no longer cuts every probe's montage (the requester's answer 21). A montage
+  list can differ from before for a session with such a position, until its next pass.
+
+**`POST /jobs`: `job_request.json` unchanged** (Task 7)
+- **`selection.positions_seq`, new in the prose:** the `positions_seq` of the listing the request was built from.
+  A session with stored positions sends its listed seq; a session with none sends null or omits it. **It must lie
+  between the seq the montages were derived from and the listed `positions_seq`, inclusive** (D10), so a same-set
+  `PUT` does not refuse a request built a moment before it. A malformed one (not null or one integer from 0 to
+  4294967295) is a `422` naming `selection['positions_seq']`, with no code.
+- **A request without `selection.positions_seq` is refused once a session's montages come from positions** (code
+  `positions_seq_out_of_range`). Every request wl.works builds for such a session must send it, including one
+  frozen before this merge and sent after it.
+- **Three `422`s carry a `code`** beside `error`, and wl.works classifies a resent frozen request **by `code`**:
+  - `montage_retired`, **final**: it names a montage or group a correction retired. This includes a replacement of
+    that montage's canonical, which is never the `409` that tells a person to look, and a derivative or a shared
+    request.
+  - `positions_seq_out_of_range`, **final**: the request's seq is outside the range above; rebuild it from a fresh
+    listing.
+  - `positions_reopening`, **passing**: a reopen awaits its pass. It holds at `reopening` and at an `ambiguous`
+    left by a correction, for any montage id, and **also when a reopen lands while the request is being checked**
+    (refused with this code under the derivation's lock, never with an uncoded message).
+  - Every other `422` body is unchanged. The order of the checks is in the protocol (D11).
+- **A retry is answered before every check** (D12): the same key with the same content gets its stored answer even
+  if its montage is retired, its seq is out of range or a reopen is pending, and **writes nothing** (no subject
+  details, no insertion reports, no request row). A key with other content is checked as a new request.
+
+**`GET /nwb`: `docs/schemas/nwb_listing.json`** (Task 8)
+- **`superseded_by_positions_seq`, new on each file** (`null` by default): the seq of the reopen that retired the
+  file's montage. `superseded_by` stays the same-montage replacement and is null for such a file.
+- **A file of a retired montage is kept, readable and marked; nothing is deleted** (the requester's choice, spec 2):
+  an invalid one is not discarded when its details arrive. The cursor carries the mark as a `superseded` change,
+  also for a file already superseded by a replacement (D13).
+- **An activation of a retired montage is never built**, whether or not it had a file; `wlpp nwb build` refuses
+  it. The new montages' canonicals are fired by wl.works, as any canonical is.
+- **A canonical's description names no group by id any more** (D14). Where a shared group touches its montage, it
+  ends with one fixed sentence: *Electrodes it shares with other montages at one position are also sorted across
+  those montages, in shared-group files that name the montages they span.* The montages block below said the
+  group's id, probe, montages and electrode count; no real file carries that, since no lab host has run the
+  pipeline. No file is corrected in place (no `corrected` change), so `nwb_description.json` does not change.
+
+**The four choices that bind the rest**
+- **D6, the retirement seq:** a pass retires at the seq of the latest pending reopen and places every pending
+  one, so each `retired_*[].positions_seq` joins a `reopens[]` entry and its reason.
+- **D10, the range:** a request is in range between `derived_seq` and the listed `positions_seq`, inclusive; null
+  only for montages derived with no positions.
+- **D12, the retry:** answered first and writes nothing.
+- **D15, a same-set `PUT` while a reopen is pending** records its seq on the stored positions only, so the
+  reopen's trigger is not overtaken and wl.works' Confirm gate does not stick; the placing pass then lists it.
+
+**When it ships**
+- **Development databases are rebuilt**, never migrated: the new tables `request.PositionReopen`,
+  `core.RetiredMontage` and `core.RetiredGroup`, and new columns (`PositionSet.set_seq`,
+  `MontageDerivation.derived_seq`, the flag's `probe_serial`, `insertion_number` and `edge`, and the `reopening`
+  status). `READ COMMITTED` needs `binlog_format` `ROW` or `MIXED`, as for the montages piece.
+- **To tell wl.works at the merge:** the three changed schema files and its pin, with `job_request.json` unchanged;
+  `reopen`; the three codes and which is final; `selection.positions_seq` and that a request without it is
+  refused for a session whose montages come from positions; the lists of retirements; the flag fields; the split
+  fix; and that a canonical's description no longer names a group.
 
 ---
 
