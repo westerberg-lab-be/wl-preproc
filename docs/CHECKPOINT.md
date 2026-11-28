@@ -1,9 +1,23 @@
 # Where this build actually is
 
-**Last updated 2026-11-28**, describing `main` at `afc3419`: the merge of `feat/montages`, montages recognized here
-and the electrodes they share (`handoffs/2026-11-24-montages.md`). CI read off `afc3419` is green on both
-interpreters, 3620 passed on each with 39 skipped and 1 xfailed (`gh run view 45665080319`).
-- **Montages recognized here (the requester's choices of 2026-11-24):**
+**Last updated 2026-11-28**, describing `main` at `bd4788f`: the merge of `feat/console-settings`, wl-xcon's console
+settings (XC-513) and withdrawn changes (XC-529) read (`handoffs/2026-11-28-console-settings-reader.md`). CI read off
+`bd4788f` is green on both interpreters, 3653 passed on each with 39 skipped and 1 xfailed
+(`gh run view 46176535127`).
+- **wl-xcon's console settings read:**
+  - The change log reads `form` (a person's act), `shaping` and `withdrawn` rows; a withdrawal's stager, and any
+    person in a field this host does not know, reaches a file only by kind.
+  - Each trial carries its training switch (`shaping`); each look and object its `size_deg`, `window_deg` and
+    `light_xy`, in the stimulus tables only when a recording carries them.
+  - A block may end `shaping`, a size may vary `scaled`, and the colour texts say `xyz` times a fraction is a look's
+    light only at saturation 1.
+  - The light itself in cd/m² waits on wl-xcon writing `light_xyz_cd_m2` (accepted by the requester 2026-11-28).
+  - The full suite with every reference set passed 3689 on each interpreter at `ec4de20`.
+- **Next:** reopening a session's positions after it fires (the requester's choice of 2026-11-28; spec
+  `superpowers/specs/2026-11-28-reopen-positions-design.md`, building on `feat/reopen-positions`), which wl.works adopts
+  with the montages contract at one merge. Then reading `light_xyz_cd_m2`, XC-543's pop-out revision reader, and part
+  2's bridges. Automatic reclamation stays queued.
+- **Montages recognized here (`afc3419`, CI green, run 45665080319, 3620 on each):**
   - wl.works sends each probe's positions with `PUT /positions`, the whole set ordered by its `positions_seq`. Each
     move is placed between runs exactly as wl.works' `place()` does it.
   - A montage is one position and one channel selection per probe. Electrodes kept at one position across montages
@@ -13,8 +27,6 @@ interpreters, 3620 passed on each with 39 skipped and 1 xfailed (`gh run view 45
   - Each SpikeGLX file joins every insertion whose position covers it, so a moved probe is no longer area `unknown`.
   - The full suite with every reference set passed 3656 on each interpreter at `2641c33`.
   - wl.works is told the merge commit and pins three schema files.
-- **Next:** wl-xcon's console-settings reader (XC-513, with XC-529's withdrawn rows), the pop-out revision reader
-  (XC-543), and part 2's bridges. Automatic reclamation stays queued.
 - **The piece facing wl.works (`b75cc85`, CI green, run 45448653376, 3484 on each):**
   - A request can mark a run bad with a reason, and give the animal's nickname (stored, and stated in the NWB
     subject). Listed runs carry the task's hash.

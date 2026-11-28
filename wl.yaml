@@ -139,12 +139,18 @@ status:
     (a probe's position and its channel selection) and the electrodes two
     or more montages share at one position, lists both, and a request
     names them; a moved probe's files join the insertion that held. Sorting
-    the shared electrodes waits on Phase 2b. Next, our reader of
-    wl-xcon's console settings (XC-513, accepted 2026-11-18); then its
+    the shared electrodes waits on Phase 2b. wl-xcon's console settings
+    and withdrawn changes are read (bd4788f;
+    docs/handoffs/2026-11-28-console-settings-reader.md): form, shaping and
+    withdrawn rows, each trial's shaping, each look's size, object window
+    and drawn chromaticity; a person reaches a file only by kind. Next,
+    reopening a session's positions after it fires (building); then the
+    rig's own light (light_xyz_cd_m2, once wl-xcon writes it); then wl-xcon's
     pop-out revision (XC-543); then part 2, the bridges; then lab time,
     part 4, once wl-xcon writes its words and clock files.
     Fine-tuning U'n'Eye waits for hand-labelled lab data.
-    Done: montages recognized here (afc3419). Before it, the piece facing
+    Done: wl-xcon's console settings read (bd4788f). Before it, montages
+    recognized here (afc3419). Before it, the piece facing
     wl.works (b75cc85). Before it, the eye placed
     by its analog copy (8fd6f26). Before it, part
     3b-3, a partial sync box (291bbea). Before it, wl-sync's
@@ -325,8 +331,9 @@ status:
   # Was `291bbea` until the analog copy's merge `8fd6f26` on 2026-11-22.
   # Was `8fd6f26` until the wl.works-facing piece's merge `b75cc85` on 2026-11-24.
   # Was `b75cc85` until the montages merge `afc3419` on 2026-11-25.
+  # Was `afc3419` until the console-settings reader's merge `bd4788f` on 2026-11-28.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "afc3419"
+  describes: "bd4788f"
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and
