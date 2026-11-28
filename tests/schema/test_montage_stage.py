@@ -710,19 +710,36 @@ def test_two_corrections_before_the_pass_retire_at_the_latest_reopen(daemon_modu
     assert _probes(key)[(3, serial)][0] == 4
 
 
-def test_a_reopen_that_changes_no_montage_retires_nothing(daemon_module, prefix, tmp_path_factory):
+def test_a_reopen_that_changes_no_montage_retires_nothing(daemon_module, prefix, tmp_path_factory, monkeypatch):
     """Review Focus 2: `serial`'s insertion moves within the gap before run 1. The pass places the reopen, every
-    montage and group keeps its id and rows, nothing is retired, and the listed seq moves."""
+    montage and group keeps its id and rows, nothing is retired, and the listed seq moves. What the stage hands
+    `write_reopened` for the kept montages and group is what is stored."""
+    from wl_preproc.montage import stage
+    from wl_preproc.montage.stored import read_stored
     from wl_preproc.schema import core
 
     fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
     key = fired["key"]
     before = _rows(key)
+    stored_before = read_stored([key])[(key["subject"], key["session_datetime"])]
     moved = moved_probe_positions(key, fired["serial"], fired["other"])
     moved[0] = {**moved[0], "inserted_at": before_t0(key, 20)}
+    handed = []
+    original = stage.write_reopened
+
+    def recorded(session_key, stored, *args, **kwargs):
+        if session_key["subject"] == key["subject"]:
+            handed.append(stored)
+        return original(session_key, stored, *args, **kwargs)
+
+    monkeypatch.setattr(stage, "write_reopened", recorded)
 
     assert put(key, moved, seq=2, prefix=prefix, reopen="inserted earlier")["changed"] is True
     _pass(daemon_module, prefix, key)
+
+    (stored,) = handed
+    assert (stored.montages, stored.groups) == (stored_before.montages, stored_before.groups)
+    assert len(stored.groups) == 1 and stored.groups[0]["electrode_config_hash"] is not None
 
     assert _seqs(key) == ("placed", 2, 2)
     assert not core.RetiredMontage & key and not core.RetiredGroup & key
@@ -846,3 +863,31 @@ def test_a_pending_write_looks_again_under_the_lock(daemon_module, prefix, tmp_p
 
     assert write_pending(key, stored, pending=request.pending_reopens(key), set_seq=facts.set_seq) is False
     assert _rows(key) == before
+
+
+def test_a_same_set_seq_while_a_reopen_is_pending_is_listed_by_the_placing_pass(daemon_module, prefix,
+                                                                                tmp_path_factory):
+    """D15 and the carried requirement: a same-set `PUT` while a reopen is pending moves only
+    `PositionSet.positions_seq`, so the placing pass lists that seq, and records the set's seq as `derived_seq`."""
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key = fired["key"]
+    corrected = moved_probe_positions(key, fired["serial"], fired["other"], serial_moved=True)
+    put(key, corrected, seq=2, prefix=prefix, reopen="serial moved after run 1 too")
+
+    assert put(key, corrected, seq=3, prefix=prefix) == {"positions_seq": 3, "changed": False}
+    _pass(daemon_module, prefix, key)
+
+    assert _seqs(key) == ("placed", 3, 2)
+
+
+def test_a_same_set_seq_while_a_reopen_is_pending_is_listed_by_an_ambiguous_pass(daemon_module, prefix,
+                                                                                 tmp_path_factory):
+    """The same for `write_pending`: the ambiguous pass lists the latest seq, and the set's seq as `derived_seq`."""
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key = fired["key"]
+    put(key, _ambiguous_positions(fired), seq=2, prefix=prefix, reopen="serial moved after run 1 too")
+
+    assert put(key, _ambiguous_positions(fired), seq=3, prefix=prefix) == {"positions_seq": 3, "changed": False}
+    _pass(daemon_module, prefix, key)
+
+    assert _seqs(key) == ("ambiguous", 3, 2)

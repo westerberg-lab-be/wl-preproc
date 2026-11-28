@@ -270,9 +270,13 @@ def derive_session(session_key: dict) -> bool:
     if any(montage_id > _MONTAGE_ID_MAX for montage_id in matched.new_montages):
         raise ValueError(f"montage ids would pass {_MONTAGE_ID_MAX}, core.Montage.montage_id's bound: the reopen at "
                          f"positions_seq {max(pending)} needs {max(matched.new_montages)}")
-    # A kept group comes from `_current` with no member hashes, so its dict here carries no configuration; only the
-    # new montages and groups are written from `stored`, and a kept one stays exactly as stored.
     stored = to_stored(dataclasses.replace(derivation, montages=matched.montages), matched.groups, facts.runs)
+    # A kept group comes from `_current` with no member hashes, so `to_stored` gives it no configuration: its dict is
+    # the stored one instead, so `stored` is what is stored. Only the new montages and groups are written from it.
+    kept = {g["group_id"]: g for g in read_stored([key])[(key["subject"], key["session_datetime"])].groups}
+    new_groups = set(matched.new_groups)
+    stored = dataclasses.replace(stored, groups=tuple(g if g["group_id"] in new_groups else kept[g["group_id"]]
+                                                      for g in stored.groups))
     return write_reopened(key, stored, matched, pending=pending, set_seq=facts.set_seq)
 
 

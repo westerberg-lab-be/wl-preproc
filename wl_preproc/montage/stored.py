@@ -245,32 +245,59 @@ def write(session_key: dict, stored: StoredMontages) -> bool:
         core.MontageDerivation.insert1({**key, "positions_status": stored.status,
                                         "positions_seq": stored.positions_seq, "derived_seq": stored.derived_seq,
                                         "derived_at": _now()})
-        core.MontageDerivation.Flag.insert([
-            {**key, "flag_number": number, "code": flag["code"], "message": flag["message"],
-             "run_number": flag["run_number"], "probe_serial": flag["serial"],
-             "insertion_number": flag["insertion_number"], "edge": flag["edge"]}
-            for number, flag in enumerate(stored.flags, start=1)])
-        core.Montage.insert([{**key, "montage_id": m["montage_id"], "start_s": m["start_s"], "end_s": m["end_s"]}
-                             for m in stored.montages])
-        core.MontageProbe.insert([
-            {**key, "montage_id": m["montage_id"], "probe_serial": p["serial"],
-             "insertion_number": p["insertion_number"], "electrode_config_hash": p["electrode_config_hash"],
-             "probe_type": p["probe_type"]} for m in stored.montages for p in m["probes"]])
-        core.MontageSortableRun.insert([
-            {**key, "montage_id": m["montage_id"], "probe_serial": p["serial"], "run_number": run}
-            for m in stored.montages for p in m["probes"] for run in p["sortable_runs"]])
-        core.PlacedPosition.insert([
-            {**key, "insertion_number": p["insertion_number"], "probe_serial": p["serial"],
-             "start_s": p["start_s"], "end_s": p["end_s"]} for p in stored.placed])
-        core.SharedGroup.insert([
-            {**key, "group_id": g["group_id"], "probe_serial": g["serial"], "insertion_number": g["insertion_number"],
-             "electrode_config_hash": g["electrode_config_hash"], "probe_type": g["probe_type"],
-             "n_electrodes": g["n_electrodes"]} for g in stored.groups])
-        core.SharedGroup.Member.insert([{**key, "group_id": g["group_id"], "montage_id": montage_id}
-                                        for g in stored.groups for montage_id in g["montage_ids"]])
-        core.SharedGroup.SortableRun.insert([{**key, "group_id": g["group_id"], "run_number": run}
-                                             for g in stored.groups for run in g["sortable_runs"]])
+        _insert_flags(key, stored.flags)
+        _insert_montages(key, stored.montages)
+        _insert_placed(key, stored.placed)
+        _insert_groups(key, stored.groups)
     return True
+
+
+# The inserts every writer shares, each taking `StoredMontages`' shape. A montage's or a group's parts follow it, and a
+# group's members name montages, so a writer inserts the montages before the groups.
+
+def _insert_flags(key: dict, flags) -> None:
+    from wl_preproc.schema import core
+
+    core.MontageDerivation.Flag.insert([
+        {**key, "flag_number": number, "code": flag["code"], "message": flag["message"],
+         "run_number": flag["run_number"], "probe_serial": flag["serial"],
+         "insertion_number": flag["insertion_number"], "edge": flag["edge"]}
+        for number, flag in enumerate(flags, start=1)])
+
+
+def _insert_montages(key: dict, montages) -> None:
+    from wl_preproc.schema import core
+
+    core.Montage.insert([{**key, "montage_id": m["montage_id"], "start_s": m["start_s"], "end_s": m["end_s"]}
+                         for m in montages])
+    core.MontageProbe.insert([
+        {**key, "montage_id": m["montage_id"], "probe_serial": p["serial"],
+         "insertion_number": p["insertion_number"], "electrode_config_hash": p["electrode_config_hash"],
+         "probe_type": p["probe_type"]} for m in montages for p in m["probes"]])
+    core.MontageSortableRun.insert([
+        {**key, "montage_id": m["montage_id"], "probe_serial": p["serial"], "run_number": run}
+        for m in montages for p in m["probes"] for run in p["sortable_runs"]])
+
+
+def _insert_placed(key: dict, placed) -> None:
+    from wl_preproc.schema import core
+
+    core.PlacedPosition.insert([
+        {**key, "insertion_number": p["insertion_number"], "probe_serial": p["serial"],
+         "start_s": p["start_s"], "end_s": p["end_s"]} for p in placed])
+
+
+def _insert_groups(key: dict, groups) -> None:
+    from wl_preproc.schema import core
+
+    core.SharedGroup.insert([
+        {**key, "group_id": g["group_id"], "probe_serial": g["serial"], "insertion_number": g["insertion_number"],
+         "electrode_config_hash": g["electrode_config_hash"], "probe_type": g["probe_type"],
+         "n_electrodes": g["n_electrodes"]} for g in groups])
+    core.SharedGroup.Member.insert([{**key, "group_id": g["group_id"], "montage_id": montage_id}
+                                    for g in groups for montage_id in g["montage_ids"]])
+    core.SharedGroup.SortableRun.insert([{**key, "group_id": g["group_id"], "run_number": run}
+                                         for g in groups for run in g["sortable_runs"]])
 
 
 def _positions_seqs(key: dict) -> tuple[int, int] | None:
@@ -301,11 +328,7 @@ def _write_flags(key: dict, flags: tuple[dict, ...]) -> None:
     from wl_preproc.schema import core
 
     (core.MontageDerivation.Flag & key).delete_quick()
-    core.MontageDerivation.Flag.insert([
-        {**key, "flag_number": number, "code": flag["code"], "message": flag["message"],
-         "run_number": flag["run_number"], "probe_serial": flag["serial"],
-         "insertion_number": flag["insertion_number"], "edge": flag["edge"]}
-        for number, flag in enumerate(flags, start=1)])
+    _insert_flags(key, flags)
 
 
 def write_reopened(session_key: dict, stored: StoredMontages, matched, *, pending: list[int], set_seq: int) -> bool:
@@ -337,32 +360,15 @@ def write_reopened(session_key: dict, stored: StoredMontages, matched, *, pendin
         _row, listed = held
         now = _now()
         retired_seq = max(pending)
-        core.Montage.insert([{**key, "montage_id": m["montage_id"], "start_s": m["start_s"], "end_s": m["end_s"]}
-                             for m in montages])
-        core.MontageProbe.insert([
-            {**key, "montage_id": m["montage_id"], "probe_serial": p["serial"],
-             "insertion_number": p["insertion_number"], "electrode_config_hash": p["electrode_config_hash"],
-             "probe_type": p["probe_type"]} for m in montages for p in m["probes"]])
-        core.MontageSortableRun.insert([
-            {**key, "montage_id": m["montage_id"], "probe_serial": p["serial"], "run_number": run}
-            for m in montages for p in m["probes"] for run in p["sortable_runs"]])
+        _insert_montages(key, montages)
         core.RetiredMontage.insert([{**key, "montage_id": montage_id, "positions_seq": retired_seq, "retired_at": now}
                                     for montage_id in matched.retired_montages])
-        core.SharedGroup.insert([
-            {**key, "group_id": g["group_id"], "probe_serial": g["serial"], "insertion_number": g["insertion_number"],
-             "electrode_config_hash": g["electrode_config_hash"], "probe_type": g["probe_type"],
-             "n_electrodes": g["n_electrodes"]} for g in groups])
-        core.SharedGroup.Member.insert([{**key, "group_id": g["group_id"], "montage_id": montage_id}
-                                        for g in groups for montage_id in g["montage_ids"]])
-        core.SharedGroup.SortableRun.insert([{**key, "group_id": g["group_id"], "run_number": run}
-                                             for g in groups for run in g["sortable_runs"]])
+        _insert_groups(key, groups)
         core.RetiredGroup.insert([{**key, "group_id": group_id, "positions_seq": retired_seq, "retired_at": now}
                                   for group_id in matched.retired_groups])
 
         (core.PlacedPosition & key).delete_quick()
-        core.PlacedPosition.insert([
-            {**key, "insertion_number": p["insertion_number"], "probe_serial": p["serial"],
-             "start_s": p["start_s"], "end_s": p["end_s"]} for p in stored.placed])
+        _insert_placed(key, stored.placed)
         _write_flags(key, stored.flags)
         core.MontageDerivation.update1({**key, "positions_status": stored.status, "positions_seq": listed,
                                         "derived_seq": set_seq, "derived_at": now})
