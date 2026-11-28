@@ -1,25 +1,39 @@
 """The daemon's montage stage (plan decisions D6-D8): each listable session's montages and shared groups, derived
-from what is stored and written to `core` only when the result changes, until the session's first accepted request.
+from what is stored and written to `core` only when the result changes, until the session's first accepted request,
+and after it only for a pending positions reopen.
 
 `gather_input` reads the facts the pure `derive` takes; `to_stored` turns a derivation and its groups into rows,
-minting each group's electrodes as an `ephys.ElectrodeConfig`. A session with an accepted request is never derived
-again: its positions are fixed (spec section 4.1), and its runs and census do not change once landed, so what a stored
-activation covers is never changed under it (spec section 5).
+minting each group's electrodes as an `ephys.ElectrodeConfig`. A session with an accepted request is derived again
+only while a positions reopen is pending (reopen-positions spec 2026-11-28 section 4.2; its plan's D4): its positions
+are fixed otherwise (montages spec section 4.1), and its runs and census do not change once landed, so what a stored
+activation covers is never changed under it (montages spec section 5).
+
+A pending reopen is derived as any session is, and then (that plan's D9):
+- at `placed` or `not_needed` the result is matched to the current montages and groups (`_current`,
+  `montage/rematch.py`): what it does not change keeps its id, what it changes takes an id above every one the
+  session ever used (D8), and the rest is retired; `stored.write_reopened` writes that and places the reopens;
+- otherwise `stored.write_pending` writes the status and its flags alone, and the reopens stay pending.
 """
 
 from __future__ import annotations
 
+import dataclasses
+
 from wl_preproc.listing import order
-from wl_preproc.montage.derive import Derivation, DerivationInput, PositionIn, RunSelection, derive
+from wl_preproc.montage.derive import (Derivation, DerivationInput, DerivedMontage, DerivedProbe, PositionIn,
+                                       RunSelection, derive)
 from wl_preproc.montage.edges import RunSpan
 from wl_preproc.montage.groups import DerivedGroup, shared_groups
-from wl_preproc.montage.stored import StoredMontages, read_stored, write
+from wl_preproc.montage.rematch import rematch
+from wl_preproc.montage.stored import StoredMontages, read_stored, write, write_pending, write_reopened
 
 _SESSION = ("subject", "session_datetime")
 _EPHYS_SYSTEMS = ("spikeglx", "rhs")
 # `MontageDerivation.Flag.message`'s width. A longer message (an edge whose window touches many short runs' gaps) is
 # cut to fit, rather than failing the session's insert on every pass.
 _MESSAGE_MAX = 1024
+# `core.Montage.montage_id : tinyint`'s bound (reopen plan D8).
+_MONTAGE_ID_MAX = 127
 
 
 def _key(session_key: dict) -> dict:
@@ -184,22 +198,82 @@ def _electrodes_of(derivation: Derivation) -> dict[str, frozenset[int]]:
     return {h: frozenset(found) for h, found in electrodes.items()}
 
 
+def _current(key: dict, runs: tuple[RunSpan, ...]) -> tuple[tuple[DerivedMontage, ...], tuple[DerivedGroup, ...]]:
+    """The session's current (not retired) montages and groups, as `rematch` compares them with a derivation (reopen
+    plan D7): a montage's runs are those of `runs` whose start lies in its window, as the listing computes them; a
+    group's electrodes are its configuration's, None where it has none, and its `member_hashes` `()`."""
+    from wl_preproc.schema import ephys
+
+    stored = read_stored([key]).get((key["subject"], key["session_datetime"]))
+    if stored is None:
+        return (), ()
+    montages = tuple(
+        DerivedMontage(m["montage_id"], m["start_s"], m["end_s"],
+                       tuple(run.run_number for run in runs if m["start_s"] <= run.start_s < m["end_s"]),
+                       tuple(DerivedProbe(p["serial"], p["insertion_number"], p["electrode_config_hash"],
+                                          tuple(p["sortable_runs"])) for p in m["probes"]))
+        for m in stored.montages)
+    configs = sorted({(g["electrode_config_hash"], g["probe_type"]) for g in stored.groups
+                      if g["electrode_config_hash"]})
+    electrodes: dict[tuple[str, str], list[int]] = {config: [] for config in configs}
+    if configs:
+        restriction = [{"electrode_config_hash": h, "probe_type": t} for h, t in configs]
+        for row in (ephys.ElectrodeConfig.Electrode & restriction).to_dicts():
+            electrodes[(str(row["electrode_config_hash"]), str(row["probe_type"]))].append(int(row["electrode"]))
+    groups = tuple(
+        DerivedGroup(g["group_id"], g["serial"], g["insertion_number"], tuple(g["montage_ids"]),
+                     tuple(sorted(electrodes[(g["electrode_config_hash"], g["probe_type"])]))
+                     if g["electrode_config_hash"] else None,
+                     (), tuple(g["sortable_runs"]))
+        for g in stored.groups)
+    return montages, groups
+
+
+def _max_ids(key: dict) -> tuple[int, int]:
+    """The highest `montage_id` and `group_id` the session ever used, retired rows counted (D8); 0 for none."""
+    from wl_preproc.schema import core
+
+    montage_ids = [int(i) for i in (core.Montage & key).to_arrays("montage_id")]
+    group_ids = [int(i) for i in (core.SharedGroup & key).to_arrays("group_id")]
+    return max(montage_ids, default=0), max(group_ids, default=0)
+
+
 def derive_session(session_key: dict) -> bool:
     """Derive the session and write its rows when they differ from the stored ones (`derived_at` aside). True when
-    it wrote. A session with an accepted request is left as it is (D8)."""
+    it wrote. A session with an accepted request is left as it is (D8), unless a reopen is pending (the module
+    docstring). A reopen whose new montages would take an id above `core.Montage.montage_id`'s bound raises, and
+    writes nothing (reopen plan D8)."""
     from wl_preproc.schema import request
 
     key = _key(session_key)
-    if request.first_accepted_request(key) is not None:
+    if request.first_accepted_request(key) is None:
+        facts = gather_input(key)
+        derivation = derive(facts)
+        groups = shared_groups(derivation.montages, _electrodes_of(derivation))
+        stored = to_stored(derivation, groups, facts.runs)
+        if read_stored([key]).get((key["subject"], key["session_datetime"])) == stored:
+            return False
+        # False when a request was accepted since the look above: `write` looks again, under the lock.
+        return write(key, stored)
+
+    pending = request.pending_reopens(key)
+    if not pending:
         return False
     facts = gather_input(key)
     derivation = derive(facts)
     groups = shared_groups(derivation.montages, _electrodes_of(derivation))
-    stored = to_stored(derivation, groups, facts.runs)
-    if read_stored([key]).get((key["subject"], key["session_datetime"])) == stored:
-        return False
-    # False when a request was accepted since the look above: `write` looks again, under the lock.
-    return write(key, stored)
+    # Each writer looks again under the lock, and writes nothing when the set or the pending reopens moved since.
+    if derivation.status not in ("placed", "not_needed"):
+        return write_pending(key, to_stored(derivation, groups, facts.runs), pending=pending, set_seq=facts.set_seq)
+    current, current_groups = _current(key, facts.runs)
+    matched = rematch(derivation.montages, groups, current, current_groups, *_max_ids(key))
+    if any(montage_id > _MONTAGE_ID_MAX for montage_id in matched.new_montages):
+        raise ValueError(f"montage ids would pass {_MONTAGE_ID_MAX}, core.Montage.montage_id's bound: the reopen at "
+                         f"positions_seq {max(pending)} needs {max(matched.new_montages)}")
+    # A kept group comes from `_current` with no member hashes, so its dict here carries no configuration; only the
+    # new montages and groups are written from `stored`, and a kept one stays exactly as stored.
+    stored = to_stored(dataclasses.replace(derivation, montages=matched.montages), matched.groups, facts.runs)
+    return write_reopened(key, stored, matched, pending=pending, set_seq=facts.set_seq)
 
 
 def run_stage() -> tuple[int, list[str]]:

@@ -17,7 +17,8 @@ import datetime
 import pytest
 
 from tests.identities import new_animal, new_serial
-from tests.positions import before_t0, land, put
+from tests.positions import (before_t0, fired_moved_probe, job, land, moved_probe_positions, put, reopen_moved_probe,
+                             reopen_serial_moved)
 from tests.schema.test_spikeglx_restart import RESTART
 
 _EPHYS = ("syncbox", "spikeglx")
@@ -223,9 +224,10 @@ def test_a_bank_change_inside_a_run_leaves_the_run_unsortable(daemon_module, pre
     assert not core.SharedGroup & key
 
 
-def test_an_accepted_request_fixes_the_derivation(daemon_module, prefix, tmp_path_factory):
-    """D8: once a request is accepted the session is never derived again, so a change to its positions --
-    here made in the database, past `PUT /positions`' own refusal -- changes none of its rows."""
+def test_without_a_pending_reopen_a_fired_session_is_left_alone(daemon_module, prefix, tmp_path_factory):
+    """D8, and reopen plan D4: once a request is accepted the session is derived again only for a pending reopen,
+    so a change to its positions without one -- here made in the database, past `PUT /positions`' own refusal --
+    changes none of its rows."""
     from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
     from wl_preproc.montage.derive import derive
     from wl_preproc.montage.stage import gather_input
@@ -508,3 +510,339 @@ def test_a_session_with_intan_and_no_spikeglx_is_placed_once_its_positions_arriv
     placed = (core.PlacedPosition & key).fetch1()
     assert (placed["probe_serial"], placed["start_s"], placed["end_s"]) == (
         intan, first["run_start_time"], second["run_stop_time"])
+
+
+# ---- Reopening a fired session's positions (reopen-positions spec 2026-11-28 sections 4.2-4.3; plan D4, D6, D8,
+# D9, D15, D20). ----
+
+def _montage_rows(key, montage_id: int) -> dict:
+    """A montage's own rows: `Montage`, `MontageProbe` and `MontageSortableRun`."""
+    where = {**key, "montage_id": montage_id}
+    return {name: sorted((_table(name) & where).to_dicts(), key=repr)
+            for name in ("Montage", "MontageProbe", "MontageSortableRun")}
+
+
+def _seqs(key) -> tuple:
+    from wl_preproc.schema import core
+
+    return (core.MontageDerivation & key).fetch1("positions_status", "positions_seq", "derived_seq")
+
+
+def _reopens(key) -> dict:
+    """`{positions_seq: placed_at}` of the session's reopens."""
+    from wl_preproc.schema import request
+
+    return {int(row["positions_seq"]): row["placed_at"]
+            for row in (request.PositionSet.PositionReopen & key).to_dicts()}
+
+
+def _retired(table: str, key) -> list[tuple[int, int]]:
+    from wl_preproc.schema import core
+
+    id_name = "montage_id" if table == "RetiredMontage" else "group_id"
+    return sorted((int(row[id_name]), int(row["positions_seq"])) for row in (getattr(core, table) & key).to_dicts())
+
+
+def _placed(key) -> list[tuple]:
+    from wl_preproc.schema import core
+
+    return [(row["insertion_number"], row["probe_serial"], row["start_s"], row["end_s"])
+            for row in (core.PlacedPosition & key).to_dicts(order_by="insertion_number")]
+
+
+def _ambiguous_positions(fired) -> list[dict]:
+    """`serial`'s move at t = 0's minute with no gap named: the manifest's widening makes both its end and its next
+    insertion touch every gap."""
+    key, serial = fired["key"], fired["serial"]
+    positions = moved_probe_positions(key, serial, fired["other"])
+    positions[0] = {**positions[0], "ended_at": _t0(key), "end_kind": "moved"}
+    positions.append(_position(serial, 4, _t0(key)))
+    return positions
+
+
+def _reopened_ambiguously(daemon, prefix, tmp_path_factory) -> dict:
+    fired = fired_moved_probe(daemon, prefix, tmp_path_factory)
+    fired["before"] = _rows(fired["key"])
+    assert put(fired["key"], _ambiguous_positions(fired), seq=2, prefix=prefix,
+               reopen="serial moved after run 1 too")["changed"] is True
+    _pass(daemon, prefix, fired["key"])
+    return fired
+
+
+def test_a_reopen_keeps_what_it_does_not_change_and_retires_the_rest(daemon_module, prefix, tmp_path_factory):
+    """Spec section 4.2: montage 1 is unchanged and keeps its id and rows; montage 2 is retired at the reopen's seq,
+    its activations kept, and its successor takes id 3; group 1 no longer holds and is retired. `read_stored` lists
+    only the current ones, and the retired ones apart."""
+    from wl_preproc.montage.stored import read_stored
+    from wl_preproc.schema import core, request
+
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key, serial, other = fired["key"], fired["serial"], fired["other"]
+    montage_1 = _montage_rows(key, 1)
+    activations_2 = sorted((request.Activation & key & {"montage_id": 2}).to_dicts(), key=repr)
+    assert len(activations_2) == 2
+
+    reopen_serial_moved(daemon_module, prefix, fired)
+
+    assert _derivation(key) == ("placed", 2)
+    assert _seqs(key)[2] == 2
+    assert _montage_rows(key, 1) == montage_1
+    assert _retired("RetiredMontage", key) == [(2, 2)]
+    first, second = _runs(key)
+    assert _montages(key) == [(1, first["run_start_time"], second["run_start_time"]),
+                              (2, second["run_start_time"], second["run_stop_time"]),
+                              (3, second["run_start_time"], second["run_stop_time"])]
+    (config,) = set(_census(key, serial))
+    (other_config,) = set(_census(key, other))
+    probes = _probes(key)
+    assert probes[(3, serial)] == (4, config, [2])
+    assert probes[(3, other)] == (3, other_config, [2])
+    assert _retired("RetiredGroup", key) == [(1, 2)]
+    assert not (core.SharedGroup & key) - core.RetiredGroup
+    assert _reopens(key)[2] is not None
+    assert _placed(key) == [(1, serial, first["run_start_time"], first["run_stop_time"]),
+                            (2, other, first["run_start_time"], first["run_stop_time"]),
+                            (3, other, second["run_start_time"], second["run_stop_time"]),
+                            (4, serial, second["run_start_time"], second["run_stop_time"])]
+    assert sorted((request.Activation & key & {"montage_id": 2}).to_dicts(), key=repr) == activations_2
+
+    stored = read_stored([key])[(key["subject"], key["session_datetime"])]
+    assert [m["montage_id"] for m in stored.montages] == [1, 3] and stored.groups == ()
+    assert stored.retired_montages == ({"montage_id": 2, "positions_seq": 2, "activation_ids": tuple(
+        sorted(int(a["activation_id"]) for a in activations_2))},)
+    assert stored.retired_groups == ({"group_id": 1, "positions_seq": 2, "activation_ids": ()},)
+
+
+def test_reopen_moved_probe_returns_its_session_and_requests(daemon_module, prefix, tmp_path_factory):
+    from wl_preproc.schema import request
+
+    fired = reopen_moved_probe(daemon_module, prefix, tmp_path_factory)
+
+    assert set(fired) == {"key", "serial", "other", "canonicals", "derivative"}
+    assert sorted(fired["canonicals"]) == [1, 2]
+    assert (request.Activation & fired["canonicals"][2]).fetch1("role") == "canonical"
+    assert (request.Activation & fired["derivative"]).fetch1("role", "montage_id") == ("derivative", 2)
+    assert _derivation(fired["key"]) == ("placed", 2)
+
+
+def test_an_ambiguous_reopen_keeps_the_session_open_and_the_reopen_pending(daemon_module, prefix,
+                                                                           tmp_path_factory):
+    """Spec section 4.2: a correction that is itself ambiguous leaves the stored montages, groups and placed
+    positions untouched, lists `ambiguous` with its flags, and keeps the reopen pending; requests are refused."""
+    from wl_preproc.responder.jobs import accept
+
+    fired = _reopened_ambiguously(daemon_module, prefix, tmp_path_factory)
+    key, before = fired["key"], fired["before"]
+
+    assert _derivation(key)[0] == "ambiguous"
+    flags = (_table("MontageDerivation.Flag") & key).to_dicts()
+    assert {flag["code"] for flag in flags} == {"position_edge_ambiguous"}
+    assert {(flag["probe_serial"], flag["insertion_number"], flag["edge"]) for flag in flags} == {
+        (fired["serial"], 1, "end"), (fired["serial"], 4, "start")}
+    after = _rows(key)
+    for name in ("Montage", "MontageProbe", "MontageSortableRun", "SharedGroup", "SharedGroup.Member",
+                 "SharedGroup.SortableRun", "PlacedPosition"):
+        assert after[name] == before[name], name
+    assert _reopens(key) == {2: None}
+    assert not _retired("RetiredMontage", key) and not _retired("RetiredGroup", key)
+    with pytest.raises(ValueError):
+        accept(job(key, f"{key['subject']}-k-ambiguous", 1, run_numbers=[1]), prefix=prefix)
+
+
+def test_the_pending_reopen_survives_an_ambiguous_pass(daemon_module, prefix, tmp_path_factory):
+    fired = _reopened_ambiguously(daemon_module, prefix, tmp_path_factory)
+    key = fired["key"]
+    first = _rows(key)
+
+    _pass(daemon_module, prefix, key)
+
+    assert _reopens(key) == {2: None}
+    assert _rows(key) == first
+
+
+def test_a_plain_change_while_a_reopen_is_pending_is_derived_from(daemon_module, prefix, tmp_path_factory):
+    """Spec section 4.2 (amended): after an ambiguous pass, a corrected set at a higher seq is accepted without
+    `reopen`, and the next pass derives from it; the retirement is at the reopen's seq (D6)."""
+    fired = _reopened_ambiguously(daemon_module, prefix, tmp_path_factory)
+    key = fired["key"]
+
+    assert put(key, moved_probe_positions(key, fired["serial"], fired["other"], serial_moved=True), seq=3,
+               prefix=prefix) == {"positions_seq": 3, "changed": True}
+    assert _derivation(key)[0] == "reopening"
+    _pass(daemon_module, prefix, key)
+
+    assert _seqs(key) == ("placed", 3, 3)
+    assert _retired("RetiredMontage", key) == [(2, 2)]
+    assert _retired("RetiredGroup", key) == [(1, 2)]
+    assert _reopens(key)[2] is not None
+
+
+def test_after_the_placing_pass_a_change_needs_another_reopen(daemon_module, prefix, tmp_path_factory):
+    from wl_preproc.responder.handler import PositionsConflict
+
+    fired = reopen_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key = fired["key"]
+
+    with pytest.raises(PositionsConflict) as raised:
+        put(key, moved_probe_positions(key, fired["serial"], fired["other"]), seq=3, prefix=prefix)
+    assert "a correction after firing is sent with reopen" in str(raised.value)
+    assert _seqs(key) == ("placed", 2, 2)
+
+
+def test_two_corrections_before_the_pass_retire_at_the_latest_reopen(daemon_module, prefix, tmp_path_factory):
+    """Review Focus 1: reopens at 2 and 3, then a plain set at 4, then one pass. It derives from seq 4's set,
+    retires at seq 3 (D6), and places both reopens."""
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key, serial, other = fired["key"], fired["serial"], fired["other"]
+    corrected = moved_probe_positions(key, serial, other, serial_moved=True)
+    renumbered = [*corrected[:3], {**corrected[3], "insertion_number": 5}]
+
+    assert put(key, corrected, seq=2, prefix=prefix, reopen="serial moved after run 1 too")["changed"] is True
+    assert put(key, renumbered, seq=3, prefix=prefix, reopen="its second insertion is number 5")["changed"] is True
+    assert put(key, corrected, seq=4, prefix=prefix)["changed"] is True
+    _pass(daemon_module, prefix, key)
+
+    assert _seqs(key) == ("placed", 4, 4)
+    assert _retired("RetiredMontage", key) == [(2, 3)]
+    assert _retired("RetiredGroup", key) == [(1, 3)]
+    reopens = _reopens(key)
+    assert sorted(reopens) == [2, 3] and None not in reopens.values()
+    assert _probes(key)[(3, serial)][0] == 4
+
+
+def test_a_reopen_that_changes_no_montage_retires_nothing(daemon_module, prefix, tmp_path_factory):
+    """Review Focus 2: `serial`'s insertion moves within the gap before run 1. The pass places the reopen, every
+    montage and group keeps its id and rows, nothing is retired, and the listed seq moves."""
+    from wl_preproc.schema import core
+
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key = fired["key"]
+    before = _rows(key)
+    moved = moved_probe_positions(key, fired["serial"], fired["other"])
+    moved[0] = {**moved[0], "inserted_at": before_t0(key, 20)}
+
+    assert put(key, moved, seq=2, prefix=prefix, reopen="inserted earlier")["changed"] is True
+    _pass(daemon_module, prefix, key)
+
+    assert _seqs(key) == ("placed", 2, 2)
+    assert not core.RetiredMontage & key and not core.RetiredGroup & key
+    after = _rows(key)
+    for name in ("Montage", "MontageProbe", "MontageSortableRun", "SharedGroup", "SharedGroup.Member",
+                 "SharedGroup.SortableRun", "PlacedPosition"):
+        assert after[name] == before[name], name
+    assert _reopens(key)[2] is not None
+
+
+def test_a_reopen_of_a_session_without_ephys_keeps_its_montage(daemon_module, prefix, tmp_path_factory):
+    """Review Focus 3, D20: a session fixed as empty takes a reopen; the pass keeps its one montage, retires
+    nothing, records the set's seqs, and requests go on."""
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import core
+
+    key, serial = _landed(tmp_path_factory, systems=("syncbox",))
+    _pass(daemon_module, prefix, key)
+    first = accept(job(key, f"{key['subject']}-k1", 1), prefix=prefix)
+    montages = _rows(key)["Montage"]
+
+    put(key, [_position(serial, 1, before_t0(key))], seq=1, prefix=prefix, reopen="the probe was in after all")
+    _pass(daemon_module, prefix, key)
+
+    assert _seqs(key) == ("not_needed", 1, 1)
+    assert _rows(key)["Montage"] == montages
+    assert not core.RetiredMontage & key
+    assert _reopens(key)[1] is not None
+    assert accept(job(key, f"{key['subject']}-k2", 1, run_numbers=[1]), prefix=prefix) != first
+
+
+def test_montage_ids_stop_at_the_columns_bound(daemon_module, prefix, tmp_path_factory):
+    """D8: a new montage id above 127 (`core.Montage.montage_id : tinyint`) stops that session's pass with a clear
+    error, and nothing is written."""
+    from wl_preproc.schema import core
+
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key = fired["key"]
+    core.Montage.insert1({**key, "montage_id": 127, "start_s": 0.0, "end_s": 1.0})
+    core.RetiredMontage.insert1({**key, "montage_id": 127, "positions_seq": 1,
+                                 "retired_at": datetime.datetime(2027, 1, 1, 9, 0)})
+    put(key, moved_probe_positions(key, fired["serial"], fired["other"], serial_moved=True), seq=2, prefix=prefix,
+        reopen="serial moved after run 1 too")
+    before = {**_rows(key), "RetiredMontage": _retired("RetiredMontage", key),
+              "RetiredGroup": _retired("RetiredGroup", key)}
+
+    try:
+        report = daemon_module.run_once(prefix=prefix)
+
+        mine = [error for error in report["errors"] if key["subject"] in error]
+        assert len(mine) == 1 and "montage ids would pass 127, core.Montage.montage_id's bound" in mine[0], mine
+        assert {**_rows(key), "RetiredMontage": _retired("RetiredMontage", key),
+                "RetiredGroup": _retired("RetiredGroup", key)} == before
+        assert _reopens(key) == {2: None}
+    finally:
+        # The test database is shared: left as it is, the session fails every later pass, and the daemon tests
+        # that expect a pass without errors with it. Without montage 127 the next pass places the reopen.
+        (core.RetiredMontage & {**key, "montage_id": 127}).delete_quick()
+        (core.Montage & {**key, "montage_id": 127}).delete_quick()
+    _pass(daemon_module, prefix, key)
+    assert _seqs(key) == ("placed", 2, 2)
+
+
+def _matched(key):
+    """What a pass derives and matches for the session now: `(stored, matched, pending, set_seq)`."""
+    from wl_preproc.montage import stage
+    from wl_preproc.montage.rematch import rematch
+    from wl_preproc.schema import request
+
+    facts = stage.gather_input(key)
+    derivation = stage.derive(facts)
+    groups = stage.shared_groups(derivation.montages, stage._electrodes_of(derivation))
+    current, current_groups = stage._current(key, facts.runs)
+    matched = rematch(derivation.montages, groups, current, current_groups, *stage._max_ids(key))
+    stored = stage.to_stored(stage.dataclasses.replace(derivation, montages=matched.montages), matched.groups,
+                             facts.runs)
+    return stored, matched, request.pending_reopens(key), facts.set_seq
+
+
+def test_a_reopened_write_looks_again_under_the_lock(daemon_module, prefix, tmp_path_factory):
+    """D9: `write_reopened` writes nothing when, under the derivation's lock, the set it derived from has been
+    replaced, or another pass has placed the reopens it derived for."""
+    from wl_preproc.montage.stored import write_reopened
+
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key, serial, other = fired["key"], fired["serial"], fired["other"]
+    put(key, moved_probe_positions(key, serial, other, serial_moved=True), seq=2, prefix=prefix,
+        reopen="serial moved after run 1 too")
+    stored, matched, pending, set_seq = _matched(key)
+    assert (pending, set_seq) == ([2], 2) and matched.new_montages == (3,)
+    renumbered = moved_probe_positions(key, serial, other, serial_moved=True)
+    renumbered[3] = {**renumbered[3], "insertion_number": 5}
+    put(key, renumbered, seq=3, prefix=prefix)
+    before = _rows(key)
+
+    assert write_reopened(key, stored, matched, pending=pending, set_seq=set_seq) is False
+    assert _rows(key) == before and _reopens(key) == {2: None}
+
+    _pass(daemon_module, prefix, key)
+    placed = _rows(key)
+    stored, matched, _pending, set_seq = _matched(key)
+    assert write_reopened(key, stored, matched, pending=[2], set_seq=set_seq) is False
+    assert _rows(key) == placed
+
+
+def test_a_pending_write_looks_again_under_the_lock(daemon_module, prefix, tmp_path_factory):
+    """D9: `write_pending` writes nothing when the set it derived from has been replaced under it."""
+    from wl_preproc.montage import stage
+    from wl_preproc.montage.stored import write_pending
+    from wl_preproc.schema import request
+
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key = fired["key"]
+    put(key, _ambiguous_positions(fired), seq=2, prefix=prefix, reopen="serial moved after run 1 too")
+    facts = stage.gather_input(key)
+    derivation = stage.derive(facts)
+    assert derivation.status == "ambiguous"
+    stored = stage.to_stored(derivation, (), facts.runs)
+    put(key, moved_probe_positions(key, fired["serial"], fired["other"], serial_moved=True), seq=3, prefix=prefix)
+    before = _rows(key)
+
+    assert write_pending(key, stored, pending=request.pending_reopens(key), set_seq=facts.set_seq) is False
+    assert _rows(key) == before

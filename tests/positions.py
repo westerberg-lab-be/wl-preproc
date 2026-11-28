@@ -93,3 +93,87 @@ def land(tmp_path_factory, *, systems: tuple[str, ...], **update) -> dict:
     generate_session(root, recipe)
     when = when or datetime.datetime.fromisoformat(recipe.session_id[:10]).replace(hour=9)
     return _land(root, recipe, when, acquisition_systems=tuple(systems))
+
+
+def passed(daemon, prefix: str, key: dict) -> dict:
+    """One daemon pass, with no error naming the session's subject."""
+    report = daemon.run_once(prefix=prefix)
+    mine = [error for error in report["errors"] if key["subject"] in error]
+    assert not mine, mine
+    return report
+
+
+def job(key: dict, idempotency_key: str, montage_id: int, **selection):
+    """wl.works' request naming `montage_id`, asserting every run, with no probes: a canonical, or with
+    `run_numbers` a derivative."""
+    from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
+    from wl_preproc.schema import core
+
+    runs = [{"run_number": row["run_number"], "start_s": row["run_start_time"], "end_s": row["run_stop_time"],
+             "works_run_id": f"wr-{row['run_number']}"} for row in (core.Run & key).to_dicts(order_by="run_number")]
+    return JobRequest(
+        domain="neural", parameters={}, idempotency_key=idempotency_key,
+        selection={"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC),
+                   "montage_id": montage_id, **selection},
+        metadata=MetadataBundle(runs=runs, probes=[], experimenter="jw", subject=key["subject"], task_types=[]))
+
+
+def moved_probe_positions(key: dict, serial: str, other: str, *, serial_moved: bool = False) -> list[dict]:
+    """`other` moves after run 1 (insertions 2 and 3) and `serial` stays in (insertion 1); with `serial_moved`,
+    `serial` ends `moved` after run 1 too and insertion 4 starts after it. t = 0's minute touches every gap of these
+    short sessions (`tests/schema/test_montage_stage.py`'s docstring), so each edge there names its gap."""
+    t0 = before_t0(key, 0)
+    positions = [
+        {"serial": serial, "insertion_number": 1, "inserted_at": before_t0(key)},
+        {"serial": other, "insertion_number": 2, "inserted_at": before_t0(key), "ended_at": t0, "end_kind": "moved",
+         "ended_after_run": 1},
+        {"serial": other, "insertion_number": 3, "inserted_at": t0, "inserted_after_run": 1},
+    ]
+    if serial_moved:
+        positions[0] = {**positions[0], "ended_at": t0, "end_kind": "moved", "ended_after_run": 1}
+        positions.append({"serial": serial, "insertion_number": 4, "inserted_at": t0, "inserted_after_run": 1})
+    return positions
+
+
+def fired_moved_probe(daemon, prefix: str, tmp_path_factory) -> dict:
+    """A session of two probes, `other` moved after run 1 (`moved_probe_positions`), placed at `positions_seq` 1:
+    montages 1 and 2, and group 1 over (1, 2) for `serial`. Canonicals are accepted on both montages and a
+    derivative on montage 2 over run 2; nothing is built. Returns `{"key", "serial", "other", "canonicals":
+    {1: activation key, 2: activation key}, "derivative": activation key}`."""
+    from tests.identities import new_animal, new_serial
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import core
+
+    session = new_animal().session()
+    serial, other = new_serial(), new_serial()
+    key = land(tmp_path_factory, systems=("syncbox", "spikeglx"), subject=session.subject,
+               session_id=session.session_id, session_datetime=session.session_datetime, probe_serial=serial,
+               extra_probes=[{"serial": other, "part_number": "NP1032", "bank": 1}])
+    passed(daemon, prefix, key)
+    put(key, moved_probe_positions(key, serial, other), seq=1, prefix=prefix)
+    passed(daemon, prefix, key)
+    assert (core.MontageDerivation & key).fetch1("positions_status", "positions_seq") == ("placed", 1)
+    assert sorted(int(i) for i in (core.Montage & key).to_arrays("montage_id")) == [1, 2]
+    assert sorted(int(i) for i in (core.SharedGroup & key).to_arrays("group_id")) == [1]
+
+    subject = key["subject"]
+    canonicals = {montage_id: accept(job(key, f"{subject}-canonical-{montage_id}", montage_id), prefix=prefix)
+                  for montage_id in (1, 2)}
+    derivative = accept(job(key, f"{subject}-derivative-2", 2, run_numbers=[2]), prefix=prefix)
+    return {"key": key, "serial": serial, "other": other, "canonicals": canonicals, "derivative": derivative}
+
+
+def reopen_serial_moved(daemon, prefix: str, fired: dict) -> None:
+    """`fired_moved_probe`'s session corrected: a reopen at seq 2 ("serial moved after run 1 too") with
+    `moved_probe_positions(serial_moved=True)`, then one pass."""
+    key = fired["key"]
+    assert put(key, moved_probe_positions(key, fired["serial"], fired["other"], serial_moved=True), seq=2,
+               prefix=prefix, reopen="serial moved after run 1 too") == {"positions_seq": 2, "changed": True}
+    passed(daemon, prefix, key)
+
+
+def reopen_moved_probe(daemon, prefix: str, tmp_path_factory) -> dict:
+    """`fired_moved_probe`, then `reopen_serial_moved`. Returns `fired_moved_probe`'s dict."""
+    fired = fired_moved_probe(daemon, prefix, tmp_path_factory)
+    reopen_serial_moved(daemon, prefix, fired)
+    return fired
