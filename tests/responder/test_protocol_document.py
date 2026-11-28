@@ -20,13 +20,15 @@ def _section(heading: str) -> str:
 
 def test_every_field_a_listed_session_carries_is_named_in_the_protocol():
     from wl_preproc.contracts.protocol import (ListedActor, ListedCalibration, ListedMontage, ListedMontageProbe,
+                                               ListedReopen, ListedRetiredGroup, ListedRetiredMontage,
                                                ListedRun, ListedSharedGroup, ListedTrainingRecords, ListedWarning,
                                                SessionEntry)
 
     section = _section("`GET /sessions`")
     missing = sorted(f"{model.__name__}.{name}"
                      for model in (SessionEntry, ListedRun, ListedWarning, ListedCalibration, ListedActor,
-                                   ListedTrainingRecords, ListedMontage, ListedMontageProbe, ListedSharedGroup)
+                                   ListedTrainingRecords, ListedMontage, ListedMontageProbe, ListedSharedGroup,
+                                   ListedRetiredMontage, ListedRetiredGroup, ListedReopen)
                      for name in model.model_fields if f"`{name}`" not in section)
     assert missing == []
 
@@ -60,11 +62,12 @@ def test_the_404_row_names_every_path_and_both_query_paths():
 
 
 def test_every_field_positions_carry_is_named_in_the_protocol():
-    from wl_preproc.contracts.protocol import PositionsRequest, PositionsResponse, ProbePosition
+    from wl_preproc.contracts.protocol import (PositionsRequest, PositionsReopen, PositionsResponse,
+                                               ProbePosition)
 
     section = _section("`PUT /positions`")
     missing = sorted(f"{model.__name__}.{name}"
-                     for model in (PositionsRequest, ProbePosition, PositionsResponse)
+                     for model in (PositionsRequest, PositionsReopen, ProbePosition, PositionsResponse)
                      for name in model.model_fields if f"`{name}`" not in section)
     assert missing == []
 

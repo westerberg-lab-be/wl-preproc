@@ -186,6 +186,34 @@
           "title": "Code",
           "type": "string"
         },
+        "edge": {
+          "anyOf": [
+            {
+              "enum": [
+                "start",
+                "end"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edge"
+        },
+        "insertion_number": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Insertion Number"
+        },
         "message": {
           "title": "Message",
           "type": "string"
@@ -213,6 +241,18 @@
           ],
           "default": null,
           "title": "Segment Id"
+        },
+        "serial": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Serial"
         }
       },
       "required": [
@@ -408,6 +448,88 @@
         "problem"
       ],
       "title": "ListedProbe",
+      "type": "object"
+    },
+    "ListedReopen": {
+      "additionalProperties": false,
+      "description": "One reopen of the session's positions: the seq it opened at, the\nreason a person gave, and when.",
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "positions_seq": {
+          "title": "Positions Seq",
+          "type": "integer"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "positions_seq",
+        "reason",
+        "at"
+      ],
+      "title": "ListedReopen",
+      "type": "object"
+    },
+    "ListedRetiredGroup": {
+      "additionalProperties": false,
+      "description": "A shared group a reopen retired, and the activations built on it.",
+      "properties": {
+        "activation_ids": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Activation Ids",
+          "type": "array"
+        },
+        "group_id": {
+          "title": "Group Id",
+          "type": "integer"
+        },
+        "positions_seq": {
+          "title": "Positions Seq",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "group_id",
+        "positions_seq",
+        "activation_ids"
+      ],
+      "title": "ListedRetiredGroup",
+      "type": "object"
+    },
+    "ListedRetiredMontage": {
+      "additionalProperties": false,
+      "description": "A montage a reopen retired, and the activations built on it (design\nspec `2026-11-28-reopen-positions-design.md`).",
+      "properties": {
+        "activation_ids": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Activation Ids",
+          "type": "array"
+        },
+        "montage_id": {
+          "title": "Montage Id",
+          "type": "integer"
+        },
+        "positions_seq": {
+          "title": "Positions Seq",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "montage_id",
+        "positions_seq",
+        "activation_ids"
+      ],
+      "title": "ListedRetiredMontage",
       "type": "object"
     },
     "ListedRun": {
@@ -842,7 +964,8 @@
             "not_needed",
             "waiting",
             "placed",
-            "ambiguous"
+            "ambiguous",
+            "reopening"
           ],
           "title": "Positions Status",
           "type": "string"
@@ -859,6 +982,30 @@
             "$ref": "#/$defs/RejectedFile"
           },
           "title": "Rejected Segments",
+          "type": "array"
+        },
+        "reopens": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ListedReopen"
+          },
+          "title": "Reopens",
+          "type": "array"
+        },
+        "retired_groups": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ListedRetiredGroup"
+          },
+          "title": "Retired Groups",
+          "type": "array"
+        },
+        "retired_montages": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ListedRetiredMontage"
+          },
+          "title": "Retired Montages",
           "type": "array"
         },
         "runs": {

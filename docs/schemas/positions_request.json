@@ -1,5 +1,22 @@
 {
   "$defs": {
+    "PositionsReopen": {
+      "additionalProperties": false,
+      "description": "A request to reopen a session's positions after it fired (design spec\n`2026-11-28-reopen-positions-design.md`). `reason` is free text a person\nwrote: stored and listed in `GET /sessions`, never put in an NWB file. A\nrefusal names the field, as wl.works quotes it to a person.",
+      "properties": {
+        "reason": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "PositionsReopen",
+      "type": "object"
+    },
     "ProbePosition": {
       "additionalProperties": false,
       "description": "One insertion of one probe, in wall time, as wl.works records it.\n\n`insertion_number` is wl.works' identity for the position (1-255, never\nrenumbered; gaps are fine). `*_after_run` names the gap between runs a\nperson chose when the time alone is ambiguous: the gap after that run, `0`\nfor the gap before the first run. No author is carried (O3).",
@@ -103,6 +120,17 @@
       "minimum": 0,
       "title": "Positions Seq",
       "type": "integer"
+    },
+    "reopen": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PositionsReopen"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "session_datetime": {
       "format": "date-time",

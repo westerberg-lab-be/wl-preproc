@@ -654,3 +654,68 @@ def test_as_naive_utc_converts_without_truncating():
     )
     assert as_naive_utc(plus_one) == naive
     assert as_naive_utc(plus_one).tzinfo is None
+
+
+def test_a_reopen_carries_its_reason():
+    body = _positions(_position(1), seq=4)
+    assert PositionsRequest.model_validate(body).reopen is None
+    reopened = PositionsRequest.model_validate({**body, "reopen": {"reason": "depth typed for the wrong probe"}})
+    assert reopened.reopen.reason == "depth typed for the wrong probe"
+    assert PositionsRequest.model_validate(reopened.model_dump()) == reopened
+
+
+@pytest.mark.parametrize("reason", ["", "   ", "x" * 1001])
+def test_a_reopen_reason_is_bounded_and_not_blank(reason):
+    with pytest.raises(ValidationError) as caught:
+        PositionsRequest.model_validate({**_positions(_position(1)), "reopen": {"reason": reason}})
+    (error,) = caught.value.errors()
+    assert "reopen" in error["loc"]
+    assert error["type"] != "value_error"
+    assert "reopen.reason" in error["msg"] or error["type"] == "reopen_reason_blank"
+    if reason == "   ":
+        assert error["msg"] == "reopen.reason is only white space: say why the positions are reopened"
+
+
+def test_a_flag_may_name_its_position_and_edge():
+    from wl_preproc.contracts.protocol import ListedFlag
+
+    flag = ListedFlag(code="position_edge_ambiguous", message="m", serial="S1", insertion_number=2, edge="end")
+    assert (flag.serial, flag.insertion_number, flag.edge) == ("S1", 2, "end")
+    with pytest.raises(ValidationError):
+        ListedFlag(code="position_edge_ambiguous", message="m", edge="middle")
+    bare = ListedFlag(code="task_unknown", message="m")
+    assert (bare.serial, bare.insertion_number, bare.edge) == (None, None, None)
+
+
+def _session_entry(**extra):
+    from wl_preproc.contracts.protocol import SessionEntry
+
+    return SessionEntry(
+        subject="M1", session_datetime=datetime.datetime(2027, 6, 1, 9), session_name="s", tier=None,
+        rejected_segments=[], runs=[], segments=[], probes=[], flags=[], session_kind=None, calibration=None,
+        accepted_warnings=[], training_records=None, clock=None, **extra)
+
+
+def test_a_session_lists_its_retirements_and_reopens():
+    plain = _session_entry()
+    assert (plain.retired_montages, plain.retired_groups, plain.reopens) == ([], [], [])
+    entry = _session_entry(
+        positions_status="reopening",
+        retired_montages=[{"montage_id": 2, "positions_seq": 2, "activation_ids": [0, 1]}],
+        retired_groups=[{"group_id": 1, "positions_seq": 2, "activation_ids": [0]}],
+        reopens=[{"positions_seq": 2, "reason": "r", "at": datetime.datetime(2027, 6, 2)}])
+    assert entry.positions_status == "reopening"
+    assert entry.retired_montages[0].activation_ids == [0, 1]
+    assert entry.retired_groups[0].group_id == 1
+    assert entry.reopens[0].reason == "r"
+
+
+def test_a_listed_file_may_be_superseded_by_a_correction():
+    from wl_preproc.contracts.protocol import NwbListingEntry
+
+    base = dict(activation={"subject": "M1", "session_datetime": datetime.datetime(2027, 6, 1, 9),
+                            "montage_id": 1, "activation_id": 0},
+                identifier="i", status="written", reason="", placement=None, description=None, superseded_by=None)
+    entry = NwbListingEntry(**base)
+    assert entry.superseded_by_positions_seq is None
+    assert NwbListingEntry(**base, superseded_by_positions_seq=2).superseded_by_positions_seq == 2

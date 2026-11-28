@@ -615,6 +615,8 @@ Authorization: Bearer <token>
   `{"cursor": <int>, "files": [...]}`. Send `cursor` as the next `since`; it only increases.
 - **Each file:**
   - `activation`: the key;
+  - `superseded_by_positions_seq`: the `positions_seq` of the reopened positions that replaced this file's
+    montage, or `null`;
   - `identifier` and `status` (`written`, `invalid` or `refused`), and `reason`;
   - `placement`: `tier` (`fast` or `slow`), `host`, `share`, `path` relative to the share,
     and `n_bytes`, or `null` until published;
@@ -724,8 +726,12 @@ what this host holds, not what is listed.
 ```
 
 The body is [`docs/schemas/positions_request.json`](../schemas/positions_request.json), read under the same
-`Content-Length` rules as `POST /jobs`. Request fields: `subject`, `session_datetime`, `positions_seq` and
-`positions`.
+`Content-Length` rules as `POST /jobs`. Request fields: `subject`, `session_datetime`, `positions_seq`,
+`positions` and `reopen`.
+- **`reopen`** (optional, null in an ordinary request) is `{"reason": "<text>"}`: it reopens the session's
+  positions after it fired. **`reason`** is free text, 1 to 1000 characters and not only white space; it is
+  stored and listed in `GET /sessions` and never reaches an NWB file. (The behaviour is described below once
+  it lands.)
 - **`positions_seq`** (0 to 4294967295) is wl.works' own counter for the set: it orders the sets it sends.
   The highest wins (see *The seq*, below). `subject` is 1 to 64 characters. `session_datetime` and each
   time below are ISO-8601, with or without an offset; one without is taken as UTC, and every time is stored
@@ -892,6 +898,10 @@ Authorization: Bearer <token>
       passed the session (and while no positions were sent). **Compare it with the seq you sent**: a request
       built before it lists your seq is refused. After the session's first accepted request it follows a
       seq-only `PUT /positions` after the next listing pass (the stored derivation moves on the PUT itself).
+    - `positions_status` also takes `reopening` (the positions were reopened and are not placed again yet).
+    - `retired_montages` and `retired_groups`, `[]` when none: each a `montage_id` or `group_id`, the
+      `positions_seq` that retired it and the `activation_ids` built on it; `reopens`, `[]` when none: each a
+      `positions_seq`, the `reason` given and the time `at` it was reopened.
     - `montages`, null unless `positions_status` is `placed` or `not_needed`: each a `montage_id` (this host's,
       from 1), `start_s` and `end_s` (the window `[start_s, end_s)` in session seconds; the last ends at its
       last run's end, or 1 ms after a zero-length last run's start), `run_numbers` (the runs whose start lies in
@@ -909,7 +919,8 @@ Authorization: Bearer <token>
       at one position, A-and-B is shared over montages 1 to 3 and all of A over montages 1 and 3. A
       `shared` request names one (see `POST /jobs`).
   - `flags`, each a `code`, a `message`, and the `run_number`, `block_number` or `segment_id` (a
-    SpikeGLX file) it is about:
+    SpikeGLX file) it is about; a position flag also names its `serial`, `insertion_number` and `edge`
+    (`start` or `end`), each null otherwise:
     `waiting_for_run_markers` (no measured run yet), `repeated_run_number` and
     `repeated_block_number` (a crash restart before wl-xcon's XC-026; only the first is
     listed), `run_without_block`, `bank_change_in_run`, `block_type_unknown`, `task_unknown`,
