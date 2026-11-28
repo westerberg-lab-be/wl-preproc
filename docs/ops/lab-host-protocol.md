@@ -413,8 +413,8 @@ than something one side can do quietly.
     "group_id": 1, "activation_id": 0}, "accepted": true}`. There is one shared activation per group, so
     `activation_id` is `0`.
   - **It is stored to wait for sorting.** Nothing builds a file for it yet, and `GET /nwb` lists
-    nothing for it. A canonical's NWB description says which shared groups its montage belongs to (see
-    `GET /nwb`).
+    nothing for it. A canonical's NWB description notes that its electrodes shared with other montages at one
+    position are also sorted in shared-group files, which name the montages they span (see `GET /nwb`).
 - **`metadata`** is the bundle this host needs from the ELN, and it is the reason this
   protocol works pull-only: everything wl-preproc needs arrives inbound with the request,
   because this host cannot call wl.works to ask. **`montage_boundaries` is retired**

@@ -557,7 +557,7 @@ def test_a_canonical_names_the_shared_groups_over_its_montage(daemon_module, pre
         assert data.session["description"].endswith(sentence), data.session["description"]
         assert "group 1" not in data.session["description"]
     derivative = gather(_canonical(daemon_module, prefix, key, f"{key['subject']}-d1", [], run_numbers=[1]))
-    assert "shared groups" not in derivative.session["description"]
+    assert _shared_sentence().strip() not in derivative.session["description"]
 
 
 def test_a_group_of_a_probe_with_no_channel_map_shares_every_channel(daemon_module, prefix, tmp_path_factory):

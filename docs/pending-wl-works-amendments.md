@@ -123,7 +123,7 @@ The prose is in `docs/ops/lab-host-protocol.md` (`PUT /positions`, `GET /session
 
 **`GET /nwb`: no schema change.** A file's probes take the insertion their montage places them at, and its notes
 say what it could not place (a probe with two site maps, one with no sortable run in the montage); a canonical's
-description names the shared groups its montage belongs to.
+description names the shared groups its montage belongs to (since the reopening piece, 2026-11-28: no group by id; see its block).
 
 **When it ships**
 - **A session lists `waiting` until the daemon has passed it**, and a session with ephys needs its positions sent
