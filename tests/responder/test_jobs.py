@@ -675,18 +675,25 @@ def test_a_later_request_corrects_the_report_and_adds_the_assignment(landed_sess
     key = landed_session("jbprob02", naive_dt, runs=runs, montages=[
         {"montage_id": m, "start_s": 12.0 * m, "end_s": 12.0 * (m + 1)} for m in range(3)])
     first = {"area": "V4d", "source": "at_rig", "asserted_at": "2027-05-12T10:00:00Z"}
-    for idempotency_key, montage_id, probes in (
+
+    def reports():
+        return [(r["insertion_number"], r["probe_serial"], r["trajectory_id"])
+                for r in (ephys.InsertionReport & key).to_dicts(order_by="insertion_number")]
+
+    for step, (idempotency_key, montage_id, probes) in enumerate((
         ("jbprob02-k1", 0, [_probe(1, "19011110001", area_assignment=first), _probe(2, "19011110002")]),
         ("jbprob02-k2", 1, [_probe(1, "19011110003", trajectory_id="T-8", area_assignment={
             "area": "V4v", "source": "histology", "asserted_at": "2027-06-01T12:00:00Z"})]),
-        # A retry of the first: the report regresses, as the subject's details
-        # would, and its assignment is not recorded twice.
+        # A retry of the first: answered before any check, so it writes nothing (reopen plan D12): the report
+        # stays k2's, and its assignment is not recorded twice.
         ("jbprob02-k1", 0, [_probe(1, "19011110001", area_assignment=first), _probe(2, "19011110002")]),
         ("jbprob02-k3", 2, [_probe(1, "19011110003", trajectory_id="T-8")]),
-    ):
+    )):
         accept(_request(subject="jbprob02", session_datetime=naive_dt.replace(tzinfo=datetime.UTC),
                         idempotency_key=idempotency_key, montage_id=montage_id, runs=runs, probes=probes),
                prefix=prefix)
+        if step == 2:  # the retry wrote nothing
+            assert reports() == [(1, "19011110003", "T-8"), (2, "19011110002", None)]
 
     reports = (ephys.InsertionReport & key).to_dicts(order_by="insertion_number")
     assert [(r["insertion_number"], r["probe_serial"], r["trajectory_id"]) for r in reports] == [
@@ -1809,11 +1816,11 @@ def test_a_retired_montage_is_refused_for_good(daemon_module, prefix, tmp_path_f
 def test_a_retry_is_answered_before_the_checks(daemon_module, prefix, tmp_path_factory):
     """Section 4.5, D12: a request accepted before the reopen and sent again after it, under its key with the payload
     it was accepted with (seq 1), gets its stored answer, though its montage is retired and its seq is out of
-    range. The same key from another requester is not that request, and is never given its answer."""
+    range. The same key from another requester is not that request, and is never given its answer: it is checked
+    as a new request, and refused for the retired montage (D11's order)."""
     from tests.positions import job, reopen_moved_probe
     from wl_preproc.responder.handler import CodedRefusal
     from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema.request import KeyReuseError
 
     fired = reopen_moved_probe(daemon_module, prefix, tmp_path_factory)
     key, subject = fired["key"], fired["key"]["subject"]
@@ -1826,10 +1833,12 @@ def test_a_retry_is_answered_before_the_checks(daemon_module, prefix, tmp_path_f
 
     body = job(key, f"{subject}-canonical-2", 2, positions_seq=1).model_dump(mode="json")
     body["metadata"]["experimenter"] = "someone else"
-    with pytest.raises((KeyReuseError, CodedRefusal)) as refused:
+    # Not a retry, so D11's checks run, and the retired montage is refused before `submit()` could see key reuse.
+    with pytest.raises(CodedRefusal) as refused:
         accept(JobRequest.model_validate(body), prefix=prefix)
-    if isinstance(refused.value, CodedRefusal):
-        assert refused.value.code == "montage_retired"
+    assert _coded(refused, "montage_retired") == (
+        f"montage 2 of {_session_of(key)} was retired by the positions correction at seq 2: nothing new may name it; "
+        "rebuild the request from a fresh GET /sessions")
 
 
 def test_a_retry_answer_never_changes_across_a_replacement(landed_session, prefix, monkeypatch):
@@ -1878,3 +1887,50 @@ def test_the_new_refusals_carry_their_codes_over_http(daemon_module, prefix, tmp
                reopen="serial stayed in after all")["changed"] is True
     status, body = posted(job(key, f"{subject}-http-reopening", 1))
     assert (status, sorted(body), body["code"]) == (422, ["code", "error"], "positions_reopening"), body
+
+
+def test_a_reopen_stored_while_a_request_is_checked_is_positions_reopening(landed_session, prefix, monkeypatch):
+    """The Task 7 review's M3: a reopen committed after `_listed` looked and before the insert's transaction holds
+    the derivation's lock. It commits on another connection after that transaction began, so only a locking read
+    shows it. The request is refused with the passing `positions_reopening`, the code wl.works retries a frozen
+    request on, never the uncoded "derived again" 422, and nothing of it is written."""
+    from tests.schema.test_request import _raw_connection
+    from wl_preproc.montage import stored as stored_montages
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import core
+    from wl_preproc.schema import request as schema_request
+
+    key = _landed_with_runs(landed_session, "jbsq04", 14, montages=())
+    _positions(key, ("S1", 1), prefix=prefix)
+    seed_montage(key, _M1, probes=[{"serial": "S1", "insertion_number": 1, "sortable_runs": [1, 2]}])
+    probes = [{"serial": "S1", "insertion_number": 1}]
+    accept(_runs_job(key, "jbsq04-k1", montage_id=1, probes=probes, probe_runs={"S1": [1, 2]}), prefix=prefix)
+    activations = len(schema_request.Activation & key)
+    request = _runs_job(key, "jbsq04-k2", montage_id=1, probes=probes, run_numbers=[1])
+    locked = stored_montages.lock_derivation
+
+    def reopened_meanwhile(session_key):
+        # What `PUT /positions` commits for a changed set sent with `reopen` after firing (D5), on its own
+        # connection: the set's seqs, the reopen, and the status `reopening`.
+        where = (key["subject"], key["session_datetime"])
+        connection = _raw_connection()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(f"UPDATE {schema_request.PositionSet.full_table_name} SET positions_seq = 2, "
+                               "set_seq = 2 WHERE subject = %s AND session_datetime = %s", where)
+                cursor.execute(f"INSERT INTO {schema_request.PositionSet.PositionReopen.full_table_name} (subject, "
+                               "session_datetime, positions_seq, reason, received_at, placed_at) VALUES (%s, %s, 2, "
+                               "%s, %s, NULL)", (*where, "S1 was in deeper", datetime.datetime(2027, 9, 14, 12, 0)))
+                cursor.execute(f"UPDATE {core.MontageDerivation.full_table_name} SET positions_status = "
+                               "'reopening' WHERE subject = %s AND session_datetime = %s", where)
+        finally:
+            connection.close()
+        return locked(session_key)
+
+    monkeypatch.setattr(stored_montages, "lock_derivation", reopened_meanwhile)
+    status, body = _post_job(request.model_dump(mode="json"), prefix=prefix)
+    assert (status, body) == (422, {"code": "positions_reopening", "error": (
+        f"the positions of {_session_of(key)} are reopened (seq 2) and await a pass that places them: "
+        "positions_status is reopening; send the request again from GET /sessions once it lists them placed")})
+    assert not schema_request.Request & {"idempotency_key": "jbsq04-k2"}
+    assert len(schema_request.Activation & key) == activations

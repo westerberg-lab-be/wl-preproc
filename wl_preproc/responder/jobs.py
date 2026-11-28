@@ -714,13 +714,7 @@ def _listed(session_key: dict, kind: str, wanted: int) -> tuple[dict | None, dic
         raise CodedRefusal("montage_retired", f"{kind} {wanted} of {session} was retired by the positions correction "
                                               f"at seq {int(retired[0]['positions_seq'])}: nothing new may name it; "
                                               f"{_REBUILD}")
-    pending = schema_request.pending_reopens(session_key)
-    if pending:
-        status = derivation["positions_status"] if derivation else "waiting"
-        raise CodedRefusal("positions_reopening", f"the positions of {session} are reopened (seq {pending[-1]}) and "
-                                                  f"await a pass that places them: positions_status is {status}; "
-                                                  "send the request again from GET /sessions once it lists them "
-                                                  "placed")
+    _refuse_reopening(session_key, schema_request.pending_reopens(session_key), derivation)
     stored = stored_montages.read_stored([session_key]).get((session_key["subject"],
                                                               session_key["session_datetime"]))
     rows = () if stored is None else stored.montages if kind == "montage" else stored.groups
@@ -731,6 +725,17 @@ def _listed(session_key: dict, kind: str, wanted: int) -> tuple[dict | None, dic
                          f"{session_key['session_datetime'].isoformat()}: positions_status is {status}; send PUT "
                          f"/positions, or {_REBUILD}")
     return derivation, found
+
+
+def _refuse_reopening(session_key: dict, pending: list[int], derivation: dict | None) -> None:
+    """The `CodedRefusal` `positions_reopening` while any of `pending` (the session's reopens no pass has placed)
+    awaits its pass (reopen plan D11): a passing refusal, which a sender resending frozen requests retries."""
+    if pending:
+        status = derivation["positions_status"] if derivation else "waiting"
+        raise CodedRefusal("positions_reopening",
+                           f"the positions of {session_key['subject']}/{session_key['session_datetime'].isoformat()} "
+                           f"are reopened (seq {pending[-1]}) and await a pass that places them: positions_status is "
+                           f"{status}; send the request again from GET /sessions once it lists them placed")
 
 
 def _check_positions_seq(session_key: dict, derivation: dict | None, positions_seq: int | None) -> None:
@@ -785,6 +790,19 @@ def _locked_positions_seq(session_key: dict) -> int | None:
     return int(rows[0]["positions_seq"]) if rows else None
 
 
+def _locked_pending_reopens(session_key: dict) -> list[int]:
+    """`request.pending_reopens`, read `FOR UPDATE` inside the caller's transaction, after the derivation's lock:
+    the reopens committed before that lock was granted, which a plain read from the transaction's snapshot would not
+    show. Called with the derivation's row held, so no `PUT /positions` writes these rows meanwhile, and the lock
+    order stays the derivation's row, then `PositionSet`'s."""
+    import datajoint as dj
+
+    key = {name: session_key[name] for name in ("subject", "session_datetime")}
+    pending = schema_request.PositionSet.PositionReopen & key & "placed_at IS NULL"
+    sql = pending.proj().make_sql() + " FOR UPDATE"
+    return sorted(int(row["positions_seq"]) for row in dj.conn().query(sql, as_dict=True).fetchall())
+
+
 def _hold_derivation(session_key: dict, derivation: dict | None) -> None:
     """Inside the activation's transaction, before it writes: take the
     session's derivation lock and refuse the request if the derivation is not
@@ -797,9 +815,13 @@ def _hold_derivation(session_key: dict, derivation: dict | None) -> None:
     moment is refused for, so what the checks read is what the activation
     covers. The row compared holds `derived_seq` beside `positions_seq`, so a
     reopen stored or placed while the request was checked is caught here too.
-    Both reads lock, so neither comes from the snapshot the transaction began
-    with."""
+    A reopen stored since `_listed` looked is refused first, as `_listed`
+    refuses it (`positions_reopening`, the passing code), never as the
+    uncoded rewrite below, which a sender resending frozen requests could
+    take for final (the Task 7 review's M3). Every read locks, so none comes
+    from the snapshot the transaction began with."""
     held = stored_montages.lock_derivation(session_key)
+    _refuse_reopening(session_key, _locked_pending_reopens(session_key), held)
     if held != derivation:
         status = held["positions_status"] if held else "waiting"
         raise ValueError(f"the montages of {session_key['subject']}/{session_key['session_datetime'].isoformat()} "
