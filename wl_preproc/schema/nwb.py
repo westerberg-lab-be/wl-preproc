@@ -76,9 +76,11 @@ class NwbFile(dj.Manual):
 class NwbChange(dj.Manual):
     definition = """
     # Every change to an activation's file that wl.works polls for: built
-    # (an NwbFile row), published, moved between shares, or superseded by a
-    # replacement canonical (design spec
-    # `2026-09-30-canonical-lifecycle-design.md` section 4). The sequence
+    # (an NwbFile row), published, moved between shares, or superseded,
+    # by a replacement canonical (design spec
+    # `2026-09-30-canonical-lifecycle-design.md` section 4) or by a
+    # positions correction that retired its montage (reopen-positions spec
+    # 2026-11-28 section 4.3; plan decision D13). The sequence
     # only increases, and is GET /nwb's cursor (design spec
     # `2026-09-29-nwb-publishing-design.md` sections 6 and 9).
     # Key: (change_seq).

@@ -13,6 +13,8 @@ group 1, and places montage 3."""
 
 from __future__ import annotations
 
+import contextlib
+
 import pytest
 
 from tests.positions import fired_moved_probe, job, passed, reopen_serial_moved
@@ -64,10 +66,28 @@ def _tuple(key) -> tuple:
     return activation_tuple(key)
 
 
+@contextlib.contextmanager
+def _birth_unknown(subject: str):
+    """The subject's date of birth unknown for the block, as
+    `test_nwb_build.py`'s invalid-file tests make it: a file built inside is
+    `invalid`, and its details are stale once the date is back."""
+    from wl_preproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
+    from wl_preproc.schema import pipeline
+
+    where = {"subject": subject}
+    birth = (pipeline.subject.Subject & where).fetch1("subject_birth_date")
+    pipeline.subject.Subject.update1({**where, "subject_birth_date": SUBJECT_BIRTH_DATE_UNKNOWN})
+    try:
+        yield
+    finally:
+        pipeline.subject.Subject.update1({**where, "subject_birth_date": birth})
+
+
 @pytest.fixture(scope="module")
 def reopened(daemon_module, prefix, tmp_path_factory):
-    """`fired_moved_probe`, a pass, both canonicals built and recorded, the
-    derivative on montage 2 left unbuilt; then `reopen_serial_moved`, and
+    """`fired_moved_probe`, a pass, both canonicals built and recorded
+    (montage 2's with the subject's date of birth unknown, so it is
+    `invalid` with stale details), the derivative on montage 2 left unbuilt; then `reopen_serial_moved`, and
     montage 3's canonical accepted and built after it. Anything the shared
     database had left to note superseded is noted before the reopen, and the
     cursor taken there."""
@@ -78,8 +98,9 @@ def reopened(daemon_module, prefix, tmp_path_factory):
     key = fired["key"]
     passed(daemon_module, prefix, key)  # computes what the runs add
     root = tmp_path_factory.mktemp("nwb-reopen")
-    for activation in fired["canonicals"].values():
-        _build_and_record(activation, root)
+    _build_and_record(fired["canonicals"][1], root)
+    with _birth_unknown(key["subject"]):
+        _build_and_record(fired["canonicals"][2], root)
     note_superseded()
     cursor = _last_change_seq()
 
@@ -249,3 +270,43 @@ def test_no_reason_reaches_the_file(reopened, noted, prefix):
         path = (nwb_schema.NwbFile & activation).fetch1("path")
         assert not _holding(path, _REASON), (activation, _holding(path, _REASON))
         assert _REASON not in repr(listed[_tuple(activation)])
+
+
+def _session(reopened) -> dict:
+    return {"subject": reopened["key"]["subject"], "session_datetime": reopened["key"]["session_datetime"]}
+
+
+def test_a_freed_sessions_retired_activation_asks_for_no_rehydration(reopened, noted, tmp_path_factory):
+    """D13: in a freed session the stage asks for a rehydration only to
+    build what it would build; the derivative on retired montage 2 is never
+    built, so no error names it, and nothing is recorded for it."""
+    from wl_preproc.nwb.build import run_stage
+    from wl_preproc.schema import nwb as nwb_schema
+
+    derivative = reopened["derivative"]
+    _recorded, errors = run_stage(tmp_path_factory.mktemp("nwb-reopen-freed"), freed=[_session(reopened)])
+    assert not [error for error in errors if reopened["key"]["subject"] in error], errors
+    assert not nwb_schema.NwbFile & derivative
+
+
+def test_a_retired_montages_invalid_file_survives_its_details_arriving(reopened, noted, tmp_path_factory):
+    """Spec section 4.3 (the requester's rule: nothing is deleted): montage
+    2's canonical was built `invalid` without a date of birth, which has
+    since arrived. The stage discards an invalid file only when it rebuilds
+    it, and it never rebuilds an activation of a retired montage, so the row
+    and the file stay as they were."""
+    from pathlib import Path
+
+    from wl_preproc.nwb.build import resolved_invalid, run_stage
+    from wl_preproc.nwb.publish import activation_tuple
+    from wl_preproc.schema import nwb as nwb_schema
+
+    retired = reopened["canonicals"][2]
+    before = (nwb_schema.NwbFile & retired).fetch1()
+    assert before["status"] == "invalid"
+    assert activation_tuple(retired) in {activation_tuple(key) for key in resolved_invalid()}
+    run_stage(tmp_path_factory.mktemp("nwb-reopen-invalid"))
+    after = (nwb_schema.NwbFile & retired).to_dicts()
+    assert after and (after[0]["status"], after[0]["built_at"], after[0]["path"]) == (
+        "invalid", before["built_at"], before["path"])
+    assert Path(before["path"]).is_file()
