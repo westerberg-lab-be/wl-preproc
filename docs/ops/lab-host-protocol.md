@@ -898,7 +898,7 @@ Authorization: Bearer <token>
       passed the session (and while no positions were sent). **Compare it with the seq you sent**: a request
       built before it lists your seq is refused. After the session's first accepted request it follows a
       seq-only `PUT /positions` after the next listing pass (the stored derivation moves on the PUT itself).
-    - `positions_status` also takes `reopening` (the positions were reopened and are not placed again yet).
+    - `positions_status` also takes `reopening` (the positions were reopened and are not placed again yet; no montages, and the position flags an earlier pass stored are not listed).
     - `retired_montages` and `retired_groups`, `[]` when none: each a `montage_id` or `group_id`, the
       `positions_seq` that retired it and the `activation_ids` built on it; `reopens`, `[]` when none: each a
       `positions_seq`, the `reason` given and the time `at` it was reopened.

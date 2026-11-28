@@ -377,3 +377,21 @@ def test_the_listing_carries_the_derived_montages(dj_conn, prefix, tmp_path_fact
     assert montage["run_numbers"] == [run["run_number"] for run in entry["runs"]]
     assert entry["positions_seq"] == (core.MontageDerivation & key).fetch1("positions_seq")
     assert entry["shared_groups"] == []  # one montage shares nothing
+
+
+def test_a_retired_montage_names_its_unbuilt_activations(dj_conn, prefix, tmp_path_factory):
+    """Spec section 4.4 (amended): activation 1 of montage 2 is the derivative, never built, and has no `GET /nwb`
+    entry; the listing states it. Montages 1 and 3 and the reopen with its reason are listed, placed."""
+    from tests.positions import reopen_moved_probe
+    from wl_preproc import daemon
+    from wl_preproc.listing.entry import session_entry
+
+    daemon.activate_all(prefix=prefix)
+    fired = reopen_moved_probe(daemon, prefix, tmp_path_factory)
+
+    entry = session_entry(fired["key"])
+    assert entry["retired_montages"] == [{"montage_id": 2, "positions_seq": 2, "activation_ids": [0, 1]}]
+    assert [montage["montage_id"] for montage in entry["montages"]] == [1, 3]
+    assert [(reopen["positions_seq"], reopen["reason"]) for reopen in entry["reopens"]] == [
+        (2, "serial moved after run 1 too")]
+    assert entry["positions_status"] == "placed"

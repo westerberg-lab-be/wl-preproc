@@ -75,6 +75,8 @@ class SessionFacts:
     # What the montage stage stored for the session; None until it has passed it. `electrodes` also holds each
     # stored group's (electrode_config_hash, probe_type).
     montages: StoredMontages | None = None
+    # The session's `request.PositionSet.PositionReopen` rows, by positions_seq: {positions_seq, reason, received_at}.
+    reopens: list[dict] = ()
 
 
 def _repeats(numbers: list[int]) -> list[tuple[int, int]]:
@@ -214,7 +216,9 @@ def build_entry(facts: SessionFacts) -> dict:
                                    "lost, or it was strobed outside a run", block_number=block["block_id"]))
 
     stored = facts.montages
-    if stored is not None:
+    # While the positions are reopened and not placed again, the flags an earlier pass stored describe positions
+    # that have since been replaced: they are not listed (reopen plan, Task 4's ruling).
+    if stored is not None and stored.status != "reopening":
         flags.extend(dict(flag) for flag in stored.flags)
 
     entry = {
@@ -238,10 +242,19 @@ def _montages(facts: SessionFacts, ordered_runs: list[dict]) -> dict:
     (plan decision D13). A montage's runs are the orderly runs whose start lies in `[start_s, end_s)`; a group's
     electrodes are its configuration's, null where it has none (D10)."""
     stored = facts.montages
+    reopens = [{"positions_seq": int(row["positions_seq"]), "reason": row["reason"], "at": row["received_at"]}
+               for row in sorted(facts.reopens, key=lambda row: int(row["positions_seq"]))]
     if stored is None:
-        return {"positions_status": "waiting", "positions_seq": None, "montages": None, "shared_groups": None}
+        return {"positions_status": "waiting", "positions_seq": None, "montages": None, "shared_groups": None,
+                "retired_montages": [], "retired_groups": [], "reopens": reopens}
     listed = {"positions_status": stored.status, "positions_seq": stored.positions_seq, "montages": None,
-              "shared_groups": None}
+              "shared_groups": None, "reopens": reopens,
+              "retired_montages": [{"montage_id": row["montage_id"], "positions_seq": row["positions_seq"],
+                                    "activation_ids": list(row["activation_ids"])}
+                                   for row in stored.retired_montages],
+              "retired_groups": [{"group_id": row["group_id"], "positions_seq": row["positions_seq"],
+                                  "activation_ids": list(row["activation_ids"])}
+                                 for row in stored.retired_groups]}
     if stored.status not in ("placed", "not_needed"):
         return listed
     listed["montages"] = [{
@@ -319,7 +332,7 @@ def gather_all(keys: list[dict]) -> dict[tuple[str, datetime.datetime], SessionF
     M9)."""
     import datajoint as dj
 
-    from wl_preproc.schema import core, ephys, ingest, pipeline, timebase
+    from wl_preproc.schema import core, ephys, ingest, pipeline, request, timebase
 
     keys = [{name: key[name] for name in ("subject", "session_datetime")} for key in keys]
     if not keys:
@@ -379,6 +392,7 @@ def gather_all(keys: list[dict]) -> dict[tuple[str, datetime.datetime], SessionF
         control_kinds[_session(row)][row["kind"]] = int(row["n"])
     system_pauses = collections.Counter(
         _session(row) for row in (core.RigControl & keys & {"kind": "pause", "by_kind": "system"}).proj().to_dicts())
+    reopens = _by_session((request.PositionSet.PositionReopen & keys).proj("reason", "received_at").to_dicts())
     clocks = {_session(row): row["source"] for row in (timebase.SessionClock & keys).proj("source").to_dicts()}
     references = {_session(row): row for row in (timebase.ClockReference & keys).proj(
         "reference_time", "reference_source").to_dicts()}
@@ -419,6 +433,7 @@ def gather_all(keys: list[dict]) -> dict[tuple[str, datetime.datetime], SessionF
             clock=clocks.get(session),
             reference=references.get(session),
             montages=stored.get(session),
+            reopens=reopens.get(session, []),
         )
     return facts
 
