@@ -217,3 +217,21 @@ def test_a_block_ended_by_the_switch_and_a_scaled_size_are_published_as_written(
     assert blocks[0]["ended"] == "shaping"
     assert blocks[0]["record"]["varied"] == json.dumps(varied, sort_keys=True)
     assert "scaled" in BLOCK_COLUMNS["varied"] and "factor" in BLOCK_COLUMNS["varied"]
+
+
+def test_the_runs_table_says_each_runs_special_trials():
+    """As JSON text, '' for a run whose row says none (XC-543); absent where no
+    run carries the key."""
+    from wl_preproc.nwb.run_record import RUN_COLUMNS, run_record
+
+    runs, blocks = _file(1, 2)
+    specials = {"target_absent": {"share": "target_absent_percent", "structure": "target_absent"}}
+    rigs = (_run(1, 0, specials=specials), _run(2, 1, specials=None))
+    run_record(runs, blocks, RigRuns(runs=rigs, problems=()), {})
+    assert [run["record"]["specials"] for run in runs] == [
+        '{"target_absent": {"share": "target_absent_percent", "structure": "target_absent"}}', ""]
+    column, text = RUN_COLUMNS["specials"]
+    assert column == "specials" and "the order of the draw is the task's" in text
+    runs, blocks = _file(1)
+    run_record(runs, blocks, RigRuns(runs=(_run(1, 0),), problems=()), {})
+    assert "specials" not in runs[0]["record"]

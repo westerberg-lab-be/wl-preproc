@@ -39,6 +39,10 @@ RUN_COLUMNS: dict[str, tuple[str, str]] = {
                                  "saturation its drawn chromaticity is its light_xy, in the stimuli tables. Each "
                                  "realization's macaque_row is its calibration's macaque luminance row, and a set's design is "
                                  "how it was generated (null for one written by hand). As JSON text ('' if none)."),
+    "specials": ("specials", "Each special trial kind its task declares, by name, with the setting that gives its "
+                             "share of trials and the structure it plays, as JSON text; the keys are sorted as the "
+                             "rig writes every row, so the order of the draw is the task's, not this ('' for a task "
+                             "that declares none, or if not recorded)."),
     "end_reason": ("end_reason", "Why a completed run ended: plan_done, plan_time, stalled or cannot_draw ('' for "
                                  "a run that ended any other way, or if not recorded)."),
     "stop_kind": ("stop_kind", "How the run stopped, as the rig's record says: completed, operator, limit, fault "
@@ -90,7 +94,7 @@ def _flag(value: bool | None) -> int:
 
 def _run_value(field: str, rig: RigRun | None):
     value = None if rig is None else getattr(rig, field)
-    if field in ("plan_form", "draws", "generated", "left", "color_sets"):
+    if field in ("plan_form", "draws", "generated", "left", "color_sets", "specials"):
         return _text(value)
     if field in ("rig_trials", "presentations"):
         return _whole(value)

@@ -195,6 +195,11 @@ class RigRun:
     # pop-out search's XC-491, accepted 2026-11-14).
     left: dict | None = None
     color_sets: dict | None = None
+    # Each special trial kind its task declares, with the setting that gives its
+    # share and the structure it plays; None for a task declaring none (the
+    # pop-out revision's XC-543, accepted 2026-11-19). Its keys arrive sorted,
+    # as the rig writes every row: the order of the draw is the task's.
+    specials: dict | None = None
     # The end row's, since C2a and C2b.
     rig_trials: int | None = None  # a trial and its drummed repeats one
     presentations: int | None = None  # its trial lines
@@ -293,9 +298,10 @@ def read_rig_runs(session_dir: Path, subject: str) -> RigRuns | None:
                        generated=optional.read(row, "generated", ANY),
                        directions=optional.read(row, "directions", TEXTS),
                        start_block=optional.read(row, "start_block", TEXT),
-                       left=optional.read(row, "left", MAPPING), color_sets=optional.read(row, "color_sets", MAPPING))
+                       left=optional.read(row, "left", MAPPING), color_sets=optional.read(row, "color_sets", MAPPING),
+                       specials=optional.read(row, "specials", MAPPING))
             run["carries"] |= {name for name in ("plan", "plan_form", "seed", "draws", "generated", "directions",
-                                                 "start_block", "left", "color_sets") if name in row} | ({"task_hash"} if task_hash is not None else set())
+                                                 "start_block", "left", "color_sets", "specials") if name in row} | ({"task_hash"} if task_hash is not None else set())
         else:
             run["stopped_because"] = _text(row.get("stopped_because"))
             run["stop_kind"] = _text(row.get("stop_kind"))
