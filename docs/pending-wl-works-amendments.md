@@ -1,9 +1,37 @@
 # Amendments to wl-works
 
-**Sixteen are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28.** The earlier two
+**Seventeen are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29.** The earlier two
 batches are closed; their records are kept below, because
 [`specs/2026-08-12-wl-preproc-design.md`](superpowers/specs/2026-08-12-wl-preproc-design.md)
 §14 items 10–11 point at it and a reference that dead-ends teaches nothing.
+
+---
+
+# OPEN — the pop-out revision reader: special trials, the rig's own outcome, and how each array is found
+
+**Added by the pop-out revision reader (2026-11-29).** Opened with
+[`specs/2026-11-29-popout-revision-reader-design.md`](superpowers/specs/2026-11-29-popout-revision-reader-design.md).
+This host now reads wl-xcon's pop-out revision (XC-543, accepted 2026-11-19). **Shipped at that merge**, not before.
+**No pinned shape changes.** Two schema files are re-exported, **descriptions only**:
+`docs/schemas/positions_request.json` and `docs/schemas/session_listing.json`. `PositionsReopen` and `ListedReopen` no
+longer say a person wrote the reopen's `reason`. It is wl.works' account of the change, which wl.works writes itself
+(its montages adoption, answer 11, 2026-11-29). No field is added or removed, so a pin is optional.
+
+**The NWB file gains** (each column is written only where the record carries it, except `rig_outcome`)
+- **The trials' `rig_outcome`**: how the trial ended in the rig's own word (`correct`, `correct_reject`, `false_alarm`
+  and the others), beside the coded `outcome`. A held catch is `correct` in `outcome` and `correct_reject` here. It
+  is written wherever the session has rig trial lines, **so a file of an older recording gains this one column** (the
+  requester's choice of 2026-11-29).
+- **The trials' `trial_kind`** (`normal` or a special kind's name; `''` for a task declaring none) **and `stepped`**
+  (`1` when its outcome counted on its block's staircase, `0` when it moved nothing, `-1` with no staircase).
+- **The `stimuli` table's `found_by`** (`look`, `cue` or `none`) **and `odd_place`**: for an array found by `none`,
+  which has no target, `target` is `-1` and `odd_place` holds the place declared for one.
+- **The `stimulus_objects` table's `drawn`**: `0` for a place left empty.
+- **The runs table's `specials`**: each special trial kind the task declares, with the setting that gives its share
+  and the structure it plays, as JSON text. Its keys are sorted, so the order of the draw is the task's.
+
+The new event codes 4139-4145 (the go and the specials) are wl-xtasks' to name, and this host names none of them. No
+reaction time is derived here.
 
 ---
 
