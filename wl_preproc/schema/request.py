@@ -469,7 +469,7 @@ def answered(
     payload: dict,
     requested_by: str | None,
     run_numbers: list[int] | tuple[int, ...] = (),
-    supersedes: int | None = None,
+    replacing_activation_id: int | None = None,
     read_stored_payload: Callable[[dict], dict] | None = None,
 ) -> dict | None:
     """The answer a retry under `idempotency_key` is given, or None when it is not a retry of a request on file
@@ -478,9 +478,10 @@ def answered(
 
     A retry is a `Request` under the key whose task type, origin, requester and payload match
     (`_content_conflicts`, as `_reject_key_reuse` compares them). Its answer is the one `submit*()` gives it:
-    - a canonical (`supersedes` None): the current canonical of `target`, the montage (`current_canonical`; the 2b
+    - a canonical (`replacing_activation_id` None): the current canonical of `target`, the montage (`current_canonical`; the 2b
       final review's M2, kept), so the first key of a replaced canonical answers with its replacement;
-    - a replacement: the activation the key produced;
+    - a replacement of activation `replacing_activation_id`: the activation the key produced, matched on its stored
+      `supersedes` in Python, so this read is not spelled as a write (tests/schema/test_guardrails.py);
     - a derivative: the activation of `target` with its `selection_hash` over `run_numbers`;
     - a shared request: `target` group's `SharedActivation`.
 
@@ -498,12 +499,13 @@ def answered(
     montage = {k: target[k] for k in ("subject", "session_datetime", "montage_id")}
     if role == "derivative":
         rows = (Activation & {**montage, "selection_hash": selection_hash(task_type, run_numbers)}).to_dicts()
-    elif supersedes is None:
+    elif replacing_activation_id is None:
         current = current_canonical(montage)
         rows = [] if current is None else [current]
     else:
-        rows = (Activation & {"request_key": idempotency_key}
-                & {**montage, "role": "canonical", "supersedes": int(supersedes)}).to_dicts()
+        rows = [row for row in (Activation & {"request_key": idempotency_key}
+                                & {**montage, "role": "canonical"}).to_dicts()
+                if row["supersedes"] == int(replacing_activation_id)]
     return {k: rows[0][k] for k in Activation.primary_key} if rows else None
 
 

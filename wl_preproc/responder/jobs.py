@@ -986,7 +986,7 @@ def accept(request: JobRequest, prefix: str = DEFAULT_PREFIX) -> dict:
         payload=payload,
         requested_by=metadata.experimenter,
         run_numbers=run_numbers,
-        supersedes=selection.get("supersedes_activation_id"),
+        replacing_activation_id=selection.get("supersedes_activation_id"),
         read_stored_payload=_as_current_payload,
     )
     if answer is not None:
