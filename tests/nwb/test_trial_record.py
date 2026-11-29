@@ -20,16 +20,17 @@ def _trials(*numbers):
 
 def test_a_column_is_written_only_where_some_line_carries_its_field():
     """A record from before wl-xcon's engine build C2a gains its fluid alone,
-    the one such field its lines carried (the final review's I2); a trial
-    with no line has -1, '' or NaN."""
+    the one such field its lines carried (the final review's I2), beside the
+    rig's own outcome, which every line gives (XC-543's reader, the
+    requester's choice of 2026-11-29); a trial with no line has -1, '' or NaN."""
     from wl_preproc.nwb.trial_record import record_columns
 
-    assert record_columns(_trials(1, 2), {1: _rig(1, 0)}, {}) == ({}, [])
+    assert record_columns(_trials(1, 2), {1: _rig(1, 0)}, {}) == ({"rig_outcome": ["correct", ""]}, [])
     columns, notes = record_columns(_trials(1, 2), {1: _rig(1, 0, fluid_ml=0.0)}, {})
-    assert sorted(columns) == ["fluid_ml"] and columns["fluid_ml"][0] == 0.0 and notes == []
+    assert sorted(columns) == ["fluid_ml", "rig_outcome"] and columns["fluid_ml"][0] == 0.0 and notes == []
     matched = {1: _rig(1, 0, counting="spent", shown=False, aids=("drumming", "clear"), fluid_ml=0.1)}
     columns, notes = record_columns(_trials(1, 2), matched, {})
-    assert sorted(columns) == ["aids", "counting", "fluid_ml", "shown"]
+    assert sorted(columns) == ["aids", "counting", "fluid_ml", "rig_outcome", "shown"]
     assert (columns["counting"], columns["shown"], columns["aids"]) == (["spent", ""], [0, -1], ["clear,drumming", ""])
     assert columns["fluid_ml"][0] == 0.1 and math.isnan(columns["fluid_ml"][1])
     assert notes == []
@@ -115,3 +116,27 @@ def test_the_training_switch_is_a_column_where_lines_carry_it():
     assert columns["shaping"] == ["on", "full", ""]
     assert "shaping" not in record_columns(_trials(1), {1: _rig(1, 0)}, {})[0]
     assert all(word in COLUMNS["shaping"] for word in ('on', 'frozen', 'full'))
+
+
+def test_kind_stepped_and_the_rigs_outcome_are_columns():
+    """XC-543: a line's kind and whether it stepped, where some line carries
+    them; and the rig's own word for the outcome beside the coded one, where
+    any trial has a line (the requester's choice of 2026-11-29)."""
+    from wl_preproc.nwb.trial_record import record_columns
+
+    revised = RigTrial(number=1, index=0, outcome="correct_reject", block="main", condition="c", params={}, run=0,
+                       trial_kind="target_absent", stepped=False, carries=frozenset({"trial_kind", "stepped"}))
+    matched = {1: revised, 2: _rig(2, 1)}
+    columns, notes = record_columns(_trials(1, 2, 3), matched, {})
+    assert columns["trial_kind"] == ["target_absent", "", ""]
+    assert columns["stepped"] == [0, -1, -1]
+    assert columns["rig_outcome"] == ["correct_reject", "correct", ""]
+    assert notes == []
+
+
+def test_only_the_rigs_outcome_is_new_on_an_older_record():
+    from wl_preproc.nwb.trial_record import record_columns
+
+    columns, _ = record_columns(_trials(1, 2), {1: _rig(1, 0)}, {})
+    assert columns == {"rig_outcome": ["correct", ""]}
+    assert record_columns(_trials(1), {}, {}) == ({}, [])

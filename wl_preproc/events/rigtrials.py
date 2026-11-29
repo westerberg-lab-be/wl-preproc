@@ -238,6 +238,11 @@ OPTIONAL: dict[str, Kind] = {
     # The training switch as the trial was drawn: on, frozen or full
     # (wl-xcon's console settings build).
     "shaping": TEXT,
+    # The kind of trial it was (normal, or a special kind's name; null for a
+    # task declaring none) and whether its outcome counted on its block's
+    # staircase (null where the block has none): the pop-out revision's
+    # XC-543, accepted 2026-11-19, its `kind` renamed `trial_kind` at our ask.
+    "trial_kind": TEXT, "stepped": BOOLEAN,
 }
 
 
@@ -267,6 +272,8 @@ class RigTrial:
     fluid_ml: float | None = None
     color_realized: dict | None = None
     shaping: str | None = None
+    trial_kind: str | None = None
+    stepped: bool | None = None
     stimuli: tuple[Stimulus, ...] | None = None
     carries: frozenset[str] = frozenset()
 
