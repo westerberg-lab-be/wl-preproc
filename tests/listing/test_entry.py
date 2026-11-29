@@ -525,3 +525,53 @@ def test_a_montages_runs_leave_out_what_ends_before_it_starts():
     first = next(m for m in entry["montages"] if m["montage_id"] == 1)
     second = next(m for m in entry["montages"] if m["montage_id"] == 2)
     assert (first["run_numbers"], second["run_numbers"]) == ([1], [])
+
+
+def test_a_reopening_session_lists_no_montages():
+    from wl_preproc.listing.entry import build_entry
+
+    entry = build_entry(_facts(montages=_stored(status="reopening", seq=3)))
+    assert (entry["positions_status"], entry["positions_seq"]) == ("reopening", 3)
+    assert entry["montages"] is None and entry["shared_groups"] is None
+
+
+def test_a_reopening_session_does_not_list_the_flags_an_earlier_pass_stored():
+    """Task 4's ruling: they describe positions that have since been replaced."""
+    from wl_preproc.listing.entry import build_entry
+
+    stored_flags = ({"code": "position_edge_ambiguous", "message": "edge", "run_number": 2,
+                     "block_number": None, "segment_id": None},)
+    reopening = build_entry(_facts(montages=_stored(status="reopening", flags=stored_flags)))
+    assert "position_edge_ambiguous" not in [flag["code"] for flag in reopening["flags"]]
+    ambiguous = build_entry(_facts(montages=_stored(status="ambiguous", flags=stored_flags)))
+    assert "position_edge_ambiguous" in [flag["code"] for flag in ambiguous["flags"]]
+
+
+def test_retirements_and_reopens_are_listed_at_every_status():
+    """D17: a retirement and a reopen are listed whatever the status, and none lists empty lists."""
+    from wl_preproc.listing.entry import build_entry
+
+    when = datetime.datetime(2027, 7, 22, 12, 0, 0, 5)
+    retired = dict(retired_montages=({"montage_id": 2, "positions_seq": 2, "activation_ids": (0, 1)},),
+                   retired_groups=({"group_id": 1, "positions_seq": 2, "activation_ids": (0,)},))
+    for status in ("placed", "reopening"):
+        entry = build_entry(_facts(montages=_stored(status=status, **retired),
+                                   reopens=[{"positions_seq": 2, "reason": "moved too", "received_at": when}]))
+        assert entry["retired_montages"] == [{"montage_id": 2, "positions_seq": 2, "activation_ids": [0, 1]}]
+        assert entry["retired_groups"] == [{"group_id": 1, "positions_seq": 2, "activation_ids": [0]}]
+        assert entry["reopens"] == [{"positions_seq": 2, "reason": "moved too", "at": when.isoformat()}]
+    for facts in (_facts(montages=_stored()), _facts()):
+        entry = build_entry(facts)
+        assert (entry["retired_montages"], entry["retired_groups"], entry["reopens"]) == ([], [], [])
+
+
+def test_stored_flags_carry_their_position():
+    from wl_preproc.listing.entry import build_entry
+
+    stored_flag = {"code": "position_edge_ambiguous", "message": "edge", "run_number": 2, "block_number": None,
+                   "segment_id": None, "serial": "19011110001", "insertion_number": 3, "edge": "start"}
+    entry = build_entry(_facts(runs=[], records={}, strobed_runs=[],
+                               montages=_stored(status="ambiguous", flags=(stored_flag,))))
+    own, stored = entry["flags"][0], entry["flags"][-1]
+    assert (stored["serial"], stored["insertion_number"], stored["edge"]) == ("19011110001", 3, "start")
+    assert (own["serial"], own["insertion_number"], own["edge"]) == (None, None, None)

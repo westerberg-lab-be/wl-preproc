@@ -143,11 +143,13 @@ def record(activation_key: dict, result: BuildResult) -> None:
 def note_superseded() -> int:
     """A `superseded` change, once, for every activation with a row that a
     replacement canonical names, so `GET /nwb`'s cursor carries it (design
-    spec `2026-09-30-canonical-lifecycle-design.md` section 4). Recorded by
-    the daemon, under the NWB lock with every other `NwbChange` writer,
-    rather than by the responder when it accepts the replacement: a second
-    writer outside the lock could commit a sequence number out of order and
-    leave a hole in the cursor. Returns how many it recorded."""
+    spec `2026-09-30-canonical-lifecycle-design.md` section 4); and one for
+    every activation with a row whose montage a positions reopen retired
+    (`_note_retired`). Recorded by the daemon, under the NWB lock with every
+    other `NwbChange` writer, rather than by the responder when it accepts
+    the replacement: a second writer outside the lock could commit a sequence
+    number out of order and leave a hole in the cursor. Returns how many it
+    recorded."""
     from wl_preproc.nwb.publish import record_change
     from wl_preproc.schema import nwb as nwb_schema
     from wl_preproc.schema import request
@@ -155,11 +157,43 @@ def note_superseded() -> int:
     named = [{"subject": row["subject"], "session_datetime": row["session_datetime"],
               "montage_id": row["montage_id"], "activation_id": row["supersedes"]}
              for row in (request.Activation & "supersedes IS NOT NULL").to_dicts()]
-    if not named:
+    keys = []
+    if named:
+        noted = (nwb_schema.NwbChange & {"kind": "superseded"}).proj(
+            "subject", "session_datetime", "montage_id", "activation_id")
+        keys = ((nwb_schema.NwbFile & named) - noted).keys()
+        for key in keys:
+            record_change(key, "superseded")
+    return len(keys) + _note_retired()
+
+
+def _note_retired() -> int:
+    """A `superseded` change for every activation with a row whose montage is
+    retired (`core.RetiredMontage`), unless it already has one at or after
+    the montage's `retired_at` (reopen-positions spec 2026-11-28 section 4.3;
+    plan decision D13). A file a replacement superseded before the reopen
+    gets a second change, so the cursor carries the correction's mark too.
+    A retired group's `SharedActivation`s have no file, so nothing to note."""
+    from wl_preproc.nwb.publish import record_change
+    from wl_preproc.schema import core
+    from wl_preproc.schema import nwb as nwb_schema
+
+    def montage(row: dict) -> tuple:
+        return row["subject"], row["session_datetime"], row["montage_id"]
+
+    def activation(row: dict) -> tuple:
+        return (*montage(row), row["activation_id"])
+
+    retired = core.RetiredMontage.proj("retired_at")
+    retired_at = {montage(row): row["retired_at"] for row in retired.to_dicts()}
+    if not retired_at:
         return 0
-    noted = (nwb_schema.NwbChange & {"kind": "superseded"}).proj(
-        "subject", "session_datetime", "montage_id", "activation_id")
-    keys = ((nwb_schema.NwbFile & named) - noted).keys()
+    latest: dict[tuple, datetime.datetime] = {}
+    for row in (nwb_schema.NwbChange & {"kind": "superseded"} & retired.proj()).proj(
+            "subject", "session_datetime", "montage_id", "activation_id", "changed_at").to_dicts():
+        latest[activation(row)] = max(latest.get(activation(row), row["changed_at"]), row["changed_at"])
+    keys = [key for key in (nwb_schema.NwbFile & retired.proj()).keys()
+            if activation(key) not in latest or latest[activation(key)] < retired_at[montage(key)]]
     for key in keys:
         record_change(key, "superseded")
     return len(keys)
@@ -205,7 +239,9 @@ def run_stage(nwb_root: Path, freed: list[dict] | None = None) -> tuple[int, lis
     """The daemon's `_nwb_stage`: every activation without an `NwbFile` row,
     skipping freed sessions, superseded activations (a replacement arrived
     before this one was built: design spec
-    `2026-09-30-canonical-lifecycle-design.md` section 4) and, without
+    `2026-09-30-canonical-lifecycle-design.md` section 4), activations of a
+    montage a positions reopen retired (`request.retired_by`: never built,
+    reopen-positions spec 2026-11-28 section 4.3) and, without
     recording anything, those whose inputs are not all computed yet
     (`gather.readiness`). Returns
     `(activations recorded, per-activation failures)`, the archive stage's
@@ -230,7 +266,8 @@ def run_stage(nwb_root: Path, freed: list[dict] | None = None) -> tuple[int, lis
     for key in resolved:
         try:
             if ({"subject": key["subject"], "session_datetime": key["session_datetime"]} in freed
-                    or request.is_superseded(key) or readiness(key) is not None):
+                    or request.is_superseded(key) or request.retired_by(key) is not None
+                    or readiness(key) is not None):
                 continue
             _discard(key)
         except Exception as exc:  # one file must not stop the others
@@ -241,12 +278,12 @@ def run_stage(nwb_root: Path, freed: list[dict] | None = None) -> tuple[int, lis
             # researcher asked for weeks later, say -- and never built until
             # someone rehydrates it: each pass says so (the 2b final
             # review's M9).
-            if not request.is_superseded(key):
+            if not request.is_superseded(key) and request.retired_by(key) is None:
                 errors.append(f"NwbFile {key}: its session's scratch was reclaimed; rehydrate it "
                               "(wlpp rehydrate) to build this activation")
             continue
         try:
-            if request.is_superseded(key) or readiness(key) is not None:
+            if request.is_superseded(key) or request.retired_by(key) is not None or readiness(key) is not None:
                 continue
             record(key, build(key, nwb_root))
             recorded += 1

@@ -29,6 +29,7 @@ def list_files(since: int | None, limit: int | None = None, prefix: str = DEFAUL
     each file's latest change; `limit` keeps the first of them, and the cursor
     is the latest `change_seq` on the page (`since`, or 0, on an empty one)."""
     from wl_preproc.nwb.publish import activation_tuple, key_of, placement_history
+    from wl_preproc.schema import core
     from wl_preproc.schema import nwb as nwb_schema
     from wl_preproc.schema import request as request_schema
 
@@ -57,6 +58,11 @@ def list_files(since: int | None, limit: int | None = None, prefix: str = DEFAUL
         for row in (request_schema.Activation & montages & "supersedes IS NOT NULL").to_dicts():
             successor[(row["subject"], row["session_datetime"], row["montage_id"], row["supersedes"])] = \
                 row["activation_id"]
+    # Which montages a positions reopen retired, and at which seq: each of
+    # their files is superseded by that correction (reopen-positions spec
+    # 2026-11-28 section 4.3; plan decision D13). Once for the page.
+    retired = {(row["subject"], row["session_datetime"], row["montage_id"]): int(row["positions_seq"])
+               for row in (core.RetiredMontage & montages).to_dicts()} if montages else {}
     latest = {activation: history[-1] for activation, history in placement_history(keys).items()}
     files = []
     for moment in page:
@@ -71,6 +77,8 @@ def list_files(since: int | None, limit: int | None = None, prefix: str = DEFAUL
             "description": row["description"],
             "superseded_by": successor.get((key["subject"], key["session_datetime"], key["montage_id"],
                                             key["activation_id"])),
+            "superseded_by_positions_seq": retired.get((key["subject"], key["session_datetime"],
+                                                        key["montage_id"])),
         })
     return NwbListing.model_validate({"cursor": cursor, "files": files}).model_dump(mode="json")
 

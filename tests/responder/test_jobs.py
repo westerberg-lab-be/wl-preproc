@@ -9,7 +9,7 @@ import re
 
 import pytest
 
-from tests.positions import put, seed_group, seed_montage
+from tests.positions import listed_seq, put, seed_group, seed_montage
 from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
 
 # The runs the event stage measured for every landed session here (design
@@ -20,6 +20,9 @@ _SERIAL = "19011110001"
 # The montage most requests here name, as this host lists it (design spec
 # `2026-11-24-montages-design.md` section 4.6): stored by `seed_montage`.
 _M0 = {"montage_id": 0, "start_s": 0.0, "end_s": 12.0}
+# A request names the seq of the listing it was built from (reopen-positions spec section 4.5): the one the session
+# lists when the request is built, unless a test names another.
+_LISTED = object()
 
 
 def _asserted(runs=_RUNS, ids: dict | None = None) -> list[dict]:
@@ -88,15 +91,21 @@ def _request(
     experimenter: str = "jw",
     subject_details: dict | None = None,
     probes: list[dict] | None = None,
+    positions_seq=_LISTED,
 ) -> JobRequest:
     """A `JobRequest` naming `(montage_id, session_datetime)` in its
     selection and asserting `runs`, with `run_numbers` present only when the
     caller supplies one -- an absent key and an empty list are both legal
     ways to ask for a canonical activation, and callers exercising that
     distinction build the dict directly rather than through this helper. A
-    canonical's probes each sort no run unless a test says otherwise.
+    canonical's probes each sort no run unless a test says otherwise. It
+    names the seq the session lists (`tests/positions.py::listed_seq`)
+    unless `positions_seq` names another.
     """
-    selection: dict = {"session_datetime": session_datetime, "montage_id": montage_id}
+    if positions_seq is _LISTED:
+        positions_seq = listed_seq({"subject": subject, "session_datetime": session_datetime})
+    selection: dict = {"session_datetime": session_datetime, "montage_id": montage_id,
+                       "positions_seq": positions_seq}
     if run_numbers is not None:
         selection["run_numbers"] = run_numbers
     elif probes:
@@ -224,7 +233,8 @@ def test_accept_rejects_a_selection_missing_a_required_key(landed_session, prefi
 
     job = JobRequest(
         domain="neural",
-        selection={"montage_id": 0},  # session_datetime missing
+        # session_datetime missing
+        selection={"montage_id": 0, "positions_seq": listed_seq({"subject": subject, "session_datetime": naive_dt})},
         parameters={},
         idempotency_key="jbkey01-k1",
         metadata=MetadataBundle(
@@ -274,6 +284,7 @@ def test_accept_rejects_an_oversized_subject(dj_conn, prefix):
         session_datetime=datetime.datetime(2027, 5, 13, 9, 0, tzinfo=datetime.UTC),
         montage_id=0,
         idempotency_key="jbovr01-k1",
+        positions_seq=None,  # refused before the database is read, and no session lists one
     )
 
     with pytest.raises(ValueError, match="subject"):
@@ -399,6 +410,7 @@ def test_accept_rejects_a_session_datetime_that_is_neither_a_datetime_nor_a_stri
         session_datetime=12345,  # neither a datetime nor a string
         montage_id=0,
         idempotency_key="jbbad01-k1",
+        positions_seq=None,  # no session it names lists one
     )
 
     with pytest.raises(ValueError, match="session_datetime"):
@@ -423,7 +435,8 @@ def test_accept_normalises_an_aware_datetime_anywhere_in_the_stored_payload(
     aware_param = datetime.datetime(2027, 5, 23, 8, 0, tzinfo=datetime.UTC)
     job = JobRequest(
         domain="neural",
-        selection={"session_datetime": naive_dt.replace(tzinfo=datetime.UTC), "montage_id": 0},
+        selection={"session_datetime": naive_dt.replace(tzinfo=datetime.UTC), "montage_id": 0,
+                   "positions_seq": listed_seq({"subject": subject, "session_datetime": naive_dt})},
         parameters={"calibrated_on": aware_param},
         idempotency_key="jbpar01-k1",
         metadata=MetadataBundle(
@@ -662,18 +675,25 @@ def test_a_later_request_corrects_the_report_and_adds_the_assignment(landed_sess
     key = landed_session("jbprob02", naive_dt, runs=runs, montages=[
         {"montage_id": m, "start_s": 12.0 * m, "end_s": 12.0 * (m + 1)} for m in range(3)])
     first = {"area": "V4d", "source": "at_rig", "asserted_at": "2027-05-12T10:00:00Z"}
-    for idempotency_key, montage_id, probes in (
+
+    def reports():
+        return [(r["insertion_number"], r["probe_serial"], r["trajectory_id"])
+                for r in (ephys.InsertionReport & key).to_dicts(order_by="insertion_number")]
+
+    for step, (idempotency_key, montage_id, probes) in enumerate((
         ("jbprob02-k1", 0, [_probe(1, "19011110001", area_assignment=first), _probe(2, "19011110002")]),
         ("jbprob02-k2", 1, [_probe(1, "19011110003", trajectory_id="T-8", area_assignment={
             "area": "V4v", "source": "histology", "asserted_at": "2027-06-01T12:00:00Z"})]),
-        # A retry of the first: the report regresses, as the subject's details
-        # would, and its assignment is not recorded twice.
+        # A retry of the first: answered before any check, so it writes nothing (reopen plan D12): the report
+        # stays k2's, and its assignment is not recorded twice.
         ("jbprob02-k1", 0, [_probe(1, "19011110001", area_assignment=first), _probe(2, "19011110002")]),
         ("jbprob02-k3", 2, [_probe(1, "19011110003", trajectory_id="T-8")]),
-    ):
+    )):
         accept(_request(subject="jbprob02", session_datetime=naive_dt.replace(tzinfo=datetime.UTC),
                         idempotency_key=idempotency_key, montage_id=montage_id, runs=runs, probes=probes),
                prefix=prefix)
+        if step == 2:  # the retry wrote nothing
+            assert reports() == [(1, "19011110003", "T-8"), (2, "19011110002", None)]
 
     reports = (ephys.InsertionReport & key).to_dicts(order_by="insertion_number")
     assert [(r["insertion_number"], r["probe_serial"], r["trajectory_id"]) for r in reports] == [
@@ -703,7 +723,9 @@ def test_a_refused_request_records_no_report(landed_session, prefix):
 def _lifecycle_job(subject, session_datetime, key, **selection) -> JobRequest:
     return JobRequest(
         domain="neural",
-        selection={"session_datetime": session_datetime, "montage_id": 0, **selection},
+        selection={"session_datetime": session_datetime, "montage_id": 0,
+                   "positions_seq": listed_seq({"subject": subject, "session_datetime": session_datetime}),
+                   **selection},
         parameters={},
         idempotency_key=key,
         metadata=MetadataBundle(runs=_asserted(), probes=[], experimenter="jw", subject=subject, task_types=[]),
@@ -812,7 +834,8 @@ def _runs_job(key: dict, idempotency_key: str, *, runs=_RUNS, ids: dict | None =
         probes = [{"serial": serial, "insertion_number": index} for index, serial in enumerate(serials, start=1)]
     return JobRequest(
         domain="neural",
-        selection={"session_datetime": key["session_datetime"], "montage_id": 0, **selection},
+        selection={"session_datetime": key["session_datetime"], "montage_id": 0, "positions_seq": listed_seq(key),
+                   **selection},
         parameters={},
         idempotency_key=idempotency_key,
         metadata=MetadataBundle(runs=_asserted(runs, ids), probes=probes, experimenter="jw",
@@ -1094,7 +1117,8 @@ def _post_job(body: dict, *, prefix) -> tuple[int, dict]:
 
 def _job_body(subject, when, key, *, runs=None, **selection) -> dict:
     return {"domain": "neural",
-            "selection": {"session_datetime": when.isoformat(), "montage_id": 0, **selection},
+            "selection": {"session_datetime": when.isoformat(), "montage_id": 0,
+                          "positions_seq": listed_seq({"subject": subject, "session_datetime": when}), **selection},
             "parameters": {}, "idempotency_key": key,
             "metadata": {"runs": runs if runs is not None else _asserted(),
                          "probes": [], "experimenter": "jw", "subject": subject, "task_types": []}}
@@ -1488,7 +1512,7 @@ def _shared_job(key: dict, idempotency_key: str, *, runs=_RUNS, probes=None, **s
     return JobRequest(
         domain="neural",
         selection={"role": "shared", "group_id": 1, "session_datetime": key["session_datetime"],
-                   "probe_runs": {"S1": [1, 2]}, **selection},
+                   "probe_runs": {"S1": [1, 2]}, "positions_seq": listed_seq(key), **selection},
         parameters={},
         idempotency_key=idempotency_key,
         metadata=MetadataBundle(runs=_asserted(runs), experimenter="jw", subject=key["subject"], task_types=[],
@@ -1613,3 +1637,324 @@ def test_a_shared_request_names_at_least_one_run(landed_session, prefix, subject
     assert str(refused.value) == ("group 1: a shared request names at least one of its sortable runs for probe S1 in "
                                   "selection.probe_runs")
     assert _nothing_written(key, f"{subject}-k1")
+
+
+# --- A request names the positions it was built from, and what a reopen does to requests (reopen-positions spec
+# sections 4.3 and 4.5; plan decisions D10, D11 and D12). -----------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def daemon_module(dj_conn, prefix):
+    from wl_preproc import daemon
+
+    daemon.activate_all(prefix=prefix)
+    return daemon
+
+
+def _coded(refused, code: str) -> str:
+    """The refusal's message, once it is a `CodedRefusal` carrying `code`."""
+    from wl_preproc.responder.handler import CodedRefusal
+
+    assert isinstance(refused.value, CodedRefusal), refused.value
+    assert refused.value.code == code, refused.value.code
+    return str(refused.value)
+
+
+def _group_request(key: dict, idempotency_key: str, group_id: int = 1, **selection) -> JobRequest:
+    """wl.works' request for the stored shared group `group_id` of a daemon-derived session, its probe sorted on
+    every run the group lists, naming the seq the session lists now."""
+    from wl_preproc.schema import core
+
+    where = {**key, "group_id": group_id}
+    serial, number = (core.SharedGroup & where).fetch1("probe_serial", "insertion_number")
+    sortable = sorted(int(n) for n in (core.SharedGroup.SortableRun & where).to_arrays("run_number"))
+    runs = [{"run_number": row["run_number"], "start_s": row["run_start_time"], "end_s": row["run_stop_time"],
+             "works_run_id": f"wr-{row['run_number']}"} for row in (core.Run & key).to_dicts(order_by="run_number")]
+    return JobRequest(
+        domain="neural", parameters={}, idempotency_key=idempotency_key,
+        selection={"role": "shared", "group_id": group_id,
+                   "session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC),
+                   "probe_runs": {serial: sortable}, "positions_seq": listed_seq(key), **selection},
+        metadata=MetadataBundle(runs=runs, probes=[{"serial": serial, "insertion_number": int(number)}],
+                                experimenter="jw", subject=key["subject"], task_types=[]))
+
+
+def test_a_request_names_a_seq_between_the_derived_and_the_listed(landed_session, prefix):
+    """Section 4.5, D10: the montages were derived from seq 1 and same-set sends recorded 2 and 3, so a request
+    built from any of those listings is accepted, and one naming a seq outside them, or none, is refused."""
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import core
+    from wl_preproc.schema import request as schema_request
+
+    key = _landed_with_runs(landed_session, "jbsq01", 11, montages=())
+    _positions(key, ("S1", 1), prefix=prefix)
+    seed_montage(key, _M1, probes=[{"serial": "S1", "insertion_number": 1, "sortable_runs": [1, 2]}])
+    _positions(key, ("S1", 1), prefix=prefix, seq=2)
+    _positions(key, ("S1", 1), prefix=prefix, seq=3)
+    assert (core.MontageDerivation & key).fetch1("derived_seq", "positions_seq") == (1, 3)
+
+    def request(idempotency_key: str, seq):
+        return _runs_job(key, idempotency_key, montage_id=1, probes=[{"serial": "S1", "insertion_number": 1}],
+                         probe_runs={"S1": [1, 2]}, positions_seq=seq)
+
+    accepted = [accept(request(f"jbsq01-k{seq}", seq), prefix=prefix) for seq in (1, 2, 3)]
+    assert accepted[0] == accepted[1] == accepted[2]
+    assert len(schema_request.Activation & key) == 1
+    for seq in (0, 4, None):
+        idempotency_key = f"jbsq01-out-{seq}"
+        with pytest.raises(ValueError) as refused:
+            accept(request(idempotency_key, seq), prefix=prefix)
+        assert _coded(refused, "positions_seq_out_of_range") == (
+            f"selection.positions_seq {'null' if seq is None else seq} is outside the seqs 1..3 the listed montages "
+            f"of {_session_of(key)} were derived from; rebuild the request from a fresh GET /sessions")
+        assert not schema_request.Request & {"idempotency_key": idempotency_key}
+
+
+def test_a_session_without_positions_sends_null(landed_session, prefix):
+    """Section 4.5: a session with no stored positions (no ephys) lists no seq, so a request names none: an absent
+    seq and a null are accepted, and a number is out of range."""
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import request as schema_request
+
+    key = _landed_with_runs(landed_session, "jbsq02", 12, montages=())
+    seed_montage(key, _M1, status="not_needed")
+    absent = _runs_job(key, "jbsq02-k1", serials=(), montage_id=1)
+    assert absent.selection.pop("positions_seq") is None
+    first = accept(absent, prefix=prefix)
+    assert accept(_runs_job(key, "jbsq02-k2", serials=(), montage_id=1, positions_seq=None), prefix=prefix) == first
+    with pytest.raises(ValueError) as refused:
+        accept(_runs_job(key, "jbsq02-k3", serials=(), montage_id=1, positions_seq=1), prefix=prefix)
+    assert _coded(refused, "positions_seq_out_of_range") == (
+        f"selection.positions_seq 1 is outside the seqs null..null the listed montages of {_session_of(key)} were "
+        "derived from; rebuild the request from a fresh GET /sessions")
+    assert not schema_request.Request & {"idempotency_key": "jbsq02-k3"}
+
+
+@pytest.mark.parametrize("value", [True, "1", -1, 2**32])
+def test_a_malformed_positions_seq_is_a_422(landed_session, prefix, value):
+    """Review Focus 4, D10: a seq is one integer `request.PositionSet.positions_seq` can hold, or a 422 naming the
+    field, with no code: never a 500, and never a silent pass."""
+    from wl_preproc.responder.handler import CodedRefusal
+    from wl_preproc.responder.jobs import accept
+
+    key = _landed_with_runs(landed_session, "jbsq03", 13)
+    idempotency_key = f"jbsq03-{value!r}"
+    with pytest.raises(ValueError) as refused:
+        accept(_runs_job(key, idempotency_key, serials=(), positions_seq=value), prefix=prefix)
+    assert not isinstance(refused.value, CodedRefusal)
+    assert "selection['positions_seq']" in str(refused.value)
+    assert _nothing_written(key, idempotency_key)
+
+
+def test_a_pending_reopen_refuses_every_request(daemon_module, prefix, tmp_path_factory):
+    """Section 4.3, D11: while a reopen awaits a pass that places it, stored (`reopening`) or left `ambiguous` by
+    one, canonical, derivative and shared requests are each `positions_reopening`. A same-set seq sent meanwhile
+    is not listed (D15), and a request naming it is refused the same way, never accepted."""
+    from tests.positions import fired_moved_probe, job, passed
+    from tests.schema.test_montage_stage import _ambiguous_positions
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import core
+    from wl_preproc.schema import request as schema_request
+
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key, subject = fired["key"], fired["key"]["subject"]
+
+    def refused_while(status: str, seqs) -> None:
+        assert (core.MontageDerivation & key).fetch1("positions_status") == status
+        for seq in seqs:
+            for name, request in (
+                    ("canonical", job(key, f"{subject}-{status}-{seq}-canonical", 1, positions_seq=seq)),
+                    ("derivative", job(key, f"{subject}-{status}-{seq}-derivative", 1, run_numbers=[1],
+                                       positions_seq=seq)),
+                    ("shared", _group_request(key, f"{subject}-{status}-{seq}-shared", positions_seq=seq))):
+                with pytest.raises(ValueError) as refused:
+                    accept(request, prefix=prefix)
+                assert _coded(refused, "positions_reopening") == (
+                    f"the positions of {_session_of(key)} are reopened (seq 2) and await a pass that places them: "
+                    f"positions_status is {status}; send the request again from GET /sessions once it lists them "
+                    "placed"), name
+                assert not schema_request.Request & {"idempotency_key": request.idempotency_key}, name
+
+    assert put(key, _ambiguous_positions(fired), seq=2, prefix=prefix, reopen="serial moved after run 1 too")[
+        "changed"] is True
+    refused_while("reopening", (1, 2))
+    assert put(key, _ambiguous_positions(fired), seq=3, prefix=prefix) == {"positions_seq": 3, "changed": False}
+    assert listed_seq(key) == 1
+    refused_while("reopening", (1, 3))
+    passed(daemon_module, prefix, key)
+    refused_while("ambiguous", (listed_seq(key), 2))
+
+
+def test_a_retired_montage_is_refused_for_good(daemon_module, prefix, tmp_path_factory):
+    """Section 4.3, D11: montage 2 and group 1 were retired by the correction at seq 2, so nothing new may name
+    them: a canonical under a new key, a derivative, a replacement of its canonical (Review Focus 5: never the
+    `SupersedeConflict` that tells wl.works a person must look) and a shared request on the group are each
+    `montage_retired`, naming the seq, and write nothing."""
+    from tests.positions import job, reopen_moved_probe
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import request as schema_request
+
+    fired = reopen_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key, subject = fired["key"], fired["key"]["subject"]
+    retired = ("{kind} of " + _session_of(key) + " was retired by the positions correction at seq 2: nothing new "
+               "may name it; rebuild the request from a fresh GET /sessions")
+    activations = len(schema_request.Activation & key)
+    for kind, request in (
+            ("montage 2", job(key, f"{subject}-new-canonical-2", 2)),
+            ("montage 2", job(key, f"{subject}-new-derivative-2", 2, run_numbers=[2])),
+            ("montage 2", job(key, f"{subject}-replace-2", 2, role="canonical",
+                              supersedes_activation_id=fired["canonicals"][2]["activation_id"])),
+            ("shared group 1", _group_request(key, f"{subject}-new-shared-1"))):
+        with pytest.raises(ValueError) as refused:
+            accept(request, prefix=prefix)
+        assert _coded(refused, "montage_retired") == retired.format(kind=kind)
+        assert not schema_request.Request & {"idempotency_key": request.idempotency_key}
+    assert len(schema_request.Activation & key) == activations
+    assert not schema_request.SharedActivation & key
+
+
+def test_a_retry_is_answered_before_the_checks(daemon_module, prefix, tmp_path_factory):
+    """Section 4.5, D12: a request accepted before the reopen and sent again after it, under its key with the payload
+    it was accepted with (seq 1), gets its stored answer, though its montage is retired and its seq is out of
+    range. The same key from another requester is not that request, and is never given its answer: it is checked
+    as a new request, and refused for the retired montage (D11's order)."""
+    from tests.positions import job, reopen_moved_probe
+    from wl_preproc.responder.handler import CodedRefusal
+    from wl_preproc.responder.jobs import accept
+
+    fired = reopen_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key, subject = fired["key"], fired["key"]["subject"]
+    assert listed_seq(key) == 2
+
+    assert accept(job(key, f"{subject}-canonical-2", 2, positions_seq=1), prefix=prefix) == fired["canonicals"][2]
+    assert accept(job(key, f"{subject}-derivative-2", 2, run_numbers=[2], positions_seq=1),
+                  prefix=prefix) == fired["derivative"]
+    assert accept(job(key, f"{subject}-canonical-1", 1, positions_seq=1), prefix=prefix) == fired["canonicals"][1]
+
+    body = job(key, f"{subject}-canonical-2", 2, positions_seq=1).model_dump(mode="json")
+    body["metadata"]["experimenter"] = "someone else"
+    # Not a retry, so D11's checks run, and the retired montage is refused before `submit()` could see key reuse.
+    with pytest.raises(CodedRefusal) as refused:
+        accept(JobRequest.model_validate(body), prefix=prefix)
+    assert _coded(refused, "montage_retired") == (
+        f"montage 2 of {_session_of(key)} was retired by the positions correction at seq 2: nothing new may name it; "
+        "rebuild the request from a fresh GET /sessions")
+
+
+def test_a_shared_request_retried_after_its_group_is_retired_gets_its_stored_answer(
+        daemon_module, prefix, tmp_path_factory):
+    """Final review M6, D12: a shared request accepted before the reopen, whose group the correction retired, sent
+    again under its key with the payload it was accepted with (seq 1) gets its stored answer, as a retried
+    montage request does, though its group is retired and its seq is out of range."""
+    from tests.positions import fired_moved_probe, reopen_serial_moved
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import core
+    from wl_preproc.schema import request as schema_request
+
+    fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key, subject = fired["key"], fired["key"]["subject"]
+    request = _group_request(key, f"{subject}-shared-1")
+    answer = accept(request, prefix=prefix)
+    assert answer == {**key, "group_id": 1, "activation_id": 0}
+    reopen_serial_moved(daemon_module, prefix, fired)
+    assert (core.RetiredGroup & key).to_arrays("group_id").tolist() == [1]
+    assert listed_seq(key) == 2
+
+    shared = len(schema_request.SharedActivation & key)
+    assert accept(request, prefix=prefix) == answer
+    assert len(schema_request.SharedActivation & key) == shared
+
+
+def test_a_retry_answer_never_changes_across_a_replacement(landed_session, prefix, monkeypatch):
+    """The 2b final review's M2, kept through `answered`: once a replacement exists, the first canonical's key
+    answers with the montage's current canonical, and the replacement's key with the replacement, before
+    `submit*()` is reached."""
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import request as schema_request
+
+    when = datetime.datetime(2027, 5, 20, 15, 0)
+    landed_session("jblc007", when, montages=[_M0])
+    accept(_lifecycle_job("jblc007", when, "jblc007-k1"), prefix=prefix)
+    replacing = _lifecycle_job("jblc007", when, "jblc007-k2", role="canonical", supersedes_activation_id=0)
+    replacement = accept(replacing, prefix=prefix)
+
+    def unreached(*args, **kwargs):
+        raise AssertionError("a retry is answered before submit*()")
+
+    for name in ("submit", "submit_replacement", "submit_derivative", "submit_shared"):
+        monkeypatch.setattr(schema_request, name, unreached)
+    assert accept(_lifecycle_job("jblc007", when, "jblc007-k1"), prefix=prefix) == replacement
+    assert accept(replacing, prefix=prefix) == replacement
+
+
+def test_the_new_refusals_carry_their_codes_over_http(daemon_module, prefix, tmp_path_factory):
+    """D11 through the real handler and a real `accept`: a retired montage, a seq out of range and a pending
+    reopen are 422s whose bodies carry `montage_retired`, `positions_seq_out_of_range` and `positions_reopening`.
+    An existing refusal, a montage not listed, carries no `code`."""
+    from tests.positions import job, moved_probe_positions, reopen_moved_probe
+
+    fired = reopen_moved_probe(daemon_module, prefix, tmp_path_factory)
+    key, subject = fired["key"], fired["key"]["subject"]
+
+    def posted(request: JobRequest) -> tuple[int, dict]:
+        return _post_job(request.model_dump(mode="json"), prefix=prefix)
+
+    for request, code in ((job(key, f"{subject}-http-retired", 2), "montage_retired"),
+                          (job(key, f"{subject}-http-range", 1, positions_seq=1), "positions_seq_out_of_range")):
+        status, body = posted(request)
+        assert (status, sorted(body), body["code"]) == (422, ["code", "error"], code), body
+    status, body = posted(job(key, f"{subject}-http-unlisted", 9))
+    assert (status, sorted(body)) == (422, ["error"]), body
+    assert "no montage 9 is listed" in body["error"]
+
+    assert put(key, moved_probe_positions(key, fired["serial"], fired["other"]), seq=3, prefix=prefix,
+               reopen="serial stayed in after all")["changed"] is True
+    status, body = posted(job(key, f"{subject}-http-reopening", 1))
+    assert (status, sorted(body), body["code"]) == (422, ["code", "error"], "positions_reopening"), body
+
+
+def test_a_reopen_stored_while_a_request_is_checked_is_positions_reopening(landed_session, prefix, monkeypatch):
+    """The Task 7 review's M3: a reopen committed after `_listed` looked and before the insert's transaction holds
+    the derivation's lock. It commits on another connection after that transaction began, so only a locking read
+    shows it. The request is refused with the passing `positions_reopening`, the code wl.works retries a frozen
+    request on, never the uncoded "derived again" 422, and nothing of it is written."""
+    from tests.schema.test_request import _raw_connection
+    from wl_preproc.montage import stored as stored_montages
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import core
+    from wl_preproc.schema import request as schema_request
+
+    key = _landed_with_runs(landed_session, "jbsq04", 14, montages=())
+    _positions(key, ("S1", 1), prefix=prefix)
+    seed_montage(key, _M1, probes=[{"serial": "S1", "insertion_number": 1, "sortable_runs": [1, 2]}])
+    probes = [{"serial": "S1", "insertion_number": 1}]
+    accept(_runs_job(key, "jbsq04-k1", montage_id=1, probes=probes, probe_runs={"S1": [1, 2]}), prefix=prefix)
+    activations = len(schema_request.Activation & key)
+    request = _runs_job(key, "jbsq04-k2", montage_id=1, probes=probes, run_numbers=[1])
+    locked = stored_montages.lock_derivation
+
+    def reopened_meanwhile(session_key):
+        # What `PUT /positions` commits for a changed set sent with `reopen` after firing (D5), on its own
+        # connection: the set's seqs, the reopen, and the status `reopening`.
+        where = (key["subject"], key["session_datetime"])
+        connection = _raw_connection()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(f"UPDATE {schema_request.PositionSet.full_table_name} SET positions_seq = 2, "
+                               "set_seq = 2 WHERE subject = %s AND session_datetime = %s", where)
+                cursor.execute(f"INSERT INTO {schema_request.PositionSet.PositionReopen.full_table_name} (subject, "
+                               "session_datetime, positions_seq, reason, received_at, placed_at) VALUES (%s, %s, 2, "
+                               "%s, %s, NULL)", (*where, "S1 was in deeper", datetime.datetime(2027, 9, 14, 12, 0)))
+                cursor.execute(f"UPDATE {core.MontageDerivation.full_table_name} SET positions_status = "
+                               "'reopening' WHERE subject = %s AND session_datetime = %s", where)
+        finally:
+            connection.close()
+        return locked(session_key)
+
+    monkeypatch.setattr(stored_montages, "lock_derivation", reopened_meanwhile)
+    status, body = _post_job(request.model_dump(mode="json"), prefix=prefix)
+    assert (status, body) == (422, {"code": "positions_reopening", "error": (
+        f"the positions of {_session_of(key)} are reopened (seq 2) and await a pass that places them: "
+        "positions_status is reopening; send the request again from GET /sessions once it lists them placed")})
+    assert not schema_request.Request & {"idempotency_key": "jbsq04-k2"}
+    assert len(schema_request.Activation & key) == activations

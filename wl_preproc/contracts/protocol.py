@@ -475,6 +475,45 @@ class ProbePosition(BaseModel):
         return self
 
 
+class PositionsReopen(BaseModel):
+    """A request to reopen a session's positions after it fired (design spec
+    `2026-11-28-reopen-positions-design.md`). `reason` is free text a person
+    wrote: stored and listed in `GET /sessions`, never put in an NWB file. A
+    refusal names the field, as wl.works quotes it to a person."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    reason: Annotated[str, Field(min_length=1, max_length=1000)]
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _a_refusal_names_the_field(cls, data: Any, handler: Any) -> PositionsReopen:
+        try:
+            return handler(data)
+        except ValidationError as error:
+            if all(item["type"] == "reopen_reason_blank" for item in error.errors()):
+                raise
+            parts = []
+            for item in error.errors():
+                field = ".".join(["reopen", *(str(part) for part in item["loc"])])
+                parts.append(f"{field}: {item['msg']}")
+            raise PydanticCustomError(
+                "reopen_invalid", "{detail}", {"detail": "; ".join(parts)}
+            ) from None
+
+    @field_validator("reason")
+    @classmethod
+    def _not_only_white_space(cls, value: str) -> str:
+        if not value.strip():
+            # `PydanticCustomError`, not `ValueError`, for the reason
+            # `MetadataBundle._blocks_are_retired` gives.
+            raise PydanticCustomError(
+                "reopen_reason_blank",
+                "reopen.reason is only white space: say why the positions are reopened",
+            )
+        return value
+
+
 class PositionsRequest(BaseModel):
     """`PUT /positions`: the WHOLE set of one session's probe positions, every
     time. The highest `positions_seq` wins until the session's first accepted
@@ -487,6 +526,9 @@ class PositionsRequest(BaseModel):
     session_datetime: datetime.datetime
     positions_seq: Annotated[int, Field(ge=0, le=4294967295)]
     positions: list[ProbePosition]
+    # Present only to reopen the session's positions after it fired, with the
+    # person's reason; null in every other request.
+    reopen: PositionsReopen | None = None
 
     @model_validator(mode="after")
     def _numbers_once_and_one_serial_at_a_time(self) -> PositionsRequest:
@@ -556,6 +598,9 @@ class NwbListingEntry(BaseModel):
     # The replacement canonical that supersedes this activation, or null
     # (design spec `2026-09-30-canonical-lifecycle-design.md` section 4).
     superseded_by: int | None
+    # The `positions_seq` of the reopened positions that replaced the montage
+    # this file was built for, or null (reopen-positions design spec).
+    superseded_by_positions_seq: int | None = None
 
 
 class NwbListing(BaseModel):
@@ -605,6 +650,10 @@ class ListedFlag(BaseModel):
     run_number: int | None = None
     block_number: int | None = None
     segment_id: str | None = None
+    # The position and edge a position flag is about (`position_edge_*`).
+    serial: str | None = None
+    insertion_number: int | None = None
+    edge: Literal["start", "end"] | None = None
 
 
 def _in_order(item: str, start_s: float, end_s: float) -> None:
@@ -824,6 +873,38 @@ class ListedSharedGroup(BaseModel):
     sortable_runs: list[int]
 
 
+class ListedRetiredMontage(BaseModel):
+    """A montage a reopen retired, and every accepted activation the retirement superseded, built or not (design
+    spec `2026-11-28-reopen-positions-design.md`)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    montage_id: int
+    positions_seq: int
+    activation_ids: list[int]
+
+
+class ListedRetiredGroup(BaseModel):
+    """A shared group a reopen retired, and every accepted activation the retirement superseded, built or not."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    group_id: int
+    positions_seq: int
+    activation_ids: list[int]
+
+
+class ListedReopen(BaseModel):
+    """One reopen of the session's positions: the seq it opened at, the
+    reason a person gave, and when."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    positions_seq: int
+    reason: str
+    at: datetime.datetime
+
+
 class SessionEntry(BaseModel):
     """One landed session, as it stands now. A naive `session_datetime` is
     UTC, as every one this host issues is. `tier` is the timing tier, null
@@ -865,8 +946,11 @@ class SessionEntry(BaseModel):
     # or `not_needed` (design spec `2026-11-24-montages-design.md` section 4.5).
     montages: list[ListedMontage] | None = None
     shared_groups: list[ListedSharedGroup] | None = None
-    positions_status: Literal["not_needed", "waiting", "placed", "ambiguous"] = "waiting"
+    positions_status: Literal["not_needed", "waiting", "placed", "ambiguous", "reopening"] = "waiting"
     positions_seq: int | None = None
+    retired_montages: list[ListedRetiredMontage] = []
+    retired_groups: list[ListedRetiredGroup] = []
+    reopens: list[ListedReopen] = []
 
 
 class SessionListing(BaseModel):

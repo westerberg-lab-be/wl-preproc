@@ -46,6 +46,16 @@ def test_positions_request_schema_is_exported_for_wl_works(tmp_path):
         assert name in fields
 
 
+def test_the_reopening_fields_are_exported_for_wl_works(tmp_path):
+    export_schemas(tmp_path)
+    request = (tmp_path / "positions_request.json").read_text()
+    assert '"reopen"' in request and '"reason"' in request
+    listing = (tmp_path / "session_listing.json").read_text()
+    for name in ("retired_montages", "retired_groups", "reopens", "activation_ids", "edge", "reopening"):
+        assert f'"{name}"' in listing
+    assert '"superseded_by_positions_seq"' in (tmp_path / "nwb_listing.json").read_text()
+
+
 def test_syncbox_header_schema_comes_from_wl_sync(tmp_path):
     """The sync box owns its log format; we re-export it so wl.works has one
     place to fetch every contract."""

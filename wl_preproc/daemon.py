@@ -806,8 +806,8 @@ def _link_stage() -> tuple[int, list[str]]:
 
 def _montage_stage() -> tuple[int, list[str]]:
     """Derive each listable session's montages and shared groups and store
-    them when they change, until the session's first accepted request
-    (`montage/stage.py::run_stage`; design spec
+    them when they change: until the session's first accepted request, and after it only while a positions reopen
+    is pending (`montage/stage.py::run_stage`; reopen-positions plan decisions D4, D9; design spec
     `2026-11-24-montages-design.md` sections 4.1-4.4, plan decision D8).
     Returns `(sessions written, per-session failures)`. It reads only the
     database, as the link stage does, so freed sessions are not skipped."""

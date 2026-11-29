@@ -32,10 +32,26 @@ derived (`_check_positions_seq`). Each probe's runs are among
 the ones the montage lists as sortable for it, and with positions stored each
 of `metadata.probes` names one of them (plan decision D14; `_check_probes`,
 `_check_probe_runs`). The stage rewrites a session's montages only until its
-first accepted request, and the activation's transaction holds the
-derivation's lock and finds it unchanged since the checks read it
-(`_hold_derivation`), so an activation never covers montages it was not
-checked against.
+first accepted request, and after it only for a positions reopen
+(reopen-positions spec 2026-11-28 section 4.2), and the activation's
+transaction holds the derivation's lock and finds it unchanged since the
+checks read it (`_hold_derivation`), so an activation never covers montages
+it was not checked against. The row it compares holds both seqs, so a reopen
+stored or placed meanwhile changes it too.
+
+**What a reopen does to a request** (reopen-positions spec sections 4.3 and
+4.5; plan decisions D10-D12). An honest retry, the same key with the same
+content, gets its stored answer first, before any check
+(`schema_request.answered`), so a request accepted before a reopen and sent
+again after it is answered, never refused. Then, in this order, each a
+`handler.CodedRefusal` whose 422 body carries a `code`: a montage or group a
+correction retired is `montage_retired`, for good (a replacement of its
+canonical too, never a `SupersedeConflict`); a reopen awaiting the pass that
+places it is `positions_reopening`; and, after `_listed`'s and
+`_check_positions_seq`'s existing refusals, a `selection.positions_seq`
+outside the seqs the listed montages hold (`derived_seq` to the listed
+`positions_seq`, null for montages derived with no positions) is
+`positions_seq_out_of_range` (`_check_seq_range`).
 
 **A shared group's request** (section 4.6; plan decisions D11, D12) names a
 listed group in `selection.group_id`, with `role: shared`, and its one
@@ -162,6 +178,7 @@ from wl_preproc.events import agreement
 from wl_preproc.ingest import landing
 from wl_preproc.listing import order
 from wl_preproc.montage import stored as stored_montages
+from wl_preproc.responder.handler import CodedRefusal
 from wl_preproc.responder.positions import stored_positions
 from wl_preproc.schema import DEFAULT_PREFIX, core, pipeline
 from wl_preproc.schema import request as schema_request
@@ -198,6 +215,8 @@ _GROUP_ID_RANGE = (0, 2**16 - 1)  # core.SharedGroup.group_id : smallint unsigne
 # request.Activation.activation_id : int, and a superseded one is never
 # negative: the allocator starts at 0.
 _ACTIVATION_ID_RANGE = (0, 2**31 - 1)
+# request.PositionSet.positions_seq : int unsigned (reopen plan D10).
+_POSITIONS_SEQ_RANGE = (0, 2**32 - 1)
 # MySQL's DATETIME floor. Python's own datetime.MINYEAR (1) is far below it,
 # and DataJoint's bare `datetime` column type validates nothing on its own.
 _DATETIME_MIN_YEAR = 1000
@@ -434,7 +453,7 @@ def _check_probes(session_key: dict, probes: list[ProbeEntry]) -> None:
     stored = stored_positions(session_key)
     if stored is None:
         return
-    _seq, positions = stored
+    _seq, positions, _set_seq = stored
     held = {(position["serial"], position["insertion_number"]) for position in positions}
     for probe in probes:
         if (probe.serial, probe.insertion_number) not in held:
@@ -673,18 +692,32 @@ def _listed(session_key: dict, kind: str, wanted: int) -> tuple[dict | None, dic
     its `kind` `wanted` as this host lists it, from the stored rows and never
     derived again (design spec `2026-11-24-montages-design.md` section 5): a
     "montage" (`{montage_id, start_s, end_s, probes}`) or a "shared group"
-    (`stored_montages.read_stored`'s group dict). A `ValueError` (a 422)
-    naming the session's `positions_status` when none is stored, or the
-    status is not one `GET /sessions` lists them at (`placed`, `not_needed`;
-    plan decision D13).
+    (`stored_montages.read_stored`'s group dict). Refused, in this order
+    (reopen plan D11): a `CodedRefusal` `montage_retired` when a positions
+    correction retired it (`core.RetiredMontage`, `core.RetiredGroup`):
+    nothing new may name it; `positions_reopening` while a reopen awaits the
+    pass that places it (`request.pending_reopens`), at `reopening` or left
+    `ambiguous`; then a `ValueError` (a 422) naming the session's
+    `positions_status` when none is stored, or the status is not one `GET
+    /sessions` lists them at (`placed`, `not_needed`; plan decision D13).
 
     The derivation is read first: a rewrite committed after it changes the
-    row `_hold_derivation` compares it with, whatever was read after it."""
+    row `_hold_derivation` compares it with, whatever was read after it. A
+    reopen stored after it changes the row too (its status becomes
+    `reopening`), and a placing pass rewrites both seqs and `derived_at`."""
     derivation = stored_montages.derivation_row(session_key)
+    session = f"{session_key['subject']}/{session_key['session_datetime'].isoformat()}"
+    retired_in, id_name = ((core.RetiredMontage, "montage_id") if kind == "montage"
+                           else (core.RetiredGroup, "group_id"))
+    retired = (retired_in & {**session_key, id_name: wanted}).to_dicts()
+    if retired:
+        raise CodedRefusal("montage_retired", f"{kind} {wanted} of {session} was retired by the positions correction "
+                                              f"at seq {int(retired[0]['positions_seq'])}: nothing new may name it; "
+                                              f"{_REBUILD}")
+    _refuse_reopening(session_key, schema_request.pending_reopens(session_key), derivation)
     stored = stored_montages.read_stored([session_key]).get((session_key["subject"],
                                                               session_key["session_datetime"]))
     rows = () if stored is None else stored.montages if kind == "montage" else stored.groups
-    id_name = "montage_id" if kind == "montage" else "group_id"
     found = next((row for row in rows if row[id_name] == wanted), None)
     status = stored.status if stored else "waiting"
     if found is None or status not in _LISTED_STATUSES:
@@ -692,6 +725,17 @@ def _listed(session_key: dict, kind: str, wanted: int) -> tuple[dict | None, dic
                          f"{session_key['session_datetime'].isoformat()}: positions_status is {status}; send PUT "
                          f"/positions, or {_REBUILD}")
     return derivation, found
+
+
+def _refuse_reopening(session_key: dict, pending: list[int], derivation: dict | None) -> None:
+    """The `CodedRefusal` `positions_reopening` while any of `pending` (the session's reopens no pass has placed)
+    awaits its pass (reopen plan D11): a passing refusal, which a sender resending frozen requests retries."""
+    if pending:
+        status = derivation["positions_status"] if derivation else "waiting"
+        raise CodedRefusal("positions_reopening",
+                           f"the positions of {session_key['subject']}/{session_key['session_datetime'].isoformat()} "
+                           f"are reopened (seq {pending[-1]}) and await a pass that places them: positions_status is "
+                           f"{status}; send the request again from GET /sessions once it lists them placed")
 
 
 def _check_positions_seq(session_key: dict, derivation: dict | None, positions_seq: int | None) -> None:
@@ -708,6 +752,31 @@ def _check_positions_seq(session_key: dict, derivation: dict | None, positions_s
                          f"send the request again once GET /sessions lists seq {positions_seq}")
 
 
+def _null(value) -> str:
+    return "null" if value is None else str(value)
+
+
+def _check_seq_range(session_key: dict, derivation: dict | None, selection: dict) -> None:
+    """A `CodedRefusal` `positions_seq_out_of_range` unless `selection.positions_seq`, the seq of the listing the
+    request was built from, lies between the seq the montages were derived from (`derived_seq`) and the latest seq
+    a same-set `PUT /positions` recorded (the listed `positions_seq`), inclusive: the montages did not change over
+    that range (reopen-positions spec section 4.5; plan decision D10). An absent seq is null, which is in range
+    only for montages derived with no positions; a number is in range only when a seq is listed. Read only at
+    `placed` or `not_needed`: `_listed` has refused any other status first, and a pending reopen with it."""
+    low = derivation["derived_seq"] if derivation else None
+    high = derivation["positions_seq"] if derivation else None
+    seq = selection.get("positions_seq")
+    if seq is None:
+        within = low is None
+    else:
+        within = high is not None and seq <= high and (low is None or low <= seq)
+    if not within:
+        raise CodedRefusal("positions_seq_out_of_range",
+                           f"selection.positions_seq {_null(seq)} is outside the seqs {_null(low)}..{_null(high)} the "
+                           f"listed montages of {session_key['subject']}/{session_key['session_datetime'].isoformat()} "
+                           f"were derived from; {_REBUILD}")
+
+
 def _locked_positions_seq(session_key: dict) -> int | None:
     """The session's stored `PositionSet.positions_seq`, read `FOR UPDATE`
     inside the caller's transaction: the latest committed seq, which a `PUT
@@ -721,6 +790,26 @@ def _locked_positions_seq(session_key: dict) -> int | None:
     return int(rows[0]["positions_seq"]) if rows else None
 
 
+def _locked_pending_reopens(session_key: dict) -> list[int]:
+    """`request.pending_reopens`, read `FOR UPDATE` inside the caller's transaction, after the derivation's lock:
+    the reopens committed before that lock was granted, which a plain read from the transaction's snapshot would not
+    show. Called with the derivation's row held, so no `PUT /positions` writes these rows meanwhile, and the lock
+    order stays the derivation's row, then `PositionSet`'s.
+
+    The lock is range-shaped (a restriction on the session and `placed_at IS NULL`, not one primary key), which is
+    safe here for three reasons. The one inserter, `put_positions`, runs under the responder's process lock and
+    after the derivation lock this caller already holds, so no insert waits on a gap this read locks while
+    holding something this transaction needs. The montage stage only updates these rows, by primary key (it sets
+    `placed_at`), and does so under the same derivation lock. And no other reader takes a lock on them. So the
+    range lock can neither deadlock with an insert nor with an update."""
+    import datajoint as dj
+
+    key = {name: session_key[name] for name in ("subject", "session_datetime")}
+    pending = schema_request.PositionSet.PositionReopen & key & "placed_at IS NULL"
+    sql = pending.proj().make_sql() + " FOR UPDATE"
+    return sorted(int(row["positions_seq"]) for row in dj.conn().query(sql, as_dict=True).fetchall())
+
+
 def _hold_derivation(session_key: dict, derivation: dict | None) -> None:
     """Inside the activation's transaction, before it writes: take the
     session's derivation lock and refuse the request if the derivation is not
@@ -728,11 +817,18 @@ def _hold_derivation(session_key: dict, derivation: dict | None) -> None:
     derived (`_check_positions_seq`). Until this transaction ends the
     montage stage cannot rewrite the session (`montage/stored.py`'s module
     docstring) and a `PUT /positions` cannot store another seq, and once it
-    has ended with an activation the stage never derives the session again
-    (plan decision D8), so what the checks read is what the activation
-    covers. Both reads lock, so neither comes from the snapshot the
-    transaction began with."""
+    has ended with an activation the stage derives the session again only
+    for a reopen (plan decision D8; reopen plan D4), which a request at that
+    moment is refused for, so what the checks read is what the activation
+    covers. The row compared holds `derived_seq` beside `positions_seq`, so a
+    reopen stored or placed while the request was checked is caught here too.
+    A reopen stored since `_listed` looked is refused first, as `_listed`
+    refuses it (`positions_reopening`, the passing code), never as the
+    uncoded rewrite below, which a sender resending frozen requests could
+    take for final (the Task 7 review's M3). Every read locks, so none comes
+    from the snapshot the transaction began with."""
     held = stored_montages.lock_derivation(session_key)
+    _refuse_reopening(session_key, _locked_pending_reopens(session_key), held)
     if held != derivation:
         status = held["positions_status"] if held else "waiting"
         raise ValueError(f"the montages of {session_key['subject']}/{session_key['session_datetime'].isoformat()} "
@@ -778,7 +874,11 @@ def accept(request: JobRequest, prefix: str = DEFAULT_PREFIX) -> dict:
     which used to reach the database and come back as a `500` telling
     wl.works to retry forever); a `montage_id` that cannot fit its column; a
     `montage_id` this host has not listed (`_listed`); positions
-    changed since the montages were derived (`_check_positions_seq`); a probe that
+    changed since the montages were derived (`_check_positions_seq`); a
+    `selection.positions_seq` that is not null or one integer in
+    `[0, 4294967295]`; a `CodedRefusal` for a montage or group a correction
+    retired, a pending reopen (`_listed`) or a seq outside the listed
+    montages' (`_check_seq_range`); a probe that
     names no stored position, or runs a probe cannot be sorted on in the
     montage (`_check_probes`, `_check_probe_runs`); a derivation rewritten
     while the request was checked (`_hold_derivation`); or any run that does
@@ -803,6 +903,10 @@ def accept(request: JobRequest, prefix: str = DEFAULT_PREFIX) -> dict:
     derivative holding those runs (`submit_derivative`); its absence, or an
     empty list, makes it a canonical holding every measured run of its
     montage, with each probe's runs in `selection["probe_runs"]` (`submit`).
+
+    A retry, the same key with the same content, returns its stored answer
+    before any of the checks above that read the database
+    (`schema_request.answered`; reopen plan D12), and writes nothing again.
     """
     selection = request.selection
     metadata = request.metadata
@@ -815,6 +919,11 @@ def accept(request: JobRequest, prefix: str = DEFAULT_PREFIX) -> dict:
     probe_runs = selection.get("probe_runs")
     role = _lifecycle_role(selection, run_numbers)
     _require_selection_keys(selection, role)
+    # The seq of the listing the request was built from (reopen plan D10): absent is null, and anything else one
+    # integer `PositionSet.positions_seq` can hold. Its range is checked against the derivation (`_check_seq_range`).
+    if selection.get("positions_seq") is not None:
+        _reject_out_of_range_int(selection["positions_seq"], name="selection['positions_seq']",
+                                 bounds=_POSITIONS_SEQ_RANGE)
     canonical = role == "canonical"
     if canonical and run_numbers:
         raise ValueError("selection.run_numbers is a derivative's: a canonical holds every run of its montage")
@@ -837,47 +946,6 @@ def accept(request: JobRequest, prefix: str = DEFAULT_PREFIX) -> dict:
     montage_id = selection["montage_id"]
     _reject_out_of_range_int(montage_id, name="selection['montage_id']", bounds=_MONTAGE_ID_RANGE)
     montage_key = {**session_key, "montage_id": montage_id}
-
-    # ---- Phase 1: build every candidate row and validate everything
-    # against them plus what already exists, before writing anything at all
-    # (review C1). ----
-
-    schema_request.activate(prefix=prefix)
-
-    _require_landed_session(session_key)
-
-    # The montage this host listed, never one the request describes (design
-    # spec `2026-11-24-montages-design.md` section 4.6).
-    derivation, montage = _listed(session_key, "montage", montage_id)
-    positions = stored_positions(session_key)
-    # Checked again under the lock (`_hold_derivation`); here first, so a
-    # probe is not refused against positions the montages do not come from.
-    _check_positions_seq(session_key, derivation, positions[0] if positions else None)
-
-    # Correction 2: accept() owns the montage window (module docstring).
-    file_runs, run_assertion_rows = _check_runs(session_key, montage, metadata.runs, run_numbers, canonical)
-    _check_probes(session_key, metadata.probes)
-    if not canonical:
-        # A derivative is the unit a sort runs over (decision 3), so each
-        # probe the request names covers all of its runs; the request
-        # states no per-probe list for one (Plan B's final review, I1).
-        probe_runs = {probe.serial: file_runs for probe in metadata.probes}
-    _check_probe_runs(metadata.probes, probe_runs, file_runs, {p["serial"]: p for p in montage["probes"]},
-                      positions is not None, montage_id=montage_id)
-
-    # ---- Phase 2: every check above passed. Only now does anything get
-    # written. ----
-
-    _record_subject_details(metadata.subject, metadata.subject_details)
-    _record_probe_reports(session_key, metadata.probes, prefix)
-    # Step 2 (design spec section 6.1): wl.works' id and copy of each run it
-    # asserts, insert-if-absent, are written by `submit*()` inside its own
-    # transaction, so a request it refuses (a 409) records none of them;
-    # `_check_runs` has already refused a run named under a second id. That
-    # transaction first holds the derivation the checks above read
-    # (`_hold_derivation`).
-    def hold() -> None:
-        _hold_derivation(session_key, derivation)
 
     # The payload stored as evidence ("the request as received", Request's
     # own comment). mode="json" -- this project's own existing convention in
@@ -903,6 +971,68 @@ def accept(request: JobRequest, prefix: str = DEFAULT_PREFIX) -> dict:
     # test_accept_is_idempotent_on_the_same_key and
     # test_accept_normalises_an_aware_datetime_anywhere_in_the_stored_payload.
     payload = request.model_dump(mode="json")
+
+    schema_request.activate(prefix=prefix)
+
+    # An honest retry gets its stored answer before any check (reopen plan
+    # D12): a request accepted before a reopen and sent again after it is
+    # answered, never refused, and a retry writes nothing again.
+    answer = schema_request.answered(
+        request.idempotency_key,
+        role=role,
+        target=montage_key,
+        task_type=request.domain,
+        origin="wl_works",
+        payload=payload,
+        requested_by=metadata.experimenter,
+        run_numbers=run_numbers,
+        replacing_activation_id=selection.get("supersedes_activation_id"),
+        read_stored_payload=_as_current_payload,
+    )
+    if answer is not None:
+        return answer
+
+    # ---- Phase 1: build every candidate row and validate everything
+    # against them plus what already exists, before writing anything at all
+    # (review C1). ----
+
+    _require_landed_session(session_key)
+
+    # The montage this host listed, never one the request describes (design
+    # spec `2026-11-24-montages-design.md` section 4.6), and neither retired
+    # nor reopened (`_listed`).
+    derivation, montage = _listed(session_key, "montage", montage_id)
+    positions = stored_positions(session_key)
+    # Checked again under the lock (`_hold_derivation`); here first, so a
+    # probe is not refused against positions the montages do not come from.
+    _check_positions_seq(session_key, derivation, positions[0] if positions else None)
+    # The listing the request was built from lists these montages (D10).
+    _check_seq_range(session_key, derivation, selection)
+
+    # Correction 2: accept() owns the montage window (module docstring).
+    file_runs, run_assertion_rows = _check_runs(session_key, montage, metadata.runs, run_numbers, canonical)
+    _check_probes(session_key, metadata.probes)
+    if not canonical:
+        # A derivative is the unit a sort runs over (decision 3), so each
+        # probe the request names covers all of its runs; the request
+        # states no per-probe list for one (Plan B's final review, I1).
+        probe_runs = {probe.serial: file_runs for probe in metadata.probes}
+    _check_probe_runs(metadata.probes, probe_runs, file_runs, {p["serial"]: p for p in montage["probes"]},
+                      positions is not None, montage_id=montage_id)
+
+    # ---- Phase 2: every check above passed. Only now does anything get
+    # written. ----
+
+    _record_subject_details(metadata.subject, metadata.subject_details)
+    _record_probe_reports(session_key, metadata.probes, prefix)
+    # Step 2 (design spec section 6.1): wl.works' id and copy of each run it
+    # asserts, insert-if-absent, are written by `submit*()` inside its own
+    # transaction, so a request it refuses (a 409) records none of them;
+    # `_check_runs` has already refused a run named under a second id. That
+    # transaction first holds the derivation the checks above read
+    # (`_hold_derivation`).
+    def hold() -> None:
+        _hold_derivation(session_key, derivation)
 
     if not canonical:
         return schema_request.submit_derivative(
@@ -954,18 +1084,27 @@ def _accept_shared(request: JobRequest, session_key: dict, prefix: str) -> dict:
     D12, D14): the group is one this host listed (`_listed`), the positions are the ones its montages were derived
     from (`_check_positions_seq`), each probe names a stored position (`_check_probes`), and the request names the
     group's one probe and runs it can be sorted on (`_check_shared_probe`, `_check_shared_runs`), all before
-    anything is written. Then the probe's report, and `submit_shared` under the derivation's lock
-    (`_hold_derivation`). Returns the `SharedActivation` key."""
+    anything is written. A retry is answered first, and a retired group, a pending reopen and a seq out of range
+    are refused as for a montage (reopen plan D11, D12). Then the probe's report, and `submit_shared` under the
+    derivation's lock (`_hold_derivation`). Returns the `SharedActivation` key."""
     selection = request.selection
     metadata = request.metadata
     group_id = selection["group_id"]
     _reject_out_of_range_int(group_id, name="selection['group_id']", bounds=_GROUP_ID_RANGE)
+    group_key = {**session_key, "group_id": group_id}
+    payload = request.model_dump(mode="json")  # as `accept()` stores it, and for the same reason
 
     schema_request.activate(prefix=prefix)
+    answer = schema_request.answered(request.idempotency_key, role="shared", target=group_key,
+                                     task_type=request.domain, origin="wl_works", payload=payload,
+                                     requested_by=metadata.experimenter, read_stored_payload=_as_current_payload)
+    if answer is not None:
+        return answer
     _require_landed_session(session_key)
     derivation, group = _listed(session_key, "shared group", group_id)
     positions = stored_positions(session_key)
     _check_positions_seq(session_key, derivation, positions[0] if positions else None)
+    _check_seq_range(session_key, derivation, selection)
     _check_probes(session_key, metadata.probes)
     probe_runs = _check_shared_probe(group, metadata.probes, selection.get("probe_runs"))
     runs, run_assertion_rows = _check_shared_runs(session_key, group, metadata.runs, probe_runs)
@@ -980,8 +1119,8 @@ def _accept_shared(request: JobRequest, session_key: dict, prefix: str) -> dict:
         idempotency_key=request.idempotency_key,
         task_type=request.domain,
         origin="wl_works",
-        selection={**session_key, "group_id": group_id},
-        payload=request.model_dump(mode="json"),  # as `accept()` stores it, and for the same reason
+        selection=group_key,
+        payload=payload,
         requested_by=metadata.experimenter,
         run_numbers=runs,
         run_assertions=run_assertion_rows,

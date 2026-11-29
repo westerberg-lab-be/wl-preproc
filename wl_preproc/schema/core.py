@@ -33,8 +33,10 @@ class Montage(dj.Manual):
     # selection; the grain of unit identity. Derived here, by the daemon's
     # montage stage (`montage/stage.py`), from wl.works' probe positions and
     # the probe census; never sent (design spec 2026-11-24-montages-design.md
-    # section 4.3). Numbered 1, 2, ... by first run, and fixed once the
-    # session's first request is accepted. Its runs are not stored: they are
+    # section 4.3). Numbered 1, 2, ... by first run when first derived, and fixed
+    # once the session's first request is accepted; a later positions reopen
+    # keeps an unchanged montage's id and gives a new one an id never used
+    # (reopen-positions plan D7, D8). Its runs are not stored: they are
     # the runs whose start lies in [start_s, end_s).
     # Key: (subject, session_datetime, montage_id).
     -> pipeline.Session
@@ -75,16 +77,23 @@ class MontageDerivation(dj.Manual):
     definition = """
     # What the montage stage last derived for a session: whether its montages
     # could be placed (`waiting` for positions, t = 0, the census or a run;
-    # `ambiguous` while an edge cannot be placed), and from which positions
-    # seq, whatever the status (plan decision D13). Rewritten only when the
-    # result changes, and never re-derived once the session has an accepted
-    # request (plan decision D8); but its positions_seq follows a seq-only
-    # PUT /positions after that, so the request check sees the seq wl.works
-    # holds. Key: (subject, session_datetime).
+    # `ambiguous` while an edge cannot be placed; `reopening` from a reopen's
+    # PUT /positions until a pass places it), and from which positions,
+    # whatever the status (montages plan decision D13). Rewritten only when
+    # the result changes. Once the session has an accepted request it is
+    # derived again only while a reopen is pending (reopen-positions plan
+    # decision D4). Two seqs (that plan's D3): `derived_seq` is the
+    # PositionSet.set_seq the montages came from; `positions_seq` is the
+    # listed seq, the latest known to give these montages, which a same-set
+    # PUT /positions raises, before the first request and after it, unless a
+    # reopen is pending (before it, only while the row lists the stored seq:
+    # `responder/positions.py::put_positions`). Key: (subject,
+    # session_datetime).
     -> pipeline.Session
     ---
-    positions_status : enum('not_needed','waiting','placed','ambiguous')
+    positions_status : enum('not_needed','waiting','placed','ambiguous','reopening')
     positions_seq = null : int unsigned  # null when no positions were stored
+    derived_seq = null : int unsigned  # null when derived with no positions stored
     derived_at : datetime(6)  # naive UTC, when these rows were written
     """
 
@@ -98,6 +107,9 @@ class MontageDerivation(dj.Manual):
         code : varchar(32)
         message : varchar(1024)
         run_number = null : smallint
+        probe_serial = null : varchar(32)  # the position a position flag names (D16)
+        insertion_number = null : tinyint unsigned
+        edge = null : enum('start','end')  # its insertion (start) or its end
         """
 
 
@@ -178,6 +190,37 @@ class SharedGroup(dj.Manual):
         -> master
         -> Run
         """
+
+
+@schema
+class RetiredMontage(dj.Manual):
+    definition = """
+    # A montage a positions reopen retired: the re-derivation that placed the
+    # reopen does not contain it (reopen-positions spec 2026-11-28 section
+    # 4.2; plan decision D2). Its rows stay, `Montage`, `MontageProbe` and
+    # `MontageSortableRun`, so its activations still name what they named;
+    # it is no longer listed, and nothing new may name it. The seq is the
+    # latest reopen the pass placed (D6).
+    # Key: (subject, session_datetime, montage_id).
+    -> Montage
+    ---
+    positions_seq : int unsigned
+    retired_at : datetime(6)  # naive UTC
+    """
+
+
+@schema
+class RetiredGroup(dj.Manual):
+    definition = """
+    # A shared group a positions reopen retired, as `RetiredMontage` is a
+    # montage (plan decision D2): its rows and its parts stay, so its
+    # `SharedActivation`s still name what they named.
+    # Key: (subject, session_datetime, group_id).
+    -> SharedGroup
+    ---
+    positions_seq : int unsigned
+    retired_at : datetime(6)  # naive UTC
+    """
 
 
 @schema

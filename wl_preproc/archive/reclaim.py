@@ -74,18 +74,22 @@ def reclaimable(predicate: Predicate) -> bool:
 
 
 def _canonical_nwb(session_key: dict, prefix: str) -> tuple[bool, str]:
-    """Whether every montage of the session has a canonical activation whose
+    """Whether every CURRENT montage of the session has a canonical activation whose
     NWB file is `written` and published, on either share (design spec
     `2026-09-29-nwb-publishing-design.md` section 8), and, when not, why.
     Only each montage's CURRENT canonical counts: a superseded one, refused
     or invalid, must not block a session whose replacement is published
-    (design spec `2026-09-30-canonical-lifecycle-design.md` section 4)."""
+    (design spec `2026-09-30-canonical-lifecycle-design.md` section 4). A montage a positions reopen retired
+    (`core.RetiredMontage`) is not counted: its activations were never built, or are kept as they were, and a
+    retired montage with no canonical, or an invalid one, would otherwise block the session for good (the
+    reopening piece's final review, I1)."""
     from wl_preproc.nwb.publish import current_placement
     from wl_preproc.schema import core, request
     from wl_preproc.schema import nwb as nwb_schema
 
     nwb_schema.activate(prefix=prefix)
-    montages = sorted(int(m) for m in (core.Montage & session_key).to_arrays("montage_id"))
+    live = (core.Montage & session_key) - core.RetiredMontage
+    montages = sorted(int(m) for m in live.to_arrays("montage_id"))
     if not montages:
         return False, "no montage, so no canonical activation"
     problems = []

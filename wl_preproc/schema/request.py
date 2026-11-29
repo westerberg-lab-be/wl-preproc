@@ -55,6 +55,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
+from typing import Literal
 
 import datajoint as dj
 
@@ -207,10 +208,13 @@ class PositionSet(dj.Manual):
     # One session's probe positions as wl.works last sent them (`PUT /positions`;
     # design spec 2026-11-24-montages-design.md section 4.1): stored as received,
     # nothing derived. The highest `positions_seq` wins until the session's first
-    # accepted request. Key: (subject, session_datetime).
+    # accepted request, and after it only with a reopen, or while one is pending
+    # (reopen-positions spec 2026-11-28 sections 4.1-4.2; plan decision D1).
+    # Key: (subject, session_datetime).
     -> pipeline.Session
     ---
-    positions_seq : int unsigned
+    positions_seq : int unsigned  # the latest seq recorded, a same-set seq included
+    set_seq       : int unsigned  # the seq at which the stored set last changed
     received_at   : datetime(6)  # naive UTC, when this host stored the seq
     """
 
@@ -228,6 +232,23 @@ class PositionSet(dj.Manual):
         end_kind = null : enum('withdrawn','moved')
         inserted_after_run = null : smallint
         ended_after_run = null : smallint
+        """
+
+    class PositionReopen(dj.Part):
+        definition = """
+        # A changed set sent with `reopen` after the session's first accepted
+        # request (reopen-positions spec 2026-11-28 section 4.1; plan decision
+        # D1): its seq, the reason a person gave and when it arrived. Pending
+        # while `placed_at` is null; only the montage pass that places it sets
+        # that (spec section 4.2). The reason is listed in `GET /sessions` and
+        # never written to an NWB file (D19).
+        # Key: (subject, session_datetime, positions_seq).
+        -> master
+        positions_seq : int unsigned
+        ---
+        reason : varchar(1000)
+        received_at : datetime(6)  # naive UTC
+        placed_at = null : datetime(6)  # naive UTC, when a pass placed it
         """
 
 
@@ -271,6 +292,14 @@ def first_accepted_request(session_key: dict) -> str | None:
     if not rows:
         return None
     return min(rows)[1]
+
+
+def pending_reopens(session_key: dict) -> list[int]:
+    """The seqs of the session's reopens no pass has placed yet (`placed_at`
+    null), ascending; empty when none is pending (plan decision D1)."""
+    key = {k: session_key[k] for k in ("subject", "session_datetime")}
+    pending = PositionSet.PositionReopen & key & "placed_at IS NULL"
+    return sorted(int(seq) for seq in pending.to_arrays("positions_seq"))
 
 
 def selection_hash(task_type: str, run_numbers: list[int] | tuple[int, ...]) -> str:
@@ -402,6 +431,84 @@ def _payload_differs(stored, given) -> bool:
         return pack(_canonicalise(stored)) != pack(_canonicalise(given))
 
 
+def _content_conflicts(
+    stored: dict,
+    *,
+    task_type: str,
+    origin: str,
+    payload: dict,
+    requested_by: str | None,
+    read_stored_payload: Callable[[dict], dict] | None = None,
+) -> list[str]:
+    """How the stored `Request` differs from the request given under its key: its task type, origin, requester and
+    payload, each named, or none. The content half of `_reject_key_reuse`, which `answered` shares: a request is a
+    retry only when this is empty."""
+    conflicts = []
+    if stored["task_type"] != task_type:
+        conflicts.append(f"task_type {stored['task_type']!r} vs {task_type!r}")
+    if stored["origin"] != origin:
+        conflicts.append(f"origin {stored['origin']!r} vs {origin!r}")
+    if stored["requested_by"] != requested_by:
+        conflicts.append(f"requested_by {stored['requested_by']!r} vs {requested_by!r}")
+    # `read_stored_payload` re-reads a payload recorded under an older contract as today's model would
+    # have dumped it, so a field added with a default since is not a difference. The caller owns the
+    # model; this module imports none.
+    stored_payload = stored["payload"] if read_stored_payload is None else read_stored_payload(stored["payload"])
+    if _payload_differs(stored_payload, payload):
+        conflicts.append("payload differs from the one already recorded")
+    return conflicts
+
+
+def answered(
+    idempotency_key: str,
+    *,
+    role: Literal["canonical", "derivative", "shared"],
+    target: dict,
+    task_type: str,
+    origin: str,
+    payload: dict,
+    requested_by: str | None,
+    run_numbers: list[int] | tuple[int, ...] = (),
+    replacing_activation_id: int | None = None,
+    read_stored_payload: Callable[[dict], dict] | None = None,
+) -> dict | None:
+    """The answer a retry under `idempotency_key` is given, or None when it is not a retry of a request on file
+    (reopen-positions spec section 4.5; plan decision D12). Read before any check, so a request accepted before a
+    reopen and sent again after it is answered, not refused: an idempotency key's answer never changes.
+
+    A retry is a `Request` under the key whose task type, origin, requester and payload match
+    (`_content_conflicts`, as `_reject_key_reuse` compares them). Its answer is the one `submit*()` gives it:
+    - a canonical (`replacing_activation_id` None): the current canonical of `target`, the montage (`current_canonical`; the 2b
+      final review's M2, kept), so the first key of a replaced canonical answers with its replacement;
+    - a replacement of activation `replacing_activation_id`: the activation the key produced, matched on its stored
+      `supersedes` in Python, so this read is not spelled as a write (tests/schema/test_guardrails.py);
+    - a derivative: the activation of `target` with its `selection_hash` over `run_numbers`;
+    - a shared request: `target` group's `SharedActivation`.
+
+    None when the content differs or nothing is found: the caller goes on as for a new request, and key reuse is
+    still `_reject_key_reuse`'s `KeyReuseError` inside `submit*()`. It only reads, and writes nothing a retry would
+    write again."""
+    prior = (Request & {"idempotency_key": idempotency_key}).to_dicts()
+    if not prior or _content_conflicts(prior[0], task_type=task_type, origin=origin, payload=payload,
+                                       requested_by=requested_by, read_stored_payload=read_stored_payload):
+        return None
+    if role == "shared":
+        group = {k: target[k] for k in ("subject", "session_datetime", "group_id")}
+        rows = (SharedActivation & group).to_dicts()
+        return {k: rows[0][k] for k in SharedActivation.primary_key} if rows else None
+    montage = {k: target[k] for k in ("subject", "session_datetime", "montage_id")}
+    if role == "derivative":
+        rows = (Activation & {**montage, "selection_hash": selection_hash(task_type, run_numbers)}).to_dicts()
+    elif replacing_activation_id is None:
+        current = current_canonical(montage)
+        rows = [] if current is None else [current]
+    else:
+        rows = [row for row in (Activation & {"request_key": idempotency_key}
+                                & {**montage, "role": "canonical"}).to_dicts()
+                if row["supersedes"] == int(replacing_activation_id)]
+    return {k: rows[0][k] for k in Activation.primary_key} if rows else None
+
+
 def _reject_key_reuse(
     stored: dict,
     *,
@@ -472,19 +579,8 @@ def _reject_key_reuse(
     paragraph is inert for canonical submissions; it only fires when a caller
     (only `submit_derivative` does) asks for it.
     """
-    conflicts = []
-    if stored["task_type"] != task_type:
-        conflicts.append(f"task_type {stored['task_type']!r} vs {task_type!r}")
-    if stored["origin"] != origin:
-        conflicts.append(f"origin {stored['origin']!r} vs {origin!r}")
-    if stored["requested_by"] != requested_by:
-        conflicts.append(f"requested_by {stored['requested_by']!r} vs {requested_by!r}")
-    # `read_stored_payload` re-reads a payload recorded under an older contract as today's model would
-    # have dumped it, so a field added with a default since is not a difference. The caller owns the
-    # model; this module imports none.
-    stored_payload = stored["payload"] if read_stored_payload is None else read_stored_payload(stored["payload"])
-    if _payload_differs(stored_payload, payload):
-        conflicts.append("payload differs from the one already recorded")
+    conflicts = _content_conflicts(stored, task_type=task_type, origin=origin, payload=payload,
+                                   requested_by=requested_by, read_stored_payload=read_stored_payload)
 
     # .to_dicts(), not .keys(): keys() returns primary-key columns only, and
     # selection_key may now name a column outside the primary key --
@@ -795,6 +891,17 @@ def superseded_by(key: dict) -> int | None:
 def is_superseded(key: dict) -> bool:
     """Whether another activation of the same montage supersedes this one."""
     return superseded_by(key) is not None
+
+
+def retired_by(key: dict) -> int | None:
+    """The `positions_seq` of the reopen that retired this activation's
+    montage (`core.RetiredMontage`), or None while the montage is current
+    (reopen-positions spec 2026-11-28 section 4.3; plan decision D13). An
+    activation of a retired montage is superseded by that correction and is
+    never built."""
+    montage = {k: key[k] for k in ("subject", "session_datetime", "montage_id")}
+    rows = (core.RetiredMontage & montage).to_dicts()
+    return int(rows[0]["positions_seq"]) if rows else None
 
 
 # How long a replacement waits for its montage's lock before failing

@@ -967,18 +967,16 @@ def _changed_inside(serial: str, run_rows: list[dict], segments: dict[str, dict]
 
 
 def _shared_groups_sentence(montage_id: int, stored) -> str:
-    """The canonical's sentence naming every shared group whose montages
-    include its own (design spec `2026-11-24-montages-design.md` section 4.7,
-    plan decision D16), or "" when none does."""
-    groups = [group for group in stored.groups if montage_id in group["montage_ids"]]
-    if not groups:
+    """The canonical's one fixed sentence about shared groups, or "" when no
+    stored group touches its montage. It names no group by id: a built file is
+    written once and a positions reopen can retire a group, so an id there
+    would go false (reopening design spec `2026-11-28-reopen-positions-design.md`
+    section 4.3, plan decision D14, which reversed the montages spec's
+    section 4.7 call)."""
+    if not any(montage_id in group["montage_ids"] for group in stored.groups):
         return ""
-    return (" Electrodes it shares with other montages are sorted in shared groups: "
-            + "; ".join(f"group {group['group_id']} (probe {group['serial']}, montages "
-                        f"{', '.join(str(m) for m in group['montage_ids'])}, "
-                        + ("every channel" if group["n_electrodes"] is None else f"{group['n_electrodes']} electrodes")
-                        + ")" for group in groups)
-            + ".")
+    return (" Electrodes it shares with other montages at one position are also sorted across those montages,"
+            " in shared-group files that name the montages they span.")
 
 
 def gather(activation_key: dict) -> Gathered:

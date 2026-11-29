@@ -91,6 +91,18 @@
             }
           ],
           "title": "Superseded By"
+        },
+        "superseded_by_positions_seq": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Superseded By Positions Seq"
         }
       },
       "required": [
