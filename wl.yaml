@@ -148,12 +148,16 @@ status:
     docs/handoffs/2026-11-28-reopen-positions.md): unchanged montages keep
     their ids, changed ones get new ids, the rest are retired with their
     files kept and marked superseded; a request names the positions seq it
-    was built from. Next, the
-    rig's own light (light_xyz_cd_m2, once wl-xcon writes it); then wl-xcon's
-    pop-out revision (XC-543); then part 2, the bridges; then lab time,
+    was built from. wl-xcon's pop-out revision is read (d7b5224;
+    docs/handoffs/2026-11-29-popout-revision-reader.md): each trial's kind
+    and whether it stepped, the rig's own outcome beside the coded one,
+    each array's found_by and odd_place, each object's drawn, and each run's
+    specials. Next, the
+    rig's own light (light_xyz_cd_m2, once wl-xcon writes it); then part 2, the bridges; then lab time,
     part 4, once wl-xcon writes its words and clock files.
     Fine-tuning U'n'Eye waits for hand-labelled lab data.
-    Done: reopening positions after a session fires (ea7f964). Before it,
+    Done: wl-xcon's pop-out revision read (d7b5224). Before it,
+    reopening positions after a session fires (ea7f964). Before it,
     wl-xcon's console settings read (bd4788f). Before it, montages
     recognized here (afc3419). Before it, the piece facing
     wl.works (b75cc85). Before it, the eye placed
@@ -338,8 +342,9 @@ status:
   # Was `b75cc85` until the montages merge `afc3419` on 2026-11-25.
   # Was `afc3419` until the console-settings reader's merge `bd4788f` on 2026-11-28.
   # Was `bd4788f` until the reopening merge `ea7f964` on 2026-11-29.
+  # Was `ea7f964` until the pop-out revision reader's merge `d7b5224` on 2026-11-29.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "ea7f964"
+  describes: "d7b5224"
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and

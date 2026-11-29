@@ -1,9 +1,21 @@
 # Where this build actually is
 
-**Last updated 2026-11-29**, describing `main` at `ea7f964`: the merge of `feat/reopen-positions`, a session's
-positions reopened after it fires (`handoffs/2026-11-28-reopen-positions.md`). CI read off `ea7f964` is green on both
-interpreters, 3734 passed on each with 39 skipped and 1 xfailed (`gh run view 46251336240`).
-- **Positions reopened after a session fires:**
+**Last updated 2026-11-29**, describing `main` at `d7b5224`: the merge of `feat/popout-revision-reader`, wl-xcon's
+pop-out revision (XC-543) read (`handoffs/2026-11-29-popout-revision-reader.md`). CI read off `d7b5224` is green on
+both interpreters, 3749 passed on each with 39 skipped and 1 xfailed (`gh run view 46281678748`).
+- **wl-xcon's pop-out revision read:**
+  - Each trial says its kind (`trial_kind`) and whether it stepped on its staircase (`stepped`); `rig_outcome` is the
+    rig's own word for how it ended, beside the coded `outcome`, so a held catch reads `correct_reject` (the
+    requester's choice of 2026-11-29; every session with trial lines gains it).
+  - Each array says what tells the animal its target (`found_by`: look, cue or none) and, for one with none, the place
+    an odd one would hold (`odd_place`); each object whether it was drawn; each run its declared `specials`.
+  - Each new column but `rig_outcome` is written only where the record carries it. The reopen schemas' `reason` is
+    wl.works' account, not a person's text (descriptions only).
+  - The full suite with every reference set passed 3784 on each interpreter at `beef24f`.
+- **Next:** reading `light_xyz_cd_m2` once wl-xcon merges it to main (built on its `light-xyz`, waiting on its PI);
+  wl-xcon's drawings revision (a target placed at a chosen position, `drawn`'s `place`) when it merges; then part 2's
+  bridges. Automatic reclamation stays queued.
+- **Positions reopened after a session fires (`ea7f964`, CI green, run 46251336240, 3734 on each):**
   - wl.works sends a correction after the first accepted request as `PUT /positions` with `reopen: {reason}` and a
     higher seq; it waits for a placing pass, and plain changes before that pass are accepted (the latest wins).
   - The pass matches what it derives to what is stored: an unchanged montage or group keeps its id, a changed one gets
@@ -16,9 +28,6 @@ interpreters, 3734 passed on each with 39 skipped and 1 xfailed (`gh run view 46
     canonical names no shared group by id; reclaim counts current montages only.
   - The full suite with every reference set passed 3769 on each interpreter at `b2ebddc`, but for one guardrail,
     fixed in `651a6b7`.
-- **Next:** reading `light_xyz_cd_m2` once wl-xcon writes it, then XC-543's pop-out revision reader, then part 2's
-  bridges. The reopen schemas' wording of `reason` (wl.works writes it, not a person) goes with the next branch.
-  Automatic reclamation stays queued.
 - **wl-xcon's console settings read (`bd4788f`, CI green, run 46176535127, 3653 on each):**
   - The change log reads `form` (a person's act), `shaping` and `withdrawn` rows; a withdrawal's stager, and any
     person in a field this host does not know, reaches a file only by kind.
