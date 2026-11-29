@@ -143,13 +143,18 @@ status:
     and withdrawn changes are read (bd4788f;
     docs/handoffs/2026-11-28-console-settings-reader.md): form, shaping and
     withdrawn rows, each trial's shaping, each look's size, object window
-    and drawn chromaticity; a person reaches a file only by kind. Next,
-    reopening a session's positions after it fires (building); then the
+    and drawn chromaticity; a person reaches a file only by kind. A
+    session's positions can be reopened after it fires (ea7f964;
+    docs/handoffs/2026-11-28-reopen-positions.md): unchanged montages keep
+    their ids, changed ones get new ids, the rest are retired with their
+    files kept and marked superseded; a request names the positions seq it
+    was built from. Next, the
     rig's own light (light_xyz_cd_m2, once wl-xcon writes it); then wl-xcon's
     pop-out revision (XC-543); then part 2, the bridges; then lab time,
     part 4, once wl-xcon writes its words and clock files.
     Fine-tuning U'n'Eye waits for hand-labelled lab data.
-    Done: wl-xcon's console settings read (bd4788f). Before it, montages
+    Done: reopening positions after a session fires (ea7f964). Before it,
+    wl-xcon's console settings read (bd4788f). Before it, montages
     recognized here (afc3419). Before it, the piece facing
     wl.works (b75cc85). Before it, the eye placed
     by its analog copy (8fd6f26). Before it, part
@@ -332,8 +337,9 @@ status:
   # Was `8fd6f26` until the wl.works-facing piece's merge `b75cc85` on 2026-11-24.
   # Was `b75cc85` until the montages merge `afc3419` on 2026-11-25.
   # Was `afc3419` until the console-settings reader's merge `bd4788f` on 2026-11-28.
+  # Was `bd4788f` until the reopening merge `ea7f964` on 2026-11-29.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "bd4788f"
+  describes: "ea7f964"
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and

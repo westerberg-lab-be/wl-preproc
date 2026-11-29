@@ -1,10 +1,25 @@
 # Where this build actually is
 
-**Last updated 2026-11-28**, describing `main` at `bd4788f`: the merge of `feat/console-settings`, wl-xcon's console
-settings (XC-513) and withdrawn changes (XC-529) read (`handoffs/2026-11-28-console-settings-reader.md`). CI read off
-`bd4788f` is green on both interpreters, 3653 passed on each with 39 skipped and 1 xfailed
-(`gh run view 46176535127`).
-- **wl-xcon's console settings read:**
+**Last updated 2026-11-29**, describing `main` at `ea7f964`: the merge of `feat/reopen-positions`, a session's
+positions reopened after it fires (`handoffs/2026-11-28-reopen-positions.md`). CI read off `ea7f964` is green on both
+interpreters, 3734 passed on each with 39 skipped and 1 xfailed (`gh run view 46251336240`).
+- **Positions reopened after a session fires:**
+  - wl.works sends a correction after the first accepted request as `PUT /positions` with `reopen: {reason}` and a
+    higher seq; it waits for a placing pass, and plain changes before that pass are accepted (the latest wins).
+  - The pass matches what it derives to what is stored: an unchanged montage or group keeps its id, a changed one gets
+    an id never used before, and the rest are retired. A retired montage's files are kept, readable, marked
+    `superseded_by_positions_seq` in `GET /nwb`, and never built or deleted.
+  - `GET /sessions` lists `reopening`, the retired montages and groups with their activations, and every reopen. A
+    request names `selection.positions_seq`; the new refusals carry a `code` (`montage_retired`,
+    `positions_seq_out_of_range`, `positions_reopening`), and a retry is answered before any check.
+  - Also: a position that covers no run splits nothing; flags carry the probe's serial, insertion and edge; a
+    canonical names no shared group by id; reclaim counts current montages only.
+  - The full suite with every reference set passed 3769 on each interpreter at `b2ebddc`, but for one guardrail,
+    fixed in `651a6b7`.
+- **Next:** reading `light_xyz_cd_m2` once wl-xcon writes it, then XC-543's pop-out revision reader, then part 2's
+  bridges. The reopen schemas' wording of `reason` (wl.works writes it, not a person) goes with the next branch.
+  Automatic reclamation stays queued.
+- **wl-xcon's console settings read (`bd4788f`, CI green, run 46176535127, 3653 on each):**
   - The change log reads `form` (a person's act), `shaping` and `withdrawn` rows; a withdrawal's stager, and any
     person in a field this host does not know, reaches a file only by kind.
   - Each trial carries its training switch (`shaping`); each look and object its `size_deg`, `window_deg` and
@@ -13,10 +28,6 @@ settings (XC-513) and withdrawn changes (XC-529) read (`handoffs/2026-11-28-cons
     light only at saturation 1.
   - The light itself in cd/m² waits on wl-xcon writing `light_xyz_cd_m2` (accepted by the requester 2026-11-28).
   - The full suite with every reference set passed 3689 on each interpreter at `ec4de20`.
-- **Next:** reopening a session's positions after it fires (the requester's choice of 2026-11-28; spec
-  `superpowers/specs/2026-11-28-reopen-positions-design.md`, building on `feat/reopen-positions`), which wl.works adopts
-  with the montages contract at one merge. Then reading `light_xyz_cd_m2`, XC-543's pop-out revision reader, and part
-  2's bridges. Automatic reclamation stays queued.
 - **Montages recognized here (`afc3419`, CI green, run 45665080319, 3620 on each):**
   - wl.works sends each probe's positions with `PUT /positions`, the whole set ordered by its `positions_seq`. Each
     move is placed between runs exactly as wl.works' `place()` does it.
