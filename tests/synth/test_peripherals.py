@@ -531,7 +531,8 @@ def test_a_record_without_console_writes_none_of_its_keys(tmp_path):
     xcon = _write_mix(MIX_RIG, tmp_path)
     for name in ("trials.jsonl", "runs.jsonl"):
         text = (xcon / name).read_text(encoding="utf-8")
-        for key in ("shaping", "size_deg", "light_xy", "window_deg", "color_sets"):
+        for key in ("shaping", "size_deg", "light_xy", "window_deg", "color_sets", "trial_kind", "stepped",
+                    "found_by", "odd_place", "specials", "correct_reject"):
             assert key not in text, (name, key)
 
 
@@ -554,3 +555,29 @@ def test_a_console_record_reads_back_whole(tmp_path):
     fields, problems = change_fields([change.row for change in records.changes])
     assert problems == []
     assert [field.kind for field in fields][-5:] == ["form", "shaping", "shaping", "withdrawn", "withdrawn"]
+
+
+def test_a_console_record_writes_the_pop_out_revision(tmp_path):
+    """wl-xcon wrote the pop-out revision (XC-543) in the same console build
+    as its console settings (its main `293a66e1`), so the synthetic rig
+    writes it with them: every line's kind and whether it stepped, one
+    target-absent special held to a correct reject, each array's found_by and
+    each object's drawn, and the start row's specials."""
+    from wl_preproc.events.rigruns import read_rig_runs
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    _write_mix(CONSOLE_RIG, tmp_path)
+    trials = read_rig_trials(tmp_path, CI_RECIPE.subject).trials
+    assert {trial.trial_kind for trial in trials} == {"normal", "target_absent"}
+    special = [trial for trial in trials if trial.trial_kind == "target_absent"]
+    assert len(special) == 1 and special[0].outcome == "correct_reject" and special[0].stepped is False
+    assert {trial.stepped for trial in trials if trial.trial_kind == "normal"} == {None}
+    catch = next(stimulus for stimulus in special[0].stimuli if stimulus.name == "search")
+    assert (catch.found_by, catch.target, catch.odd_place) == ("none", None, 0)
+    # The session's one array is the special's (run 0's third trial); an array
+    # found by look is the readers' unit tests'.
+    assert special[0].run == 0 and special[0].index == 2
+    assert {look.drawn for trial in trials for stimulus in trial.stimuli or () for look in stimulus.objects_as_drawn} == {True}
+    runs = read_rig_runs(tmp_path, CI_RECIPE.subject).runs
+    assert {json.dumps(run.specials, sort_keys=True) for run in runs} == {json.dumps(
+        {"target_absent": {"share": "target_absent_percent", "structure": "target_absent"}}, sort_keys=True)}

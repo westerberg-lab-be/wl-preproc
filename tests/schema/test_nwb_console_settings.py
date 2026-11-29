@@ -121,3 +121,26 @@ def test_a_form_is_a_persons_act(recorded, built):
 
     assert built.description["training_records"]["parameter_changes"] == 5
     assert session_entry(recorded[1])["training_records"]["parameter_changes"] == 5
+
+
+def test_special_trials_and_how_each_array_is_found(built):
+    """The pop-out revision's reader (design spec
+    `2026-11-29-popout-revision-reader-design.md`): each trial's kind, whether
+    it stepped and the rig's own outcome; each array's found_by and odd_place;
+    each object's drawn; and each run's specials."""
+    with _file(built) as io:
+        nwb = io.read()
+        trials = nwb.trials.to_dataframe()
+        special = trials[trials["trial_kind"] == "target_absent"]
+        assert len(special) == 1 and set(trials["trial_kind"]) == {"normal", "target_absent"}
+        assert special["rig_outcome"].tolist() == ["correct_reject"] and special["stepped"].tolist() == [0]
+        assert set(trials[trials["trial_kind"] == "normal"]["rig_outcome"]) == {"correct"}
+        stimuli = nwb.processing["rig_record"]["stimuli"].to_dataframe()
+        catch = stimuli[(stimuli["trial_id"] == special["trial_id"].iloc[0]) & (stimuli["stimulus"] == "search")]
+        assert catch[["found_by", "target", "odd_place"]].values.tolist() == [["none", -1, 0]]
+        assert set(stimuli[stimuli["stimulus"] != "search"]["found_by"]) == {""}
+        objects = nwb.processing["rig_record"]["stimulus_objects"].to_dataframe()
+        assert objects["drawn"].tolist() == [1, 1]
+        runs = nwb.intervals["runs"].to_dataframe()
+        assert {json.dumps(json.loads(text), sort_keys=True) for text in runs["specials"]} == {json.dumps(
+            {"target_absent": {"share": "target_absent_percent", "structure": "target_absent"}}, sort_keys=True)}

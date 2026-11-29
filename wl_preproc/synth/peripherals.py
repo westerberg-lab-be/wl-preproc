@@ -180,12 +180,15 @@ def _place(x: float, y: float) -> dict:
     return {"eccentricity": eccentricity, "direction": None if np.isnan(polar) else polar, "x": x, "y": y}
 
 
-def _stimuli(index_in_run: int, design: str, console: bool = False) -> list[dict]:
+def _stimuli(index_in_run: int, design: str, console: bool = False, special: bool = False) -> list[dict]:
     """The fixation point and the target (`rig_condition`'s `target_xy_deg`);
     a run's third trial shows a two-object array beside them, and a plain
     run's trials a `Blank` mask after the fixation point, which wl-xcon's
     `record.py::_stimuli` writes as drawn false. With `console`, each entry
-    also says what it was drawn at (`CONSOLE_LOOKS`)."""
+    also says what it was drawn at (`CONSOLE_LOOKS`), and its array how its
+    target is found and each object that it was drawn (the pop-out revision,
+    XC-543): by look, or, for the `special` target-absent trial, by none,
+    with no target and the place an odd one would hold."""
     shown = {"kind": "show", "changed": None, "drawn": True, "unresolved": None}
     entries = [{"name": "fix", "frame": 1, "off": 61, **shown, **_place(0.0, 0.0)},
                {"name": "target", "frame": 85, "off": None, **shown, **_place(0.0, 5.0)}]
@@ -198,7 +201,10 @@ def _stimuli(index_in_run: int, design: str, console: bool = False) -> list[dict
         for entry in entries:
             entry.update(CONSOLE_LOOKS[entry["name"]])
             for item in entry.get("objects", ()):
-                item.update(CONSOLE_OBJECT)
+                item.update(CONSOLE_OBJECT, drawn=True)
+            if entry["name"] == "search":
+                entry.update({"found_by": "none", "target": None, "odd_place": 0} if special
+                             else {"found_by": "look", "odd_place": None})
     return entries
 
 
@@ -224,6 +230,9 @@ CONSOLE_COLOR_SETS = {"isohue": {
                   "xyz": {"red": [150 / 13, 300 / 13, 50 / 13], "green": [100 / 9, 200 / 9, 100 / 9]},
                   "drive": {"red": [0.9, 0.2, 0.1], "green": [0.2, 0.9, 0.1]},
                   "macaque_row": [0.1, 0.8, 0.1]}]}}
+#: The special trials the synthetic rig's task declares, as a start row records
+#: them (the pop-out revision, XC-543; `taskd.py`'s start row).
+CONSOLE_SPECIALS = {"target_absent": {"share": "target_absent_percent", "structure": "target_absent"}}
 CONSOLE_PARAMS = {
     "fix_color": {"class": "ColorSetLight", "fields": {"color": "red", "colorset": "isohue", "fraction": 0.5,
                                                        "luminance": 20.0, "saturation": 1.0}},
@@ -261,7 +270,8 @@ def _planned(index: int, design: str) -> dict | None:
     return None
 
 
-def _trial_fields(index: int, previous: str | None, design: str = "balanced", console: bool = False) -> dict:
+def _trial_fields(index: int, previous: str | None, design: str = "balanced", console: bool = False,
+                  special: bool = False) -> dict:
     """What wl-xcon's engine builds C2a, C2b and C3 and its XC-399 add to a
     trial line (design spec `2026-11-07-rig-record-fields-design.md` section
     10): each run's first trial its block's first, in a sequence-balanced
@@ -270,13 +280,17 @@ def _trial_fields(index: int, previous: str | None, design: str = "balanced", co
     moving up, with an array beside its target; each trial's planned place by
     its run's design (`_planned`), its hold drawn by the task, and its
     fluid; with `console`, its training switch (`full` through the priming
-    run's lines, which draw the contrast at full) and its looks' settings."""
+    run's lines, which draw the contrast at full), its looks' settings, and
+    its kind and whether it stepped (XC-543: no block of the synthetic rig has
+    a staircase, so null, but false on the `special` trial, which moves
+    nothing)."""
     fields = {"counting": "counted", "shown": True, "repeat_of": None, "at_once": False, "previous": previous,
               "drummed": False, "drumming": None, "aids": [], "structure": "default", "overridden": [],
               "drawn": {"fix_hold_s": "task"}, "live": [], "eased": [], "planned": _planned(index, design),
-              "fluid_ml": 0.1, "stimuli": _stimuli(index, design, console)}
+              "fluid_ml": 0.1, "stimuli": _stimuli(index, design, console, special)}
     if console:
         fields["shaping"] = "full" if design == "priming" else "on"
+        fields.update(trial_kind="target_absent" if special else "normal", stepped=False if special else None)
         if design == "priming":
             fields["drawn"] = {**fields["drawn"], "contrast": "full"}
     if index == 1:
@@ -307,16 +321,20 @@ def write_rig_trials(path: Path, recipe: SessionRecipe, truth: GroundTruth) -> N
             params = {**params, "target_appearance": _planned(index, design)["value"]}
         if console:
             params = {**params, **CONSOLE_PARAMS}
+        # The pop-out revision's one special: run 0's third trial, the one with
+        # an array, is target-absent and held to a correct reject. Its codes
+        # are the stream's, as wl-xcon strobes a correct reject TRIAL_CORRECT.
+        special = console and trial.block_id == 1 and index == 2
         lines.append({
             "index": index,
             "run": trial.block_id - 1,
             "trial_number": trial.trial_id,
             "subject": recipe.subject,
-            "outcome": "correct",
+            "outcome": "correct_reject" if special else "correct",
             "block": f"block-{trial.block_id}",
             "condition": condition,
             "params": params,
-            **(_trial_fields(index, previous.get(trial.block_id), design, console) if fields else {}),
+            **(_trial_fields(index, previous.get(trial.block_id), design, console, special) if fields else {}),
         })
         previous[trial.block_id] = condition
     if Fault.MISMATCHED_RIG_LINE in recipe.faults:
@@ -413,7 +431,7 @@ def _start_fields(recipe: SessionRecipe, run_index: int) -> dict:
             "draws": {"fix_hold_s": {"class": "Uniform", "fields": {"high": 0.35, "low": 0.3, "repeat": "fresh"}}},
             "generated": generated, "directions": [],
             "trials": recipe.blocks[run_index].n_trials if plan is None else None,
-            **({"color_sets": CONSOLE_COLOR_SETS} if recipe.rig_record.console else {})}
+            **({"color_sets": CONSOLE_COLOR_SETS, "specials": CONSOLE_SPECIALS} if recipe.rig_record.console else {})}
 
 
 def _end_fields(recipe: SessionRecipe, truth: GroundTruth, run_index: int, faulted: bool) -> dict:
