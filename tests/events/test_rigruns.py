@@ -298,3 +298,19 @@ def test_a_block_ended_by_the_training_switch_is_read_as_written(tmp_path):
     (run,) = record.runs
     assert run.block_ends[0].ended == "shaping" and run.block_ends[0].varied == varied
     assert record.problems == ()
+
+
+def test_a_run_says_its_special_trials(tmp_path):
+    """The pop-out revision's start row (XC-543, accepted 2026-11-19): each
+    special trial kind its task declares, with the setting that gives its share
+    and the structure it plays; null for a task that declares none."""
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    specials = {"target_absent": {"share": "target_absent_percent", "structure": "target_absent"}}
+    rows = [_start(0, "popout", specials=specials), _end(0, "done", "completed"),
+            _start(1, "popout", specials=None), _end(1, "done", "completed"),
+            _start(2, "popout"), _end(2, "done", "completed")]
+    record = read_rig_runs(_record(tmp_path, rows), "pico")
+    assert [run.specials for run in record.runs] == [specials, None, None]
+    assert ["specials" in run.carries for run in record.runs] == [True, True, False]
+    assert record.problems == ()

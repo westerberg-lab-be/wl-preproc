@@ -2,7 +2,7 @@
   "$defs": {
     "PositionsReopen": {
       "additionalProperties": false,
-      "description": "A request to reopen a session's positions after it fired (design spec\n`2026-11-28-reopen-positions-design.md`). `reason` is free text a person\nwrote: stored and listed in `GET /sessions`, never put in an NWB file. A\nrefusal names the field, as wl.works quotes it to a person.",
+      "description": "A request to reopen a session's positions after it fired (design spec\n`2026-11-28-reopen-positions-design.md`). `reason` is wl.works' account of\nthe change, which it writes itself from the correction with no typed text\nand no names (its montages adoption, answer 11, 2026-11-29): stored and\nlisted in `GET /sessions`, never put in an NWB file. A refusal names the\nfield, as wl.works quotes it to a person.",
       "properties": {
         "reason": {
           "maxLength": 1000,

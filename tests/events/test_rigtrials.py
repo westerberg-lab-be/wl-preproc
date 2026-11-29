@@ -319,3 +319,80 @@ def test_a_size_or_light_it_cannot_read_is_none_and_said_by_its_path(tmp_path):
         "1 trial line: `stimuli[].objects[].light_xy` is not a pair of finite numbers or null, so it is read as none",
         "1 trial line: `stimuli[].size_deg` is not a finite number or null, so it is read as none",
     )
+
+
+def test_a_line_since_the_pop_out_revision_says_its_kind_and_whether_it_stepped(tmp_path):
+    """wl-xcon's XC-543 (accepted 2026-11-19, its `kind` renamed `trial_kind`
+    at our ask): each line says the kind of trial it was and whether its
+    outcome counted on its block's staircase, null where neither applies."""
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    rows = [_line_c3(1, 0, trial_kind="target_absent", stepped=False, outcome="correct_reject"),
+            _line_c3(2, 1, trial_kind="normal", stepped=True), _line_c3(3, 2, trial_kind=None, stepped=None)]
+    record = read_rig_trials(_record(tmp_path, rows), "pico")
+    a, b, c = record.trials
+    assert (a.trial_kind, a.stepped, a.outcome) == ("target_absent", False, "correct_reject")
+    assert (b.trial_kind, b.stepped) == ("normal", True) and (c.trial_kind, c.stepped) == (None, None)
+    assert {"trial_kind", "stepped"} <= a.carries and {"trial_kind", "stepped"} <= c.carries
+    assert record.problems == ()
+
+
+def test_a_line_before_the_revision_carries_neither(tmp_path):
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    trial = read_rig_trials(_record(tmp_path, [_line_c3(1, 0)]), "pico").trials[0]
+    assert trial.trial_kind is None and trial.stepped is None
+    assert not {"trial_kind", "stepped"} & trial.carries
+
+
+def test_a_kind_or_step_it_cannot_read_is_none_and_said(tmp_path):
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    record = read_rig_trials(_record(tmp_path, [_line_c3(1, 0, trial_kind=3, stepped="yes")]), "pico")
+    assert record.trials[0].trial_kind is None and record.trials[0].stepped is None
+    assert any("trial_kind" in problem for problem in record.problems)
+    assert any("stepped" in problem for problem in record.problems)
+
+
+def test_an_array_says_how_its_target_is_found_and_which_places_are_drawn(tmp_path):
+    """XC-543, accepted 2026-11-19 with our change: an array found by none
+    writes target null and the place an odd one would hold as odd_place; each
+    object says whether it was drawn. The entry's own drawn stays the entry's."""
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    catch = {**_CONSOLE, "name": "search", "found_by": "none", "target": None, "odd_place": 1,
+             "objects": [{"x": 1.0, "drawn": True}, {"x": 2.0, "drawn": False}]}
+    search = {**_CONSOLE, "name": "search", "found_by": "look", "target": 0, "odd_place": None,
+              "objects": [{"x": 1.0, "drawn": True}]}
+    row = json.loads(_line_c3(1, 0))
+    record = read_rig_trials(_record(tmp_path, [json.dumps({**row, "stimuli": [catch, search]})]), "pico")
+    c, s = record.trials[0].stimuli
+    assert (c.found_by, c.target, c.odd_place) == ("none", None, 1)
+    assert [look.drawn for look in c.objects_as_drawn] == [True, False]
+    assert c.drawn is True and c.as_drawn.drawn is None
+    assert {"found_by", "odd_place", "object_drawn"} <= c.carries
+    assert (s.found_by, s.target, s.odd_place) == ("look", 0, None)
+    assert record.problems == ()
+
+
+def test_a_per_eye_arrays_objects_say_whether_they_were_drawn(tmp_path):
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    eyes = {**_CONSOLE, "name": "dot", "left": {"x": 1.0, "objects": [{"x": 2.0, "drawn": False}]},
+            "right": {"x": -1.0}}
+    row = json.loads(_line_c3(1, 0))
+    stimulus = read_rig_trials(_record(tmp_path, [json.dumps({**row, "stimuli": [eyes]})]), "pico").trials[0].stimuli[0]
+    assert [(eye, [look.drawn for look in looks]) for eye, looks in stimulus.eye_objects_as_drawn] == [("left", [False])]
+    assert "object_drawn" in stimulus.carries and "found_by" not in stimulus.carries
+
+
+def test_a_found_by_or_object_drawn_it_cannot_read_is_none_and_said_by_its_path(tmp_path):
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    array = {**_CONSOLE, "name": "search", "found_by": 2, "odd_place": "one", "objects": [{"x": 1.0, "drawn": "no"}]}
+    row = json.loads(_line_c3(1, 0))
+    record = read_rig_trials(_record(tmp_path, [json.dumps({**row, "stimuli": [array]})]), "pico")
+    stimulus = record.trials[0].stimuli[0]
+    assert stimulus.found_by is None and stimulus.odd_place is None and stimulus.objects_as_drawn[0].drawn is None
+    for path in ("stimuli[].found_by", "stimuli[].odd_place", "stimuli[].objects[].drawn"):
+        assert any(path in problem for problem in record.problems), path

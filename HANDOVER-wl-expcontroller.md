@@ -613,3 +613,25 @@ Read on `feat/console-settings`, not merged. Where each is published:
   requester accepted your `light_xyz_cd_m2` on 2026-11-28 (CIE 1931 XYZ in cd/m², written beside each look's
   `light_xy`, null wherever `light_xy` is null), in place of our earlier ask for `light_luminance_cd_m2` and
   `light_colorset`, which we drop. Tell us the commit when you have built it; reading it is a later small piece.
+
+# 2026-11-29: the pop-out revision (XC-543)
+
+Read on `feat/popout-revision-reader`, not merged, in the shapes accepted 2026-11-19 (read at your main `293a66e1`).
+Where each is published:
+- **A trial line's `trial_kind` and `stepped`** become the trials table's `trial_kind` (`''` for null) and `stepped`
+  (`1`/`0`/`-1`) columns, written only where some line carries them. A value of the wrong type is none, reported once,
+  and the line is kept.
+- **The trial line's `outcome`** is now published as `rig_outcome`, beside the `outcome` your codes strobed. So
+  `correct_reject` and `false_alarm`, which you strobe as `TRIAL_CORRECT` and `TRIAL_ERROR`, keep your word. The
+  column is written for every session with trial lines (the requester's choice of 2026-11-29).
+- **An array entry's `found_by` and `odd_place`** become the `stimuli` table's `found_by` and `odd_place` (`-1` when
+  null) columns. An array found by `none` reads `target` `-1`, with `odd_place` its declared place.
+- **Each object's `drawn`** becomes the `stimulus_objects` table's `drawn` (`1`/`0`/`-1`), a per-eye array's objects
+  included. The entry's own `drawn` stays in the `stimuli` table, as before.
+- **The start row's `specials`** becomes the runs table's `specials`, as JSON text. The description says its keys
+  arrive sorted, so the draw's order is the task's.
+- **Unchanged:**
+  - the go and the fixation point's looks (`params` and the `fix` entry's `update`, read as before);
+  - `go_delay` and the other settings;
+  - the codes 4139-4145, which this host names none of (wl-xtasks' range);
+  - reaction time, which this host does not derive.

@@ -22,7 +22,7 @@ import math
 
 import numpy as np
 
-from wl_preproc.events.rigtrials import AsDrawn, Place, RigTrial
+from wl_preproc.events.rigtrials import CONSOLE_KEYS, AsDrawn, Place, RigTrial
 
 AGREE_DEG = 1e-9
 
@@ -68,7 +68,11 @@ def stimulus_rows(trials: list[dict], matched: dict[int, RigTrial]) -> tuple[lis
     """The `stimuli` and `stimulus_objects` rows of `trials`' matched lines,
     in trial and entry order, and the notes on positions that disagree."""
     entries, objects, disagreeing = [], [], []
-    console = any(stimulus.carries for rig in matched.values() for stimulus in rig.stimuli or ())
+    stimuli = [stimulus for rig in matched.values() for stimulus in rig.stimuli or ()]
+    console = any(stimulus.carries & set(CONSOLE_KEYS) for stimulus in stimuli)
+    # The pop-out revision's (XC-543), each session-wide, as the console's are.
+    revision = any(stimulus.carries & {"found_by", "odd_place"} for stimulus in stimuli)
+    object_drawn = any("object_drawn" in stimulus.carries for stimulus in stimuli)
     for trial in trials:
         rig = matched.get(trial["trial_id"])
         if rig is None or rig.stimuli is None:
@@ -85,6 +89,8 @@ def stimulus_rows(trials: list[dict], matched: dict[int, RigTrial]) -> tuple[lis
                 "right": "" if stimulus.right is None else json.dumps(stimulus.right, sort_keys=True)}
             if console:
                 entry |= {"size_deg": _number(stimulus.as_drawn.size_deg), "light_xy": _light(stimulus.as_drawn)}
+            if revision:
+                entry |= {"found_by": stimulus.found_by or "", "odd_place": _whole(stimulus.odd_place)}
             entries.append(entry)
             places = [stimulus.at, *(place for _eye, place in stimulus.eye_at)]
             drawn_by_eye = dict(stimulus.eye_objects_as_drawn)
@@ -96,6 +102,9 @@ def stimulus_rows(trials: list[dict], matched: dict[int, RigTrial]) -> tuple[lis
                         look = _at(drawn, index)
                         row |= {"size_deg": _number(look.size_deg), "window_deg": _number(look.window_deg),
                                 "light_xy": _light(look)}
+                    if object_drawn:
+                        drawn_flag = _at(drawn, index).drawn
+                        row["drawn"] = -1 if drawn_flag is None else int(drawn_flag)
                     objects.append(row)
                     places.append(place)
             if any(_disagrees(place) for place in places):

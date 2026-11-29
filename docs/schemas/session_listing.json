@@ -452,7 +452,7 @@
     },
     "ListedReopen": {
       "additionalProperties": false,
-      "description": "One reopen of the session's positions: the seq it opened at, the\nreason a person gave, and when.",
+      "description": "One reopen of the session's positions: the seq it opened at, wl.works'\naccount of the change, and when.",
       "properties": {
         "at": {
           "format": "date-time",

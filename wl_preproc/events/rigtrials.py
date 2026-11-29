@@ -120,11 +120,15 @@ CONSOLE_KEYS = ("size_deg", "window_deg", "light_xy")
 class AsDrawn:
     """What a look was drawn at, as the rig's console build records it: its
     size and an object's window, in degrees, and its drawn chromaticity (CIE
-    xy), each None where the record says none or does not say."""
+    xy), each None where the record says none or does not say; and, for an
+    array's object only, whether it was drawn (False for a place left empty,
+    the pop-out revision's XC-543). An entry's own `drawn` is the
+    `Stimulus`'s, so an entry's `AsDrawn.drawn` is always None."""
 
     size_deg: float | None = None
     window_deg: float | None = None
     light_xy: tuple[float, float] | None = None
+    drawn: bool | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -133,7 +137,10 @@ class Stimulus:
     stimulus up, or an `Update` that changed it while it was up, on the screen
     for at least one frame of the trial. `frame` and `off` are the trial's
     frames, from 1; `off` None while it stayed on to the trial's end. An
-    array's `objects` and `target`; a per-eye stimulus's `left` and `right` as
+    array's `objects` and `target`, how its target is found (`found_by`:
+    look, cue or none) and, for one found by none, whose `target` is None,
+    the place an odd one would hold (`odd_place`, XC-543); a per-eye
+    stimulus's `left` and `right` as
     written, their positions, by eye, in `eye_at`, and their objects, by eye,
     in `eye_objects`."""
 
@@ -159,6 +166,11 @@ class Stimulus:
     as_drawn: AsDrawn = AsDrawn()
     objects_as_drawn: tuple[AsDrawn, ...] = ()
     eye_objects_as_drawn: tuple[tuple[str, tuple[AsDrawn, ...]], ...] = ()
+    # The pop-out revision (XC-543): `carries` also names `found_by` and
+    # `odd_place` where the entry has them, and `object_drawn` where any of its
+    # objects, either eye's included, has `drawn`.
+    found_by: str | None = None
+    odd_place: int | None = None
     carries: frozenset[str] = frozenset()
 
 
@@ -171,10 +183,12 @@ def _place(entry: dict, fields: Fields, field: str) -> Place:
                     for name, key in (("x", "x"), ("y", "y"), ("eccentricity", "eccentricity"), ("polar", angle))})
 
 
-def _as_drawn(entry: dict, fields: Fields, field: str) -> AsDrawn:
+def _as_drawn(entry: dict, fields: Fields, field: str, *, object_drawn: bool = False) -> AsDrawn:
+    """An entry's or object's `AsDrawn`; `drawn` is read for an object only."""
     return AsDrawn(size_deg=fields.read(entry, "size_deg", NUMBER, field=f"{field}.size_deg"),
                    window_deg=fields.read(entry, "window_deg", NUMBER, field=f"{field}.window_deg"),
-                   light_xy=fields.read(entry, "light_xy", XY, field=f"{field}.light_xy"))
+                   light_xy=fields.read(entry, "light_xy", XY, field=f"{field}.light_xy"),
+                   drawn=fields.read(entry, "drawn", BOOLEAN, field=f"{field}.drawn") if object_drawn else None)
 
 
 def _places(entry: dict, fields: Fields, field: str) -> tuple[tuple[Place, ...], tuple[AsDrawn, ...], set[str]] | None:
@@ -184,8 +198,10 @@ def _places(entry: dict, fields: Fields, field: str) -> tuple[tuple[Place, ...],
     if objects is None:
         return None
     carried = {key for item in objects for key in CONSOLE_KEYS if key in item}
+    if any("drawn" in item for item in objects):
+        carried.add("object_drawn")
     return (tuple(_place(item, fields, f"{field}.objects[]") for item in objects),
-            tuple(_as_drawn(item, fields, f"{field}.objects[]") for item in objects), carried)
+            tuple(_as_drawn(item, fields, f"{field}.objects[]", object_drawn=True) for item in objects), carried)
 
 
 def _stimuli(row: dict, fields: Fields) -> tuple[Stimulus, ...] | None:
@@ -196,7 +212,7 @@ def _stimuli(row: dict, fields: Fields) -> tuple[Stimulus, ...] | None:
     for entry in entries:
         eyes = {eye: fields.read(entry, eye, MAPPING, field=f"stimuli[].{eye}") for eye in ("left", "right")}
         eye_objects, eye_at, eye_drawn = [], [], []
-        carried = {key for key in CONSOLE_KEYS if key in entry}
+        carried = {key for key in (*CONSOLE_KEYS, "found_by", "odd_place") if key in entry}
         for eye, value in eyes.items():
             if value is not None:
                 eye_at.append((eye, _place(value, fields, f"stimuli[].{eye}")))
@@ -221,6 +237,8 @@ def _stimuli(row: dict, fields: Fields) -> tuple[Stimulus, ...] | None:
             eye_objects=tuple(eye_objects), eye_at=tuple(eye_at),
             as_drawn=_as_drawn(entry, fields, "stimuli[]"),
             objects_as_drawn=() if placed is None else placed[1], eye_objects_as_drawn=tuple(eye_drawn),
+            found_by=fields.read(entry, "found_by", TEXT, field="stimuli[].found_by"),
+            odd_place=fields.read(entry, "odd_place", WHOLE, field="stimuli[].odd_place"),
             carries=frozenset(carried)))
     return tuple(out)
 
@@ -238,6 +256,11 @@ OPTIONAL: dict[str, Kind] = {
     # The training switch as the trial was drawn: on, frozen or full
     # (wl-xcon's console settings build).
     "shaping": TEXT,
+    # The kind of trial it was (normal, or a special kind's name; null for a
+    # task declaring none) and whether its outcome counted on its block's
+    # staircase (null where the block has none): the pop-out revision's
+    # XC-543, accepted 2026-11-19, its `kind` renamed `trial_kind` at our ask.
+    "trial_kind": TEXT, "stepped": BOOLEAN,
 }
 
 
@@ -267,6 +290,8 @@ class RigTrial:
     fluid_ml: float | None = None
     color_realized: dict | None = None
     shaping: str | None = None
+    trial_kind: str | None = None
+    stepped: bool | None = None
     stimuli: tuple[Stimulus, ...] | None = None
     carries: frozenset[str] = frozenset()
 

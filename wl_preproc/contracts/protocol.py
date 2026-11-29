@@ -477,9 +477,11 @@ class ProbePosition(BaseModel):
 
 class PositionsReopen(BaseModel):
     """A request to reopen a session's positions after it fired (design spec
-    `2026-11-28-reopen-positions-design.md`). `reason` is free text a person
-    wrote: stored and listed in `GET /sessions`, never put in an NWB file. A
-    refusal names the field, as wl.works quotes it to a person."""
+    `2026-11-28-reopen-positions-design.md`). `reason` is wl.works' account of
+    the change, which it writes itself from the correction with no typed text
+    and no names (its montages adoption, answer 11, 2026-11-29): stored and
+    listed in `GET /sessions`, never put in an NWB file. A refusal names the
+    field, as wl.works quotes it to a person."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -895,8 +897,8 @@ class ListedRetiredGroup(BaseModel):
 
 
 class ListedReopen(BaseModel):
-    """One reopen of the session's positions: the seq it opened at, the
-    reason a person gave, and when."""
+    """One reopen of the session's positions: the seq it opened at, wl.works'
+    account of the change, and when."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

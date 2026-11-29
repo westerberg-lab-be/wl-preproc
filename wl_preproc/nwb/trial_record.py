@@ -26,6 +26,16 @@ _NONE = "-1 where the trial has no line in the rig's record or its line says non
 
 # Each column a line's field gives, by that field's name, with its description.
 COLUMNS: dict[str, str] = {
+    "rig_outcome": ("How the trial ended in the rig's own word, as its record says (correct, correct_reject, "
+                    "false_alarm and the others): outcome is the one its codes strobed, so a held catch is correct "
+                    "there and correct_reject here ('' where the trial has no line)."),
+    "trial_kind": ("The kind of trial it was, as the rig's record says: normal or a special kind's name, as its "
+                   "task names them (the pop-out's are target_absent, odd_place_empty, distractor_alone and "
+                   "odd_one_alone; '' for a task that declares no special trials, or if not recorded)."),
+    "stepped": ("1 when its outcome counted on its block's staircase, 0 when it moved nothing on it (a special "
+                "trial, a value a person held, an outcome that is neither success nor failure, or a frozen "
+                "trial); -1 where its "
+                "block has no staircase, the trial has no line, or its line does not say."),
     "counting": ("What the trial did to its condition's count, as the rig's record (xcon/trials.jsonl) says: "
                  "counted, spent, owed or unpaid. What it paid, never its answer, which outcome is ('' if none)."),
     "shown": f"1 when the trial's stimulus appeared, 0 when not; {_NONE}.",
@@ -91,7 +101,9 @@ def _value(name: str, rig: RigTrial | None, place: dict, unplaced: list[int]):
     if name == "fluid_ml":
         return math.nan if rig is None or rig.fluid_ml is None else rig.fluid_ml
     if rig is None:
-        return -1 if name in ("shown", "repeat_of", "at_once", "drummed") else ""
+        return -1 if name in ("shown", "repeat_of", "at_once", "drummed", "stepped") else ""
+    if name == "rig_outcome":
+        return rig.outcome
     if name == "repeat_of":
         if rig.repeat_of is None:
             return -1
@@ -100,7 +112,7 @@ def _value(name: str, rig: RigTrial | None, place: dict, unplaced: list[int]):
             unplaced.append(rig.number)
             return -1
         return found
-    if name in ("shown", "at_once", "drummed"):
+    if name in ("shown", "at_once", "drummed", "stepped"):
         return _flag(getattr(rig, name))
     if name in ("aids", "overridden", "live", "eased"):
         return _joined(getattr(rig, name))
@@ -125,6 +137,9 @@ def record_columns(trials: list[dict], matched: dict[int, RigTrial],
     and the notes on what could not be placed."""
     rigs = [matched.get(trial["trial_id"]) for trial in trials]
     carried = set().union(*(rig.carries for rig in rigs if rig is not None))
+    # The rig's outcome is no optional field of a line, so any line gives it.
+    if any(rig is not None for rig in rigs):
+        carried.add("rig_outcome")
     columns, unplaced = {}, []
     for name in COLUMNS:
         if name in carried:
