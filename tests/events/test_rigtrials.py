@@ -352,3 +352,47 @@ def test_a_kind_or_step_it_cannot_read_is_none_and_said(tmp_path):
     assert record.trials[0].trial_kind is None and record.trials[0].stepped is None
     assert any("trial_kind" in problem for problem in record.problems)
     assert any("stepped" in problem for problem in record.problems)
+
+
+def test_an_array_says_how_its_target_is_found_and_which_places_are_drawn(tmp_path):
+    """XC-543, accepted 2026-11-19 with our change: an array found by none
+    writes target null and the place an odd one would hold as odd_place; each
+    object says whether it was drawn. The entry's own drawn stays the entry's."""
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    catch = {**_CONSOLE, "name": "search", "found_by": "none", "target": None, "odd_place": 1,
+             "objects": [{"x": 1.0, "drawn": True}, {"x": 2.0, "drawn": False}]}
+    search = {**_CONSOLE, "name": "search", "found_by": "look", "target": 0, "odd_place": None,
+              "objects": [{"x": 1.0, "drawn": True}]}
+    row = json.loads(_line_c3(1, 0))
+    record = read_rig_trials(_record(tmp_path, [json.dumps({**row, "stimuli": [catch, search]})]), "pico")
+    c, s = record.trials[0].stimuli
+    assert (c.found_by, c.target, c.odd_place) == ("none", None, 1)
+    assert [look.drawn for look in c.objects_as_drawn] == [True, False]
+    assert c.drawn is True and c.as_drawn.drawn is None
+    assert {"found_by", "odd_place", "object_drawn"} <= c.carries
+    assert (s.found_by, s.target, s.odd_place) == ("look", 0, None)
+    assert record.problems == ()
+
+
+def test_a_per_eye_arrays_objects_say_whether_they_were_drawn(tmp_path):
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    eyes = {**_CONSOLE, "name": "dot", "left": {"x": 1.0, "objects": [{"x": 2.0, "drawn": False}]},
+            "right": {"x": -1.0}}
+    row = json.loads(_line_c3(1, 0))
+    stimulus = read_rig_trials(_record(tmp_path, [json.dumps({**row, "stimuli": [eyes]})]), "pico").trials[0].stimuli[0]
+    assert [(eye, [look.drawn for look in looks]) for eye, looks in stimulus.eye_objects_as_drawn] == [("left", [False])]
+    assert "object_drawn" in stimulus.carries and "found_by" not in stimulus.carries
+
+
+def test_a_found_by_or_object_drawn_it_cannot_read_is_none_and_said_by_its_path(tmp_path):
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    array = {**_CONSOLE, "name": "search", "found_by": 2, "odd_place": "one", "objects": [{"x": 1.0, "drawn": "no"}]}
+    row = json.loads(_line_c3(1, 0))
+    record = read_rig_trials(_record(tmp_path, [json.dumps({**row, "stimuli": [array]})]), "pico")
+    stimulus = record.trials[0].stimuli[0]
+    assert stimulus.found_by is None and stimulus.odd_place is None and stimulus.objects_as_drawn[0].drawn is None
+    for path in ("stimuli[].found_by", "stimuli[].odd_place", "stimuli[].objects[].drawn"):
+        assert any(path in problem for problem in record.problems), path

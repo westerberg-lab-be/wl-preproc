@@ -132,3 +132,30 @@ def test_a_per_eye_arrays_objects_carry_their_sizes_in_their_rows():
             for row in objects} == {
         ("left", 0): (2.0, 1.0, 1.5, [0.1, 0.2]), ("left", 1): (3.0, 1.1, 1.6, [0.11, 0.21]),
         ("right", 0): (-2.0, 2.0, 2.5, [0.3, 0.4]), ("right", 1): (-3.0, 2.1, 2.6, [0.31, 0.41])}
+
+
+def test_found_by_odd_place_and_drawn_are_columns_only_when_carried():
+    """XC-543: an array's found_by and odd_place, and each object's drawn,
+    where some entry carries them; -1 and '' on a line from before. A target
+    of an array found by none is -1, odd_place its declared place."""
+    from wl_preproc.events.rigtrials import AsDrawn
+    from wl_preproc.nwb.stimuli import stimulus_rows
+
+    places = (Place(8.0, 0.0, 8.0, 0.0), Place(-8.0, 0.0, 8.0, 180.0))
+    catch = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=None, objects=places, found_by="none",
+                      odd_place=1, objects_as_drawn=(AsDrawn(drawn=True), AsDrawn(drawn=False)),
+                      carries=frozenset({"found_by", "odd_place", "object_drawn"}))
+    older = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=0, objects=places[:1])
+    entries, objects, _ = stimulus_rows([{"trial_id": 1}, {"trial_id": 2}], {1: _rig(1, (catch,)), 2: _rig(2, (older,))})
+    assert [(row["found_by"], row["odd_place"], row["target"]) for row in entries] == [("none", 1, -1), ("", -1, 0)]
+    assert [row["drawn"] for row in objects] == [1, 0, -1]
+    assert [row["drawn"] for row in entries] == [1, 1]
+
+
+def test_an_older_record_has_no_found_by_odd_place_or_object_drawn():
+    from wl_preproc.nwb.stimuli import stimulus_rows
+
+    array = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=0, objects=(Place(8.0, 0.0, 8.0, 0.0),))
+    entries, objects, _ = stimulus_rows([{"trial_id": 1}], {1: _rig(1, (array,))})
+    assert not {"found_by", "odd_place"} & set(entries[0]) and entries[0]["drawn"] == 1
+    assert "drawn" not in objects[0]

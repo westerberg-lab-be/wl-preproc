@@ -55,10 +55,12 @@ _POSITION = (
     ("polar_deg", "Its polar angle, degrees counter-clockwise from rightward in [0, 360) (NaN at eccentricity 0, "
                   "or if none)."),
 )
-# The only columns a row may lack: the console build's, which a record written
-# before it does not carry. Every other column is required, so a row missing it
-# raises KeyError.
-OPTIONAL_COLUMNS = frozenset(CONSOLE_KEYS)
+# The only columns a row may lack: the console build's and the pop-out
+# revision's (XC-543), which a record written before them does not carry. Every
+# other column is required, so a row missing it raises KeyError. `drawn` is
+# optional only in `stimulus_objects`: every `stimuli` row carries its entry's
+# own, so the rule below keeps it there.
+OPTIONAL_COLUMNS = frozenset((*CONSOLE_KEYS, "found_by", "odd_place", "drawn"))
 # Each table `add_rig_tables` may add, with its description and its columns'.
 TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "stimuli": (
@@ -76,7 +78,12 @@ TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                    "its appearance is a setting with no value."),
          ("unresolved", "Why a field could not be given ('' when everything resolved)."),
          *_POSITION,
-         ("target", "An array's target, its index among its objects (-1 if none)."),
+         ("target", "An array's target, its index among its objects (-1 if none: an array found by none has no "
+                    "target, and odd_place holds the place declared for one)."),
+         ("found_by", "How an array's target is found: look (gaze reaches it), cue, or none (an array with no "
+                      "target, a catch) ('' for one stimulus, or if not recorded)."),
+         ("odd_place", "For an array found by none, the index among its objects of the place an odd one would "
+                       "hold (-1 for any other array, one stimulus, or if not recorded)."),
          ("n_objects", "An array's objects, in stimulus_objects, both eyes' for a per-eye array (0 for one "
                        "stimulus)."),
          ("left", "A per-eye stimulus's left-eye position, after the vergence offset, as JSON text ('' if none)."),
@@ -101,7 +108,8 @@ TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                         "window, or if none)."),
          ("light_xy", "The CIE 1931 [x, y] of the light it was drawn in, where a color set's light drew it, after its "
                       "saturation and any move into the panel's gamut, as the rig wrote it: its drawn chromaticity at "
-                      "any saturation ([NaN, NaN] for a look in no color set's light, or if none)."))),
+                      "any saturation ([NaN, NaN] for a look in no color set's light, or if none)."),
+         ("drawn", "1 when the object was drawn, 0 for a place left empty (-1 if not recorded)."))),
     "unopened_blocks": (
         "Each block a run's end row says ended without running a trial, so the stream never opened it: a plan's "
         "block can be over before it draws one.",
