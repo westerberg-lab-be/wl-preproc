@@ -53,6 +53,10 @@ In the order made, each with what it costs if wrong. Copied from the ledger.
 - Task 8: Ruling (re-grade by effect): Minor 1 joins a fix round — the invalid-rebuild loop's retired skip (build.py:269) is what keeps _discard from deleting a retired montage's invalid file for good, the requester's "nothing is deleted"; add a test that an invalid canonical of a retired montage survives run_stage (row and file), and one that a freed session's retired activation gets no rehydrate error — cost: one small round.
 - Task 9: Ruling: the vacuous derivative assertion joins the fix round (it is the test that a derivative carries no sentence) — cost: one line.
 - Task 9: Ruling: the amendments' "see its block" pointer resolves once Task 10 writes the reopening block (next task) — cost: none if Task 10 lands.
+- Final: Ruling: fix wave = I1 (reclaim and its report/verdict count current montages only: (core.Montage & key) - core.RetiredMontage; a reclaim test on a reopened session) + M3 (contracts/protocol.py retired lists' descriptions and the re-exported session_listing.json: every accepted activation superseded, built or not — wl.works pins it) + M2 (write() deletes RetiredMontage/RetiredGroup before the montages it references, so an operator's delete-from-Request leaves a session derivable; ids keep counting from the retained max) + M1 (document why _locked_pending_reopens' range lock is safe: one inserter, under the process lock and after the derivation lock) + M4 (stale daemon/_montage_stage and core.Montage wording) + M5 (handoff: drop the fixed NwbChange-comment minor; name request.PositionSet.PositionReopen) + M6 (a shared request retried after its group is retired gets its stored answer) — why: I1 is a cross-task consumer defect; M3 is pinned text; the rest are small — cost if wrong: one wave.
+- Final: Ruling: the reviewer's declined-to-judge items stand (the fixed sentence for a kept montage with only retired groups, final out-of-range for a frozen request after a placing pass, _current's start-time run rule, the single-process responder, group_id > 65535 unreachable) — each the spec's or the existing design — cost: none new.
+- Final: Ruling: after an operator's delete-from-Request on a reopened session, write() rebuilds every montage row and ids restart from the fresh derivation (no retained max) — acceptable: that delete removed every activation naming the old ids, so no stored activation can point at a reused id; an operator reset, not a reopen — cost if wrong: a file on disk from before the delete shares an id with a new montage (the delete's own preview names those files).
+- Final: Ruling: fix the code, not the guardrail — answered()'s parameter renamed replacing_activation_id and the replacement retry matched on row["supersedes"] == ... in Python (a comparison the guard reads as a read) — why: exempting answered() would blind the guard to a future real write there — cost if wrong: one more Python-side filter over a key's few canonical rows.
 
 Decisions D1 to D21 of the plan bind: where a reopen lives (D1), how retirement is stored (D2), the derivation's two
 seqs (D3), the trigger (D4), `PUT /positions` after the first request (D5), the retirement seq (D6), the matching's
@@ -71,7 +75,7 @@ pre-first-request change (D21).
 
 ## The task reviews
 
-Tasks 1 to 9 each had a review; Tasks 4, 5, 7 and 8 were Opus, the rest Sonnet. Counts are findings of the review,
+Tasks 1 to 10 each had a review; Tasks 4, 5, 7 and 8 were Opus, the rest Sonnet. Counts are findings of the review,
 not of tests.
 - **Task 1:** approved, 4 Minor. **Task 2:** approved, 3 Minor. **Task 3:** approved, 2 Minor. **Task 4:**
   approved, 3 Minor.
@@ -84,10 +88,22 @@ not of tests.
   session's retired activation asks for no rehydration.
 - **Task 9:** 2 Important (the records still said a canonical names its groups) and 2 Minor, one fix round
   (`157e8e3`).
+- **Task 10:** approved, 4 Minor; every claim to wl.works and every quoted message checked against the code.
 
 ### The whole-branch review
 
-FINAL_REVIEW
+Opus, over `bd4788f..12e8a2f`: ready with fixes, 0 Critical, 1 Important, 7 Minor. The lock order (the derivation
+row first, everywhere) is deadlock-free and race-free; the three seqs keep their meanings for every consumer; no
+montage id can come to name a different montage than a stored activation names; no reason or name reaches a
+published file; a retired group's shared activations are processed nowhere they should not be. Every ruling stood.
+- **Important:** `archive/reclaim.py`'s canonical check walked retired montages too, so a reopened session could
+  never be reclaimed automatically. It now counts current montages only, with a test on a reopened session.
+- **Fixed with it** (one wave, `b2ebddc`, re-reviewed clean): the retired lists' schema descriptions (every accepted
+  activation superseded, built or not; `session_listing.json`, which wl.works pins); `write()` clears retirement rows
+  first, so an operator's delete leaves a reopened session derivable; why the pending-reopen lock is safe; stale
+  wording in the daemon and `core.Montage`; this handoff's table name; a test that a shared retry after its group is
+  retired gets its answer.
+- **The full suite then found one more** (below), fixed in `651a6b7`.
 
 ## Deferred minors
 
@@ -103,6 +119,9 @@ The ledger holds the full wording of each. Copied from it.
 - Task 7: minor (deferred): the race test borrows tests.schema.test_request._raw_connection (a private helper of another module).
 - Task 8: minor (deferred): test_helpers' pre-existing pynwb UserWarning.
 - Task 9: minor (deferred): historical montages spec/plan/handoff still quote the old sentence (history, superseded by the reopening spec §4.3).
+- Task 10: minor (deferred): D5 table row 2 "any other seq" loose (a higher seq); a few unwrapped protocol lines; multi-sentence amendments bullets.
+- Final: minor (deferred): M7 nwb/build.py retired_by is one query per never-built retired activation per pass (harmless at lab scale); Phase 2b's sorter must skip RetiredMontage/RetiredGroup activations (carried).
+- Final: minor (deferred): an operator's delete-from-Request while a reopen is still pending leaves placed_at NULL, so every later request gets positions_reopening until the operator re-sends positions (write() never places a reopen); after that delete, ids restart and an earlier built file on disk or wl.works' cached ids may share an old id (operator reset path) — carry to the handoff.
 
 ## Carried to later parts
 
@@ -112,7 +131,21 @@ The ledger holds the full wording of each. Copied from it.
 
 ## The suite
 
-SUITE_RESULTS
+At `b2ebddc`, with every reference set (NSLR, BMD and Boost, Andersson, the OpenIris recording), run one
+interpreter after the other:
+- **Python 3.11:** 1 failed, 3769 passed, 2 skipped, 1 deselected, 1 xfailed, in 1:12:02.
+- **Python 3.13:** 1 failed, 3769 passed, 3 skipped, 1 xfailed, in 1:16:50.
+
+The failure, on both: `tests/schema/test_guardrails.py::test_no_code_path_writes_activation_supersedes`. Task 7's
+retry check read `supersedes` through a restriction dict and a keyword argument, which the guard's source scan
+reads as writes. No task's targeted run held the guardrail file. The code was fixed, not the guard (`651a6b7`).
+At `651a6b7`, the guardrails, `test_request`, `test_nwb_reopen`, `test_nwb_build`, `test_nwb_correct`,
+`tests/nwb/test_describe.py` and `tests/responder`, with every reference set: 510 passed on 3.11 and 510 on 3.13.
+The change touches only `request.answered()` and its one canonical caller; CI runs the whole suite on both at the
+merge.
+
+The skips: U'n'Eye (numba cannot load OpenMP here) and the `.bhv2` sample (`WLPP_BHV2_SAMPLE` unset) on 3.11; two
+Kilosort tests (not installed in the 3.13 venv) and the `.bhv2` sample on 3.13.
 
 ## Deploy
 
