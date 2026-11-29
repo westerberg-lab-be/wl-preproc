@@ -29,11 +29,12 @@ COLUMNS: dict[str, str] = {
     "rig_outcome": ("How the trial ended in the rig's own word, as its record says (correct, correct_reject, "
                     "false_alarm and the others): outcome is the one its codes strobed, so a held catch is correct "
                     "there and correct_reject here ('' where the trial has no line)."),
-    "trial_kind": ("The kind of trial it was, as the rig's record says: normal or a special kind's name "
-                   "(target_absent, odd_place_empty, distractor_alone, odd_one_alone; '' for a task that declares no "
-                   "special trials, or if not recorded)."),
+    "trial_kind": ("The kind of trial it was, as the rig's record says: normal or a special kind's name, as its "
+                   "task names them (the pop-out's are target_absent, odd_place_empty, distractor_alone and "
+                   "odd_one_alone; '' for a task that declares no special trials, or if not recorded)."),
     "stepped": ("1 when its outcome counted on its block's staircase, 0 when it moved nothing on it (a special "
-                "trial, a value a person held, or an outcome that is neither success nor failure); -1 where its "
+                "trial, a value a person held, an outcome that is neither success nor failure, or a frozen "
+                "trial); -1 where its "
                 "block has no staircase, the trial has no line, or its line does not say."),
     "counting": ("What the trial did to its condition's count, as the rig's record (xcon/trials.jsonl) says: "
                  "counted, spent, owed or unpaid. What it paid, never its answer, which outcome is ('' if none)."),

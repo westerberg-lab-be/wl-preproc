@@ -159,3 +159,20 @@ def test_an_older_record_has_no_found_by_odd_place_or_object_drawn():
     entries, objects, _ = stimulus_rows([{"trial_id": 1}], {1: _rig(1, (array,))})
     assert not {"found_by", "odd_place"} & set(entries[0]) and entries[0]["drawn"] == 1
     assert "drawn" not in objects[0]
+
+
+def test_the_revisions_descriptions_say_what_wl_xcon_means():
+    """The final review's I1 and its re-graded minors: `look` is the odd one
+    out by its look (wl-xcon `task.py`'s FOUND_BY), a task names its own
+    special kinds, a frozen trial steps nothing, and an object's -1 also
+    means a look with no value."""
+    from wl_preproc.nwb.rig_record import TABLES
+    from wl_preproc.nwb.trial_record import COLUMNS
+
+    stimuli = dict(TABLES["stimuli"][1])
+    assert "odd one out" in stimuli["found_by"] and "gaze" not in stimuli["found_by"]
+    assert "names it" in stimuli["found_by"]
+    assert "as its task names them" in COLUMNS["trial_kind"]
+    assert "frozen" in COLUMNS["stepped"]
+    objects = dict(TABLES["stimulus_objects"][1])
+    assert "no value" in objects["drawn"] and "no value" in stimuli["odd_place"]

@@ -80,10 +80,13 @@ TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
          *_POSITION,
          ("target", "An array's target, its index among its objects (-1 if none: an array found by none has no "
                     "target, and odd_place holds the place declared for one)."),
-         ("found_by", "How an array's target is found: look (gaze reaches it), cue, or none (an array with no "
+         ("found_by", "What tells the animal which object is the target: look (the object whose look differs "
+                      "from its distractors', the odd one out, as in a pop-out search), cue (something else the "
+                      "trial shows names it: a cue, a remembered sample, a place), or none (an array with no "
                       "target, a catch) ('' for one stimulus, or if not recorded)."),
          ("odd_place", "For an array found by none, the index among its objects of the place an odd one would "
-                       "hold (-1 for any other array, one stimulus, or if not recorded)."),
+                       "hold (-1 for any other array, one stimulus, a place the rig could not give, a look with no "
+                       "value, or if not recorded)."),
          ("n_objects", "An array's objects, in stimulus_objects, both eyes' for a per-eye array (0 for one "
                        "stimulus)."),
          ("left", "A per-eye stimulus's left-eye position, after the vergence offset, as JSON text ('' if none)."),
@@ -109,7 +112,8 @@ TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
          ("light_xy", "The CIE 1931 [x, y] of the light it was drawn in, where a color set's light drew it, after its "
                       "saturation and any move into the panel's gamut, as the rig wrote it: its drawn chromaticity at "
                       "any saturation ([NaN, NaN] for a look in no color set's light, or if none)."),
-         ("drawn", "1 when the object was drawn, 0 for a place left empty (-1 if not recorded)."))),
+         ("drawn", "1 when the object was drawn, 0 for a place left empty (-1 where its look is a setting with "
+                   "no value, or if not recorded)."))),
     "unopened_blocks": (
         "Each block a run's end row says ended without running a trial, so the stream never opened it: a plan's "
         "block can be over before it draws one.",
