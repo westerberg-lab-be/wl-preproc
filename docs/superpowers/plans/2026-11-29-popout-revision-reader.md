@@ -54,8 +54,7 @@
 **Files:**
 - Modify: `wl_preproc/events/rigtrials.py` (`OPTIONAL` :228, `RigTrial` :244)
 - Modify: `wl_preproc/nwb/trial_record.py` (`COLUMNS` :28, `_value` :79, `record_columns` :115)
-- Test: `tests/events/test_rigtrials.py`, `tests/nwb/test_writers.py` (or wherever `record_columns` is unit-tested; grep
-  `record_columns` under `tests/`)
+- Test: `tests/events/test_rigtrials.py`, `tests/nwb/test_trial_record.py`
 
 **Interfaces:**
 - Produces: `RigTrial.trial_kind: str | None = None` and `RigTrial.stepped: bool | None = None`. They are read through
@@ -95,7 +94,7 @@ def test_a_kind_or_step_it_cannot_read_is_none_and_said(tmp_path):
     assert any("trial_kind" in p for p in record.problems) and any("stepped" in p for p in record.problems)
 ```
 
-One test where `record_columns` is tested, for two matched trials and one unmatched trial, with one revision line and
+In `tests/nwb/test_trial_record.py`, for two matched trials and one unmatched trial, with one revision line and
 one older line:
 
 ```python
@@ -112,7 +111,7 @@ def test_only_the_rigs_outcome_is_new_on_an_older_record(...):
 ```
 
 - [ ] **Step 2: Run them and see them fail.** Run
-  `.venv/bin/python -m pytest -q -p no:cacheprovider tests/events/test_rigtrials.py <the record_columns test file>`.
+  `.venv/bin/python -m pytest -q -p no:cacheprovider tests/events/test_rigtrials.py tests/nwb/test_trial_record.py`.
   Expected: the new tests FAIL with `AttributeError` or `KeyError` (`trial_kind`).
 - [ ] **Step 3: Implement.**
   - Add the two `OPTIONAL` entries, under a comment naming XC-543, accepted 2026-11-19, with `kind` renamed
@@ -191,7 +190,7 @@ def test_only_the_rigs_outcome_is_new_on_an_older_record(...):
 **Files:**
 - Modify: `wl_preproc/events/rigruns.py` (`RigRun` :163, the start-row read :290-298)
 - Modify: `wl_preproc/nwb/run_record.py` (`RUN_COLUMNS` :21, `_run_value` :91)
-- Test: `tests/events/test_rigruns.py`, and the `run_record` unit tests (grep `run_record(` under `tests/nwb`)
+- Test: `tests/events/test_rigruns.py`, `tests/nwb/test_run_record.py`
 
 **Interfaces:**
 - Produces: `RigRun.specials: dict | None = None`, read as `optional.read(row, "specials", MAPPING)`. `"specials"` is
@@ -206,10 +205,10 @@ def test_only_the_rigs_outcome_is_new_on_an_older_record(...):
     `"specials": {"target_absent": {"share": "target_absent_percent", "structure": "target_absent"}}` reads to that
     dict and `"specials" in run.carries`. A start row with `"specials": None` reads None and still carries
     `"specials"`. A start row without the key carries nothing.
-  - In the run-record tests: the column holds the JSON text, `''` for the null run, and is absent when no run carries
+  - In `tests/nwb/test_run_record.py`: the column holds the JSON text, `''` for the null run, and is absent when no run carries
     the key.
 - [ ] **Step 2: Run them and see them fail.** Run
-  `.venv/bin/python -m pytest -q -p no:cacheprovider tests/events/test_rigruns.py <run_record test file>`.
+  `.venv/bin/python -m pytest -q -p no:cacheprovider tests/events/test_rigruns.py tests/nwb/test_run_record.py`.
   Expected: FAIL.
 - [ ] **Step 3: Implement** to the interfaces. Add `"specials"` beside `color_sets` in the read, in `carries` and in
   `_run_value`'s JSON list.
