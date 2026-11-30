@@ -176,3 +176,24 @@ def test_the_revisions_descriptions_say_what_wl_xcon_means():
     assert "frozen" in COLUMNS["stepped"]
     objects = dict(TABLES["stimulus_objects"][1])
     assert "no value" in objects["drawn"] and "no value" in stimuli["odd_place"]
+
+
+def test_the_light_is_a_column_only_when_carried():
+    """XC-562: each entry's and object's light as drawn, [X, Y, Z] in cd/m2,
+    NaN where null; absent where nothing of the file carries it, a console
+    record from before it keeping its columns."""
+    from wl_preproc.events.rigtrials import AsDrawn
+    from wl_preproc.nwb.stimuli import stimulus_rows
+
+    places = (Place(8.0, 0.0, 8.0, 0.0), Place(-8.0, 0.0, 8.0, 180.0))
+    lit = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=0, objects=places,
+                    objects_as_drawn=(AsDrawn(light_xy=(0.3, 0.6), light_xyz_cd_m2=(5.0, 10.0, 1.5)), AsDrawn()),
+                    carries=frozenset({"light_xy", "light_xyz_cd_m2"}))
+    entries, objects, _ = stimulus_rows([{"trial_id": 1}], {1: _rig(1, (lit,))})
+    assert all(math.isnan(value) for value in entries[0]["light_xyz_cd_m2"]) and len(entries[0]["light_xyz_cd_m2"]) == 3
+    assert objects[0]["light_xyz_cd_m2"] == [5.0, 10.0, 1.5]
+    assert all(math.isnan(value) for value in objects[1]["light_xyz_cd_m2"])
+    before = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=0, objects=places[:1],
+                       objects_as_drawn=(AsDrawn(light_xy=(0.3, 0.6)),), carries=frozenset({"light_xy"}))
+    entries, objects, _ = stimulus_rows([{"trial_id": 1}], {1: _rig(1, (before,))})
+    assert "light_xy" in objects[0] and "light_xyz_cd_m2" not in objects[0] and "light_xyz_cd_m2" not in entries[0]

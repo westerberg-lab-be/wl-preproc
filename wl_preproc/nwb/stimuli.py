@@ -44,6 +44,10 @@ def _light(drawn: AsDrawn) -> list[float]:
     return [math.nan, math.nan] if drawn.light_xy is None else [float(value) for value in drawn.light_xy]
 
 
+def _xyz(drawn: AsDrawn) -> list[float]:
+    return [math.nan] * 3 if drawn.light_xyz_cd_m2 is None else [float(value) for value in drawn.light_xyz_cd_m2]
+
+
 def _at(drawn: tuple[AsDrawn, ...], index: int) -> AsDrawn:
     return drawn[index] if index < len(drawn) else AsDrawn()
 
@@ -73,6 +77,9 @@ def stimulus_rows(trials: list[dict], matched: dict[int, RigTrial]) -> tuple[lis
     # The pop-out revision's (XC-543), each session-wide, as the console's are.
     revision = any(stimulus.carries & {"found_by", "odd_place"} for stimulus in stimuli)
     object_drawn = any("object_drawn" in stimulus.carries for stimulus in stimuli)
+    # The light as drawn (XC-562), gated on its own, so a console record from
+    # before it gains no column.
+    light = any("light_xyz_cd_m2" in stimulus.carries for stimulus in stimuli)
     for trial in trials:
         rig = matched.get(trial["trial_id"])
         if rig is None or rig.stimuli is None:
@@ -89,6 +96,8 @@ def stimulus_rows(trials: list[dict], matched: dict[int, RigTrial]) -> tuple[lis
                 "right": "" if stimulus.right is None else json.dumps(stimulus.right, sort_keys=True)}
             if console:
                 entry |= {"size_deg": _number(stimulus.as_drawn.size_deg), "light_xy": _light(stimulus.as_drawn)}
+            if light:
+                entry["light_xyz_cd_m2"] = _xyz(stimulus.as_drawn)
             if revision:
                 entry |= {"found_by": stimulus.found_by or "", "odd_place": _whole(stimulus.odd_place)}
             entries.append(entry)
@@ -102,6 +111,8 @@ def stimulus_rows(trials: list[dict], matched: dict[int, RigTrial]) -> tuple[lis
                         look = _at(drawn, index)
                         row |= {"size_deg": _number(look.size_deg), "window_deg": _number(look.window_deg),
                                 "light_xy": _light(look)}
+                    if light:
+                        row["light_xyz_cd_m2"] = _xyz(_at(drawn, index))
                     if object_drawn:
                         drawn_flag = _at(drawn, index).drawn
                         row["drawn"] = -1 if drawn_flag is None else int(drawn_flag)

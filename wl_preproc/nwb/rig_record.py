@@ -60,7 +60,7 @@ _POSITION = (
 # other column is required, so a row missing it raises KeyError. `drawn` is
 # optional only in `stimulus_objects`: every `stimuli` row carries its entry's
 # own, so the rule below keeps it there.
-OPTIONAL_COLUMNS = frozenset((*CONSOLE_KEYS, "found_by", "odd_place", "drawn"))
+OPTIONAL_COLUMNS = frozenset((*CONSOLE_KEYS, "light_xyz_cd_m2", "found_by", "odd_place", "drawn"))
 # Each table `add_rig_tables` may add, with its description and its columns'.
 TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "stimuli": (
@@ -96,8 +96,14 @@ TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                       "degrees (NaN for an array, whose objects carry theirs, for a look with no single size, or if none)."),
          ("light_xy", "The CIE 1931 [x, y] of the light it was drawn in, where a color set's light drew it, after its "
                       "saturation and any move into the panel's gamut, as the rig wrote it: its drawn chromaticity at "
-                      "any saturation ([NaN, NaN] for an array's own entry, for a look in no color set's light, or if "
-                      "none)."))),
+                      "any saturation ([NaN, NaN] for an array's own entry, for a look in no color set's light, a "
+                      "light whose fraction could not be read, a ring drawn in a color set's light, which the rig "
+                      "does not record yet, or if none)."),
+         ("light_xyz_cd_m2", "The CIE 1931 XYZ, in cd/m2, of the light it was drawn with, where a color set's light "
+                             "drew it, as the rig drew it on the run's calibration after its saturation: Y is its "
+                             "luminance ([NaN, NaN, NaN] wherever light_xy is [NaN, NaN]: for an array's own entry, "
+                             "a look in no color set's light, a light whose fraction could not be read, a ring drawn "
+                             "in a color set's light, which the rig does not record yet, or if none)."))),
     "stimulus_objects": (
         "Each object of an array the stimuli table names, by its trial and entry.",
         (("trial_id", "The trial."),
@@ -111,7 +117,14 @@ TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                         "window, or if none)."),
          ("light_xy", "The CIE 1931 [x, y] of the light it was drawn in, where a color set's light drew it, after its "
                       "saturation and any move into the panel's gamut, as the rig wrote it: its drawn chromaticity at "
-                      "any saturation ([NaN, NaN] for a look in no color set's light, or if none)."),
+                      "any saturation ([NaN, NaN] for a look in no color set's light, a light whose fraction could "
+                      "not be read, a ring drawn in a color set's light, which the rig does not record yet, or if "
+                      "none)."),
+         ("light_xyz_cd_m2", "The CIE 1931 XYZ, in cd/m2, of the light it was drawn with, where a color set's light "
+                             "drew it, as the rig drew it on the run's calibration after its saturation: Y is its "
+                             "luminance ([NaN, NaN, NaN] wherever light_xy is [NaN, NaN]: a look in no color set's "
+                             "light, a light whose fraction could not be read, a ring drawn in a color set's light, "
+                             "which the rig does not record yet, or if none)."),
          ("drawn", "1 when the object was drawn, 0 for a place left empty (-1 where its look is a setting with "
                    "no value, or if not recorded)."))),
     "unopened_blocks": (
