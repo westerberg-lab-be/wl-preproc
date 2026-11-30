@@ -197,3 +197,18 @@ def test_the_light_is_a_column_only_when_carried():
                        objects_as_drawn=(AsDrawn(light_xy=(0.3, 0.6)),), carries=frozenset({"light_xy"}))
     entries, objects, _ = stimulus_rows([{"trial_id": 1}], {1: _rig(1, (before,))})
     assert "light_xy" in objects[0] and "light_xyz_cd_m2" not in objects[0] and "light_xyz_cd_m2" not in entries[0]
+
+
+def test_the_colour_texts_name_the_light_as_drawn():
+    """XC-562: the light is published, so no text tells a reader to compute it
+    from a color's xyz, true only at saturation 1; the ring wl-xcon does not
+    record yet (its XC-565) is named."""
+    from wl_preproc.nwb.rig_record import TABLES
+    from wl_preproc.nwb.run_record import RUN_COLUMNS
+    from wl_preproc.nwb.trial_record import COLUMNS
+
+    texts = [text for _name, (_d, columns) in TABLES.items() for _c, text in columns]
+    texts += list(COLUMNS.values()) + [text for _c, text in RUN_COLUMNS.values()]
+    assert not any("only at saturation 1" in text for text in texts)
+    assert "light_xyz_cd_m2" in COLUMNS["color_realized"] and "light_xyz_cd_m2" in RUN_COLUMNS["color_sets"][1]
+    assert "a ring drawn in a color set's light" in dict(TABLES["stimuli"][1])["light_xyz_cd_m2"]
