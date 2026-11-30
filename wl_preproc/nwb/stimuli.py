@@ -12,8 +12,12 @@ fixtures pin for the detector.
 
 **As drawn**: a session whose records carry the console build's keys
 (`Stimulus.carries`) gains `size_deg` and `light_xy` on every `stimuli` row and
-those and `window_deg` on every `stimulus_objects` row; a session whose records
-carry none builds exactly the columns it always did."""
+those and `window_deg` on every `stimulus_objects` row. Each later key is gated
+on its own, as the console's are: the light as drawn (`light_xyz_cd_m2`,
+wl-xcon's XC-562) on both tables, an array's `found_by` and `odd_place` on
+`stimuli`, and an object's `drawn` on `stimulus_objects` (the pop-out
+revision's XC-543). A session whose records carry none of a key builds exactly
+the columns it would without it."""
 
 from __future__ import annotations
 

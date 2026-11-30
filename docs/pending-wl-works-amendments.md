@@ -1,9 +1,30 @@
 # Amendments to wl-works
 
-**Seventeen are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29.** The earlier two
+**Eighteen are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30.** The earlier two
 batches are closed; their records are kept below, because
 [`specs/2026-08-12-wl-preproc-design.md`](superpowers/specs/2026-08-12-wl-preproc-design.md)
 §14 items 10–11 point at it and a reference that dead-ends teaches nothing.
+
+---
+
+# OPEN — the light reader: each look's light as drawn, and `PUT /positions`' refusals as the code gives them
+
+**Added by the light reader (2026-11-30).** Opened with
+[`specs/2026-11-30-light-xyz-reader-design.md`](superpowers/specs/2026-11-30-light-xyz-reader-design.md).
+**Shipped at that merge**, not before. **No schema file changes.**
+
+**The NWB file gains `light_xyz_cd_m2`** in the `stimuli` and `stimulus_objects` tables. It is the CIE 1931 XYZ, in
+cd/m², of the light the rig drew each look with, as wl-xcon writes it since its XC-562, and its Y is the luminance.
+- It is written only where the record carries it. Where `light_xy` is `[NaN, NaN]`, it is `[NaN, NaN, NaN]`.
+- The colour texts of `color_sets` and `color_realized` now name it as the light as drawn at any saturation.
+- A ring drawn in a colour set's light records neither value yet. That is wl-xcon's open XC-565, named in the texts.
+
+**`docs/ops/lab-host-protocol.md`, corrected on wl.works' notes of 2026-11-30.** Both corrections describe what the
+code already does, so no behaviour changes.
+- A `PUT /positions` body that fails the schema is checked first, before the session is looked up. The refusal is a
+  `422`, `{"error": "invalid request body", "detail": [...]}`, and the field and the position's `insertion_number` are
+  named in each `detail[].msg`.
+- The *Reopening* section's order starts with that check.
 
 ---
 

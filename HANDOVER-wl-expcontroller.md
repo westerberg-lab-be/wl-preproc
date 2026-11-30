@@ -635,3 +635,18 @@ Where each is published:
   - `go_delay` and the other settings;
   - the codes 4139-4145, which this host names none of (wl-xtasks' range);
   - reaction time, which this host does not derive.
+
+# 2026-11-30: each look's light as drawn (XC-562)
+
+Read on `feat/light-xyz`, not merged, as written at your main `d05b736e`.
+- **`light_xyz_cd_m2`** is read beside each `light_xy`: on an entry and on each object, a per-eye array's included.
+- **Where it is published:** the `stimuli` and `stimulus_objects` tables' `light_xyz_cd_m2` column, `[X, Y, Z]` in
+  cd/m², `[NaN, NaN, NaN]` where null. It is written only where some entry or object carries the key, so a console
+  record from before XC-562 keeps its columns.
+- **Values it cannot read:** a triple of the wrong length, or one holding a non-number, is none, reported once by
+  its path, and the line is kept.
+- **The colour texts** now say a look's light as drawn, at any saturation, is its `light_xyz_cd_m2`.
+- **Your two notes are in the null cases:**
+  - a light whose fraction cannot be read writes both keys null;
+  - a ring (`Annulus`) drawn in a colour set's light writes neither yet (your XC-565). Tell us before that changes,
+    since the texts name it.

@@ -856,7 +856,8 @@ The body is [`docs/schemas/positions_request.json`](../schemas/positions_request
   `409` carrying `positions_seq` `0`: nothing is stored, so there is no seq to carry (sent with `reopen`, it is
   stored: see below).
 
-**Refusals.** `422` for a body that fails the schema, each message naming the field and the position's
+**Refusals.** A body that fails the schema is checked first, before the session is looked up: a `422`,
+`{"error": "invalid request body", "detail": [...]}`, each `detail[].msg` naming the field and the position's
 `insertion_number` (wl.works shows them): an `ended_at` without an `end_kind`, an `end_kind` or `ended_after_run`
 without an `ended_at`, an `ended_at` before `inserted_at` (*ended_at is before inserted_at for insertion_number
 `N`*), an `insertion_number` given twice (*insertion_number `N` is given twice in positions*), and two positions
@@ -881,7 +882,7 @@ The `404` and `422` carry no `positions_seq`. A `408` means the body never arriv
 
 `2026-11-28-reopen-positions-design.md`. A position that was wrong when the session fired is corrected by sending
 the corrected whole set at a **higher `positions_seq`** with `reopen`. Without `reopen` a changed set after firing
-stays the `409` it was. In order, after the `404` and the seq checks above:
+stays the `409` it was. In order, after the body's schema check (its `422`), the `404` and the seq checks above:
 
 | Stored | Sent | Answer |
 |---|---|---|
