@@ -14,7 +14,8 @@ batches are closed; their records are kept below, because
 **Shipped at that merge**, not before. **No schema file changes.**
 
 **The NWB file gains `light_xyz_cd_m2`** in the `stimuli` and `stimulus_objects` tables. It is the CIE 1931 XYZ, in
-cd/m², of the light the rig drew each look with, as wl-xcon writes it since its XC-562, and its Y is the luminance.
+cd/m², of the light the rig drew each look with, as wl-xcon writes it since its XC-562, and its Y is the CIE luminance, not the macaque luminance a colour set holds (that is its `macaque_row` times
+the XYZ; the two agree only at D65's chromaticity).
 - It is written only where the record carries it. Where `light_xy` is `[NaN, NaN]`, it is `[NaN, NaN, NaN]`.
 - The colour texts of `color_sets` and `color_realized` now name it as the light as drawn at any saturation.
 - A ring drawn in a colour set's light records neither value yet. That is wl-xcon's open XC-565, named in the texts.

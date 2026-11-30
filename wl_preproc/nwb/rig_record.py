@@ -97,13 +97,17 @@ TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
          ("light_xy", "The CIE 1931 [x, y] of the light it was drawn in, where a color set's light drew it, after its "
                       "saturation and any move into the panel's gamut, as the rig wrote it: its drawn chromaticity at "
                       "any saturation ([NaN, NaN] for an array's own entry, for a look in no color set's light, a "
-                      "light whose fraction could not be read, a ring drawn in a color set's light, which the rig "
-                      "does not record yet, or if none)."),
+                      "ring drawn in a color set's light, which the rig does not record yet, and, since wl-xcon's "
+                      "XC-562, a light that could not be read or a run with no calibration, or if none)."),
          ("light_xyz_cd_m2", "The CIE 1931 XYZ, in cd/m2, of the light it was drawn with, where a color set's light "
-                             "drew it, as the rig drew it on the run's calibration after its saturation: Y is its "
-                             "luminance ([NaN, NaN, NaN] wherever light_xy is [NaN, NaN]: for an array's own entry, "
-                             "a look in no color set's light, a light whose fraction could not be read, a ring drawn "
-                             "in a color set's light, which the rig does not record yet, or if none)."))),
+                             "drew it, as the rig drew it on the run's calibration after its saturation and any move into "
+                             "the panel's gamut. Y is its CIE luminance, not the macaque luminance its color set holds, "
+                             "which is its macaque_row times this XYZ; the two agree only at D65's chromaticity, the one "
+                             "the row is scaled to ([NaN, NaN, NaN] wherever light_xy is [NaN, NaN]: "
+                             "for an array's own entry, a look in no color set's light, "
+                             "a light that could not be read (its fraction, luminance or saturation), a run with "
+                             "no calibration, a ring drawn in a color set's light, which the rig does not record "
+                             "yet, or if none)."))),
     "stimulus_objects": (
         "Each object of an array the stimuli table names, by its trial and entry.",
         (("trial_id", "The trial."),
@@ -117,14 +121,18 @@ TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                         "window, or if none)."),
          ("light_xy", "The CIE 1931 [x, y] of the light it was drawn in, where a color set's light drew it, after its "
                       "saturation and any move into the panel's gamut, as the rig wrote it: its drawn chromaticity at "
-                      "any saturation ([NaN, NaN] for a look in no color set's light, a light whose fraction could "
-                      "not be read, a ring drawn in a color set's light, which the rig does not record yet, or if "
-                      "none)."),
+                      "any saturation ([NaN, NaN] for a look in no color set's light, a ring drawn in a color set's "
+                      "light, which the rig does not record yet, and, since wl-xcon's XC-562, a light that could "
+                      "not be read or a run with no calibration, or if none)."),
          ("light_xyz_cd_m2", "The CIE 1931 XYZ, in cd/m2, of the light it was drawn with, where a color set's light "
-                             "drew it, as the rig drew it on the run's calibration after its saturation: Y is its "
-                             "luminance ([NaN, NaN, NaN] wherever light_xy is [NaN, NaN]: a look in no color set's "
-                             "light, a light whose fraction could not be read, a ring drawn in a color set's light, "
-                             "which the rig does not record yet, or if none)."),
+                             "drew it, as the rig drew it on the run's calibration after its saturation and any move into "
+                             "the panel's gamut. Y is its CIE luminance, not the macaque luminance its color set holds, "
+                             "which is its macaque_row times this XYZ; the two agree only at D65's chromaticity, the one "
+                             "the row is scaled to ([NaN, NaN, NaN] wherever light_xy is [NaN, NaN]: "
+                             "a look in no color set's light, "
+                             "a light that could not be read (its fraction, luminance or saturation), a run with "
+                             "no calibration, a ring drawn in a color set's light, which the rig does not record "
+                             "yet, or if none)."),
          ("drawn", "1 when the object was drawn, 0 for a place left empty (-1 where its look is a setting with "
                    "no value, or if not recorded)."))),
     "unopened_blocks": (

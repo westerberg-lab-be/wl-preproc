@@ -209,6 +209,27 @@ def test_the_colour_texts_name_the_light_as_drawn():
 
     texts = [text for _name, (_d, columns) in TABLES.items() for _c, text in columns]
     texts += list(COLUMNS.values()) + [text for _c, text in RUN_COLUMNS.values()]
-    assert not any("only at saturation 1" in text for text in texts)
+    # The old guidance is gone; the rule a file without the column needs is
+    # named with where it holds (the final review's minor 3, re-graded).
+    assert not any("a look's light is its color's xyz times its fraction" in text for text in texts)
     assert "light_xyz_cd_m2" in COLUMNS["color_realized"] and "light_xyz_cd_m2" in RUN_COLUMNS["color_sets"][1]
     assert "a ring drawn in a color set's light" in dict(TABLES["stimuli"][1])["light_xyz_cd_m2"]
+
+
+def test_the_light_texts_say_what_wl_xcon_means():
+    """The light reader's final review: Y is CIE luminance, not the macaque
+    luminance a color set holds (wl-xcon's amendment for XC-562); the null
+    cases are wl-xcon's; light_xy's unreadable-light case holds since XC-562;
+    a file without the column keeps the rule to compute it."""
+    from wl_preproc.nwb.rig_record import TABLES
+    from wl_preproc.nwb.run_record import RUN_COLUMNS
+    from wl_preproc.nwb.trial_record import COLUMNS
+
+    for table in ("stimuli", "stimulus_objects"):
+        texts = dict(TABLES[table][1])
+        light = texts["light_xyz_cd_m2"]
+        assert "CIE luminance" in light and "macaque_row" in light and "D65" in light and "Y is its luminance" not in light
+        assert "no calibration" in light and "luminance or saturation" in light and "gamut" in light
+        assert "since wl-xcon's XC-562" in texts["light_xy"]
+    for text in (COLUMNS["color_realized"], RUN_COLUMNS["color_sets"][1]):
+        assert "where the stimuli tables carry it" in text and "macaque_row" in text

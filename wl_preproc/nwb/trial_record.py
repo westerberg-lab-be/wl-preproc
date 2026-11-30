@@ -61,7 +61,9 @@ COLUMNS: dict[str, str] = {
     "color_realized": ("Each color set it drew at a luminance its run had not yet realized, by set name, as the rig "
                        "drew it there on the run's calibration (xy, desaturation, each color's light at full as CIE "
                        "1931 XYZ in cd/m2, and drive levels); a look's light as drawn, at any saturation, is its "
-                       "light_xyz_cd_m2, and its drawn chromaticity its light_xy, in the stimuli tables. "
+                       "light_xyz_cd_m2, where the stimuli tables carry it (since wl-xcon's XC-562; before it, XYZ = "
+                       "u x L / (macaque_row . u) for its color u at luminance L, true only at saturation 1), and its "
+                       "drawn chromaticity its light_xy, in the stimuli tables. "
                        "Each realization's macaque_row is its calibration's macaque luminance row, and a set's design "
                        "is how it was generated (null for one written by hand). As JSON text ('' where its run had realized every luminance it drew, as its "
                        "run's color_sets or an earlier trial's color_realized give them, or if not recorded)."),

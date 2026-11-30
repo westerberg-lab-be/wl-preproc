@@ -21,7 +21,7 @@ the texts true.
    where null. **The gate is its own:** the column is written only where some entry or object of the file carries
    the key. A console recording from before XC-562 keeps exactly the columns it has today.
 3. **Correct the colour texts.** These are the `light_xy` columns, the trials' `color_realized` and the runs'
-   `color_sets`. A look's light as drawn is its `light_xyz_cd_m2`, and its Y is the luminance in cd/m².
+   `color_sets`. A look's light as drawn is its `light_xyz_cd_m2`, and its Y is the CIE luminance in cd/m², not the macaque luminance its colour set holds (`macaque_row` times the XYZ; the two agree only at D65's chromaticity; corrected in the final review, 2026-11-30).
    - Each null case says what wl-xcon says: an array's own entry, a look in no colour set's light, a light whose
      fraction could not be read (both keys null since XC-562), and a ring (`Annulus`) drawn in a colour set's
      light.

@@ -131,7 +131,8 @@ class AsDrawn:
     light_xy: tuple[float, float] | None = None
     drawn: bool | None = None
     # The CIE 1931 XYZ, in cd/m2, of the light the rig drew it with (its Y the
-    # luminance), null exactly where `light_xy` is (wl-xcon's XC-562).
+    # CIE luminance, not the macaque luminance a color set holds), null exactly
+    # where `light_xy` is (wl-xcon's XC-562).
     light_xyz_cd_m2: tuple[float, float, float] | None = None
 
 
