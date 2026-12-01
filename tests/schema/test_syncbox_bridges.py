@@ -14,15 +14,15 @@ import pytest
 from tests.identities import new_animal
 
 
-def _four_runs():
-    """Four runs of one 3 s trial each, over a 12 s montage (Task 5's
-    task-PC recipe as first written)."""
+def _six_runs():
+    """Six runs of one 3 s trial each, over an 18 s montage: Task 5's task-PC
+    recipe (`tests/timebase/test_bridge_sessions.py::_task_pc_session`)."""
     from wl_preproc.contracts.events import TaskTypeCode
     from wl_preproc.synth.recipe import BlockSpec, MontageSpec
 
     return {"blocks": tuple(BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=1, trial_duration_s=3.0)
-                            for _ in range(4)),
-            "montages": (MontageSpec(start_s=0.0, end_s=12.0),)}
+                            for _ in range(6)),
+            "montages": (MontageSpec(start_s=0.0, end_s=18.0),)}
 
 
 @pytest.fixture(scope="module")
@@ -38,10 +38,12 @@ def bridged(dj_conn, prefix, tmp_path_factory):
     - `camera`: down at 7.5 s for 1.2 s, and SpikeGLX stopped at 7.0 s for
       1.9 s, so its first file ends before the restart and its second holds
       no barcode of session time's clock; no runs.
-    - `task_pc`: the box alone, four runs of 3 s, down at 7.0 s. The restart
-      is moved from 4.0 s, where session time's clock holds three rig
-      instants over 3 s and the rig's clock fits at +1,352 ppm, past its
-      limit, so nothing places it (Task 5's report).
+    - `task_pc`: the box alone, Task 5's six runs of 3 s, down at 10.0 s for
+      1.2 s, so five coded moments fall on the later clock. Four runs down
+      at 4.0 s give session time's clock three rig instants over 3 s, and
+      the rig's clock fits at +1,352 ppm, past its limit; down at 7.0 s they
+      place it on some seeds and not others. Six runs at 10.0 s placed it
+      through the task PC on every seed tried (20270314 and 1 to 11).
     - `neither`: the box alone, in runs, down at 10.0 s: one coded moment
       after it.
     - `twice`: in runs, down at 4.0 s and again at 10.0 s.
@@ -63,8 +65,8 @@ def bridged(dj_conn, prefix, tmp_path_factory):
         "no_ni": {"systems": ("syncbox", "bcam"), "runs": True, "syncbox_restart": SyncBoxRestartSpec(at_s=8.5)},
         "camera": {"syncbox_restart": SyncBoxRestartSpec(at_s=7.5, gap_s=1.2),
                    "spikeglx_restart": RestartSpec(at_s=7.0, gap_s=1.9)},
-        "task_pc": {"systems": ("syncbox",), "runs": True, **_four_runs(),
-                    "syncbox_restart": SyncBoxRestartSpec(at_s=7.0, gap_s=1.2)},
+        "task_pc": {"systems": ("syncbox",), "runs": True, **_six_runs(),
+                    "syncbox_restart": SyncBoxRestartSpec(at_s=10.0, gap_s=1.2)},
         "neither": {"systems": ("syncbox",), "runs": True, "syncbox_restart": SyncBoxRestartSpec(at_s=10.0)},
         "twice": {"runs": True, "syncbox_restart": SyncBoxRestartSpec(at_s=4.0, gap_s=1.2),
                   "syncbox_later_restarts": (SyncBoxRestartSpec(at_s=10.0, gap_s=1.2),)},
@@ -145,8 +147,11 @@ def test_each_tier_is_earned_for_its_reason(bridged):
     (no_ni,) = _bridges(keys["no_ni"])
     assert _overlapped_runs(truths["no_ni"], no_ni["downtime_start_s"], no_ni["downtime_stop_s"]) == [1, 2]
     (task_pc,) = _bridges(keys["task_pc"])
-    assert _overlapped_runs(truths["task_pc"], task_pc["downtime_start_s"], task_pc["downtime_stop_s"]) == [3]
+    assert _overlapped_runs(truths["task_pc"], task_pc["downtime_start_s"], task_pc["downtime_stop_s"]) == [4]
+    # `camera` is A because no word fell in its downtime: the box's own
+    # words are every word the task PC strobed.
     assert not timebase.measured_runs(keys["camera"]) and not timing_check_fails("camera")
+    assert len(bridges.bridged_session(folders["camera"]).own_codes()) == len(truths["camera"].code_words)
     (rejected,) = (core.RejectedSegment & keys["neither"]).to_dicts()
     assert (rejected["system"], rejected["file_path"], rejected["reason"]) == (
         "syncbox", "seg-001.log", segments.NO_SHARED_BARCODE)
@@ -173,7 +178,8 @@ def test_the_provenance_names_each_clocks_bridge_and_its_downtime(bridged):
     assert fill["first_segment"] == 1 and fill["bridge_pairs"] >= 2
     (task_pc,) = _bridges(keys["task_pc"])
     assert task_pc["bridge_residual_ms_max"] < 50
-    assert task_pc["downtime_start_s"] < 7.0 < task_pc["downtime_stop_s"]
+    assert task_pc["downtime_start_s"] < 10.0 < task_pc["downtime_stop_s"]
+    assert task_pc["bridge_pairs"] == 5
     # A clock nothing placed has no downtime and no precision.
     (neither,) = _bridges(keys["neither"])
     unplaced = ("bridge_pairs", "bridge_residual_ms_rms", "bridge_residual_ms_max", "downtime_start_s",
