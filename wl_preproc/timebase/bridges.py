@@ -453,6 +453,11 @@ def fill_downtime(
       beginning at `stop_s - FILL_EDGE_S`. Otherwise `FILL_DISAGREES`. A count
       cannot cut a burst at the window's outer edge, and an end word the NI
       copied past the edge shifts the count, so it is never filled twice.
+      A side where the box holds no word agrees only if the NI holds none in
+      that second either, from `start_s - FILL_GUARD_S` to
+      `start_s + FILL_EDGE_S` before, and from `stop_s - FILL_EDGE_S` to
+      `stop_s + FILL_GUARD_S` after: both silent leave nothing an escape could
+      be cut across, and an NI word the box lacks is a disagreement.
     - **The fill (R8)** is the NI's words strictly inside
       `(start_s + FILL_EDGE_S, stop_s - FILL_EDGE_S)`, as `Fill.holds` says.
     """
@@ -473,10 +478,18 @@ def fill_downtime(
 
     box_before = [code for t, code in box_codes if start_s - FILL_GUARD_S <= t <= start_s]
     box_after = [code for t, code in box_codes if stop_s <= t <= stop_s + FILL_GUARD_S]
-    ni_ending = [code for t, code in ni_codes if t <= start_s + FILL_EDGE_S]
-    ni_beginning = [code for t, code in ni_codes if t >= stop_s - FILL_EDGE_S]
-    ni_before = ni_ending[max(0, len(ni_ending) - len(box_before)) :]
-    ni_after = ni_beginning[: len(box_after)]
+    ni_ending = [(t, code) for t, code in ni_codes if t <= start_s + FILL_EDGE_S]
+    ni_beginning = [(t, code) for t, code in ni_codes if t >= stop_s - FILL_EDGE_S]
+    # A side where the box is silent has nothing to count: it agrees only if
+    # the NI is silent in the same second, to the same edge.
+    if box_before:
+        ni_before = [code for _, code in ni_ending[max(0, len(ni_ending) - len(box_before)) :]]
+    else:
+        ni_before = [code for t, code in ni_ending if t >= start_s - FILL_GUARD_S]
+    if box_after:
+        ni_after = [code for _, code in ni_beginning[: len(box_after)]]
+    else:
+        ni_after = [code for t, code in ni_beginning if t <= stop_s + FILL_GUARD_S]
     if ni_before != box_before:
         return refused(
             FILL_DISAGREES,

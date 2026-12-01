@@ -383,6 +383,35 @@ def test_an_end_word_copied_before_the_far_edge_is_refused_not_filled_twice():
     assert fill.words is None
 
 
+def test_a_side_where_both_records_are_silent_passes():
+    box = ((12.0, 3), (12.4, 4))
+    ni = ((10.5, 7), (11.0, 8), (11.99998, 3), (12.4, 4))
+    assert fill_downtime(DOWNTIME, box, ni, NI_BARCODES_S).words == ((10.5, 7), (11.0, 8))
+    box = ((9.5, 1), (10.0, 2))
+    ni = ((9.5, 1), (10.00002, 2), (10.5, 7), (11.0, 8))
+    assert fill_downtime(DOWNTIME, box, ni, NI_BARCODES_S).words == ((10.5, 7), (11.0, 8))
+
+
+def test_a_side_where_the_box_is_silent_and_the_ni_is_not_is_refused():
+    before_silent = ((12.0, 3), (12.4, 4))
+    fill = fill_downtime(DOWNTIME, before_silent, NI_WORDS, NI_BARCODES_S)
+    assert fill.why == FILL_DISAGREES
+    assert fill.words is None
+    after_silent = ((9.5, 1), (10.0, 2))
+    fill = fill_downtime(DOWNTIME, after_silent, NI_WORDS, NI_BARCODES_S)
+    assert fill.why == FILL_DISAGREES
+    assert fill.words is None
+
+
+def test_a_silent_side_reaches_the_edge_as_the_count_does():
+    """An NI word within the edge, which is neither filled nor the box's, is a
+    disagreement with a silent box as it would be under the count."""
+    ni = ((10.0003, 5), (10.5, 7), (11.0, 8), (11.99998, 3), (12.4, 4))
+    assert fill_downtime(DOWNTIME, ((12.0, 3), (12.4, 4)), ni, NI_BARCODES_S).why == FILL_DISAGREES
+    ni = ((9.5, 1), (10.00002, 2), (10.5, 7), (11.0, 8), (11.9997, 5))
+    assert fill_downtime(DOWNTIME, ((9.5, 1), (10.0, 2)), ni, NI_BARCODES_S).why == FILL_DISAGREES
+
+
 def test_a_downtime_the_ni_does_not_cover_is_not_filled():
     barcodes = tuple(s for s in NI_BARCODES_S if s <= 12.0) + (12.5,)
     fill = fill_downtime(DOWNTIME, BOX_WORDS, NI_WORDS, barcodes)
