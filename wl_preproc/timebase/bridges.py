@@ -253,6 +253,9 @@ def _unplaced(clock: int, reason: str) -> Placement:
 
 
 _TASK_PC_REFUSALS = {TOO_FEW_PAIRS: NO_DEVICE_TOO_FEW, PAIRS_DISAGREE: NO_DEVICE_MISSES}
+# The reasons a task PC may give in place of pairs. Any other is a caller's
+# fault, not a reason to store.
+_TASK_PC_REASONS = frozenset({NO_DEVICE_NO_RIG, NO_DEVICE_RIG_UNFITTED, NO_DEVICE_TOO_FEW, NO_DEVICE_MISSES})
 
 
 def place_in_order(
@@ -274,7 +277,13 @@ def place_in_order(
     - `task_pc(c, offsets)` is given the offset of `timed` (0.0) and of every
       device-placed clock so far, and returns its pairs on clock `c` or one of
       the `NO_DEVICE_*` reasons. Its pairs are held to `RIG_CLOCK_LIMIT_S`.
+
+    Raises `ValueError` when `timed` is among `clocks`, and when `task_pc`
+    returns a reason other than `NO_DEVICE_NO_RIG`, `NO_DEVICE_RIG_UNFITTED`,
+    `NO_DEVICE_TOO_FEW` or `NO_DEVICE_MISSES`.
     """
+    if timed in clocks:
+        raise ValueError(f"session time's clock {timed} is among the clocks to place, and it has no bridge")
     reference = dict(reference)
     offsets: dict[int, float] = {timed: 0.0}
     previous_end = extents[timed][1] if timed in extents else -math.inf
@@ -313,6 +322,10 @@ def place_in_order(
         else:
             pairs = task_pc(clock, dict(offsets))
             if isinstance(pairs, str):
+                if pairs not in _TASK_PC_REASONS:
+                    raise ValueError(
+                        f"the task PC gave {pairs!r} for sync box clock {clock}, which is not one of its reasons"
+                    )
                 placements.append(_unplaced(clock, pairs))
                 continue
             fit = fit_clock_offset(pairs, RIG_CLOCK_LIMIT_S)

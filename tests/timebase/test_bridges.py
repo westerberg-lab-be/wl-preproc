@@ -145,6 +145,24 @@ def test_the_first_device_in_order_places_it():
     assert placement.residual_ms_rms == pytest.approx(0.0, abs=1e-6)
 
 
+def test_of_two_devices_that_could_place_it_the_first_does():
+    ni_copy = _device("nidq", A_RECORDING)
+    for devices, through in (([ni_copy, A], "nidq"), ([A, ni_copy], "bcam")):
+        (placement,) = place_in_order([1], 0, REFERENCE, {1: LATER_1}, EXTENTS, devices, _no_task_pc)
+        assert (placement.bridge, placement.through) == ("device", through)
+
+
+def test_a_task_pc_reason_outside_its_four_is_refused():
+    for reason in (NO_RECORDS, NO_DEVICE_OVERLAPS, "the rig was unplugged"):
+        with pytest.raises(ValueError, match="task PC"):
+            place_in_order([1], 0, REFERENCE, {1: LATER_1}, EXTENTS, [], _StubTaskPC({1: reason}))
+
+
+def test_session_times_own_clock_is_not_among_the_clocks_placed():
+    with pytest.raises(ValueError, match="session time's clock"):
+        place_in_order([0, 1], 0, REFERENCE, {1: LATER_1}, EXTENTS, [A], _no_task_pc)
+
+
 def test_a_device_placed_clock_is_a_reference_for_the_next():
     placements = place_in_order(
         [1, 2], 0, REFERENCE, {1: LATER_1, 2: LATER_2}, EXTENTS, [A, B], _no_task_pc
