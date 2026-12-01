@@ -1741,6 +1741,28 @@ def _bridge_clause(row: dict) -> str:
     return clause
 
 
+def _restart_line(row: dict) -> str:
+    """The daily report's line for one segment after a sync box restart.
+
+    A segment of a placed clock is timed through its clock's bridge whether
+    or not it logged a barcode itself, so its line gives that bridge either
+    way. Only a segment of no clock that logged none is untimed."""
+    head = (
+        f"- `{Path(row['session_dir']).name}` — `{row['subject']}` @ {row['session_datetime']:%Y-%m-%d %H:%M} — "
+        + (f"the sync box's `{row['file_path']}` names the process of an earlier segment, but "
+           f"{row['follows'].split(': ', 1)[1]}, so it is read as after a restart: "
+           if (row.get("follows") or "").startswith("contradiction") else
+           f"the sync box restarted: `{row['file_path']}` ")
+    )
+    if row["first_barcode"] is not None:
+        return (head + f"resumed at barcode {row['first_barcode']} "
+                f"({BARCODE_EPOCH + datetime.timedelta(seconds=row['first_barcode']):%Y-%m-%d %H:%M:%S} UTC by "
+                "the box's clock), on a clock of its own" + _bridge_clause(row))
+    if row["role"] in (SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC):
+        return head + "logged no barcode, on a clock of its own" + _bridge_clause(row)
+    return head + "logged no barcode, so nothing in it is timed"
+
+
 def build_report(
     root: Path,
     prefix: str = DEFAULT_PREFIX,
@@ -1844,18 +1866,7 @@ def build_report(
 
     restarts = _syncbox_restarts(prefix)
     lines += ["", f"## Sync box restarts — {len(restarts)}", ""]
-    lines += [
-        f"- `{Path(row['session_dir']).name}` — `{row['subject']}` @ {row['session_datetime']:%Y-%m-%d %H:%M} — "
-        + (f"the sync box's `{row['file_path']}` names the process of an earlier segment, but "
-           f"{row['follows'].split(': ', 1)[1]}, so it is read as after a restart: "
-           if (row.get("follows") or "").startswith("contradiction") else
-           f"the sync box restarted: `{row['file_path']}` ")
-        + (f"resumed at barcode {row['first_barcode']} "
-           f"({BARCODE_EPOCH + datetime.timedelta(seconds=row['first_barcode']):%Y-%m-%d %H:%M:%S} UTC by the "
-           "box's clock), on a clock of its own" + _bridge_clause(row)
-           if row["first_barcode"] is not None else "logged no barcode, so nothing in it is timed")
-        for row in restarts
-    ] or ["- none"]
+    lines += [_restart_line(row) for row in restarts] or ["- none"]
 
     # Design spec `2026-11-04-syncbox-header-design.md` sections 6 and 7.
     recent = {(row["subject"], row["session_datetime"]) for row in readings.ingested}

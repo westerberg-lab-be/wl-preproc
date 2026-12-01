@@ -982,6 +982,32 @@ def test_the_unusable_shares_name_the_lost_samples_beside_blink_and_invalid():
     assert shares == {"blink": 0.25, "invalid": 0.0, "lost": 0.25}
 
 
+def test_a_placed_segment_that_logged_no_barcode_says_how_its_clock_was_placed():
+    """A segment of a placed clock that logged no barcode is timed through its
+    clock's bridge, so its line gives that bridge, not "nothing in it is
+    timed". A segment of no placed clock that logged none still says so."""
+    import datetime
+
+    from wl_preproc.cli.report import _restart_line
+    from wl_preproc.timebase.segments import SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC, SEGMENT_NO_BARCODE
+
+    def row(role, through):
+        return {"session_dir": "/data/2024-01-01_02", "subject": "zz000001",
+                "session_datetime": datetime.datetime(2024, 1, 1, 10, 0), "file_path": "seg-003.log",
+                "follows": None, "first_barcode": None, "role": role, "bridge_through": through,
+                "bridge_pairs": 7, "bridge_residual_ms_rms": 0.01234, "bridge_residual_ms_max": 0.05678,
+                "fill": None, "restart_loss": None}
+
+    head = "- `2024-01-01_02` — `zz000001` @ 2024-01-01 10:00 — the sync box restarted: `seg-003.log` "
+    assert _restart_line(row(SEGMENT_BRIDGED_DEVICE, "nidq")) == (
+        head + "logged no barcode, on a clock of its own, placed on session time by the NI's barcodes over 7 "
+        "pairs, to 0.012 ms RMS and 0.057 ms at most")
+    assert _restart_line(row(SEGMENT_BRIDGED_TASK_PC, "task_pc")) == (
+        head + "logged no barcode, on a clock of its own, placed on session time by the task PC's coded moments "
+        "over 7 pairs, to 0.012 ms RMS and 0.057 ms at most")
+    assert _restart_line(row(SEGMENT_NO_BARCODE, None)) == head + "logged no barcode, so nothing in it is timed"
+
+
 def test_a_later_clocks_bridge_clause_reads_as_the_brief_gives_it():
     """`_bridge_clause` on dicts, no database (Task 10)."""
     from wl_preproc.cli.report import _bridge_clause
