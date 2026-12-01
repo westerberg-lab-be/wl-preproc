@@ -221,3 +221,21 @@ own text, which is the one to read.
     `RUN_START` can therefore pass, as a gap's can (the spec `2026-11-04-syncbox-header-design.md`, amendment 18).
 - **The pin** moves from `fe1ea63` to `fc18551` with that branch. The header's schema is unchanged
   (`wlpp schemas export` gives no diff).
+
+## wl-preproc, 2026-12-01: part 2, the bridges, built
+
+**Nothing is asked of wl-sync.** wl-preproc now places each later clock of a restarted box on session time, so a
+session whose box restarted is no longer tier D by that alone.
+
+- **What it rests on.**
+  - Barcode values never repeat, across restarts too (`next_value`). A barcode on two placed clocks is refused, not
+    guessed at.
+  - `process_uuid` says whether two segments share a clock. Each other process is a later clock.
+- **How a clock is placed.** By a recording device that ran through the restart (the NI, then Intan, then the eye
+  tracker, then the behaviour camera), else by the task PC's coded moments. A clock needs at least 2 pairs and a rate
+  of exactly 1. Otherwise it stays unplaced, and the reason is written.
+- **The downtime.** A restart's downtime is filled from the NI where the NI recorded through it and agrees with the
+  box at each end. Otherwise it is a loss of cause `restart`, with its why. A run that spans an unfilled downtime
+  makes the session tier D.
+- **Not yet built.** A restart of the NI or Intan is part 3c, and the task PC's pairs grow when wl-xcon writes its
+  timed event log.
