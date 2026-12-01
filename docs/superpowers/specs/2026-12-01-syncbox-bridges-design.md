@@ -148,7 +148,8 @@ For each later clock, in its order, the first of these that places it:
     across the session's clocks in order, session time's first.
   - A count that disagrees leaves that code's rows out, as today.
 - **The offset, as in §5.3:** rate 1, at least two pairs, and a largest residual within `RIG_CLOCK_LIMIT_S` (50 ms).
-  The precision is the residuals, about 7 ms on synthetic data with 5 ms of jitter.
+  The precision is the residuals: about 3 ms rms, and at most about 7 ms, on synthetic data with 5 ms of jitter
+  (the largest miss measured is 6.8 ms, `RIG_CLOCK_LIMIT_S`'s comment; corrected when the plan was written).
 - **After placement,** the rig's clock is fitted again over all its pairs on the whole reference, as today.
 
 ### 5.5 What is recorded
@@ -167,7 +168,7 @@ For each later clock, in its order, the first of these that places it:
   - The reason's sentence, "its restart bridged by wl-sync part 2", is reworded to point at the segments' rows.
 - **The tier** is earned (decision 3), within the timing check of §5.6. The timing provenance and the NWB file's
   timing description name each placed segment's bridge and precision. A reader sees which stretch is timed by the
-  task PC to about 7 ms.
+  task PC to about 3 ms rms.
 - **A device recording placed through a bridged clock** records the box clock its barcodes fall on, in
   `core.Segment`'s new `box_clock=null : tinyint unsigned` (null on session time's own clock). It inherits that
   clock's bridge precision, which its NWB timing description names. Its own residuals are exact between barcodes and
