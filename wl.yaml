@@ -152,11 +152,13 @@ status:
     docs/handoffs/2026-11-29-popout-revision-reader.md): each trial's kind
     and whether it stepped, the rig's own outcome beside the coded one,
     each array's found_by and odd_place, each object's drawn, and each run's
-    specials. Next, the
-    rig's own light (light_xyz_cd_m2, once wl-xcon writes it); then part 2, the bridges; then lab time,
+    specials. Each look's light as drawn, in cd/m2 (wl-xcon's XC-562), is
+    read (34d94ed; docs/handoffs/2026-11-30-light-xyz-reader.md). Next,
+    part 2, the bridges (building); then lab time,
     part 4, once wl-xcon writes its words and clock files.
     Fine-tuning U'n'Eye waits for hand-labelled lab data.
-    Done: wl-xcon's pop-out revision read (d7b5224). Before it,
+    Done: each look's light as drawn read (34d94ed). Before it,
+    wl-xcon's pop-out revision read (d7b5224). Before it,
     reopening positions after a session fires (ea7f964). Before it,
     wl-xcon's console settings read (bd4788f). Before it, montages
     recognized here (afc3419). Before it, the piece facing
@@ -343,8 +345,9 @@ status:
   # Was `afc3419` until the console-settings reader's merge `bd4788f` on 2026-11-28.
   # Was `bd4788f` until the reopening merge `ea7f964` on 2026-11-29.
   # Was `ea7f964` until the pop-out revision reader's merge `d7b5224` on 2026-11-29.
+  # Was `d7b5224` until the light reader's merge `34d94ed` on 2026-12-01.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "d7b5224"
+  describes: "34d94ed"
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and

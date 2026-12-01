@@ -1,9 +1,21 @@
 # Where this build actually is
 
-**Last updated 2026-11-29**, describing `main` at `d7b5224`: the merge of `feat/popout-revision-reader`, wl-xcon's
-pop-out revision (XC-543) read (`handoffs/2026-11-29-popout-revision-reader.md`). CI read off `d7b5224` is green on
-both interpreters, 3749 passed on each with 39 skipped and 1 xfailed (`gh run view 46281678748`).
-- **wl-xcon's pop-out revision read:**
+**Last updated 2026-12-01**, describing `main` at `34d94ed`: the merge of `feat/light-xyz`, each look's light as drawn
+read (`handoffs/2026-11-30-light-xyz-reader.md`). CI read off `34d94ed` is green on both interpreters, 3757 passed on
+each with 39 skipped and 1 xfailed (`gh run view 46621590991`).
+- **Each look's light as drawn:**
+  - wl-xcon's `light_xyz_cd_m2` (XC-562), the CIE 1931 XYZ in cd/m² the rig drew a look with, is a column of both
+    stimulus tables, only where the record carries it. Its Y is CIE luminance, not the macaque luminance a colour set
+    holds (`macaque_row` times the XYZ; they agree only at D65's chromaticity).
+  - The colour texts name it as the light as drawn; a file without it keeps the rule to compute it. A ring drawn in a
+    colour set's light records none yet (wl-xcon's XC-565).
+  - The protocol's `PUT /positions` refusals read as the code gives them: a schema `422` (`detail[].msg`) before
+    the `404`.
+  - The full suite with every reference set passed 3792 on each interpreter at `0cdaa98`.
+- **Next:** part 2, the bridges, building on `feat/syncbox-bridges` (spec
+  `superpowers/specs/2026-12-01-syncbox-bridges-design.md`, approved 2026-12-01); wl-xcon's drawings revision when it
+  merges. Automatic reclamation stays queued.
+- **wl-xcon's pop-out revision read (`d7b5224`, CI green, run 46281678748, 3749 on each):**
   - Each trial says its kind (`trial_kind`) and whether it stepped on its staircase (`stepped`); `rig_outcome` is the
     rig's own word for how it ended, beside the coded `outcome`, so a held catch reads `correct_reject` (the
     requester's choice of 2026-11-29; every session with trial lines gains it).
@@ -12,9 +24,6 @@ both interpreters, 3749 passed on each with 39 skipped and 1 xfailed (`gh run vi
   - Each new column but `rig_outcome` is written only where the record carries it. The reopen schemas' `reason` is
     wl.works' account, not a person's text (descriptions only).
   - The full suite with every reference set passed 3784 on each interpreter at `beef24f`.
-- **Next:** reading `light_xyz_cd_m2` once wl-xcon merges it to main (built on its `light-xyz`, waiting on its PI);
-  wl-xcon's drawings revision (a target placed at a chosen position, `drawn`'s `place`) when it merges; then part 2's
-  bridges. Automatic reclamation stays queued.
 - **Positions reopened after a session fires (`ea7f964`, CI green, run 46251336240, 3734 on each):**
   - wl.works sends a correction after the first accepted request as `PUT /positions` with `reopen: {reason}` and a
     higher seq; it waits for a placing pass, and plain changes before that pass are accepted (the latest wins).
