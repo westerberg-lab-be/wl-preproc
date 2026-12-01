@@ -213,9 +213,14 @@ def _stimuli(index_in_run: int, design: str, console: bool = False, special: boo
 #: chromaticity (CIE xy), each null where the look has none, and an object's
 #: own size, window and chromaticity.
 LIGHT_XY = [0.3, 0.6]
-CONSOLE_LOOKS = {"fix": {"size_deg": 0.3, "light_xy": LIGHT_XY}, "target": {"size_deg": 1.0, "light_xy": None},
-                 "search": {"size_deg": None, "light_xy": None}, "mask": {"size_deg": None, "light_xy": None}}
-CONSOLE_OBJECT = {"size_deg": 2.4, "window_deg": 3.6, "light_xy": LIGHT_XY}
+#: The light each look with `LIGHT_XY` was drawn with, CIE 1931 XYZ in cd/m2
+#: (wl-xcon's XC-562): Y 10 at that chromaticity, X = x/y Y, Z = (1-x-y)/y Y.
+LIGHT_XYZ = [5.0, 10.0, 5.0 / 3.0]
+_DARK = {"light_xy": None, "light_xyz_cd_m2": None}
+CONSOLE_LOOKS = {"fix": {"size_deg": 0.3, "light_xy": LIGHT_XY, "light_xyz_cd_m2": LIGHT_XYZ},
+                 "target": {"size_deg": 1.0, **_DARK}, "search": {"size_deg": None, **_DARK},
+                 "mask": {"size_deg": None, **_DARK}}
+CONSOLE_OBJECT = {"size_deg": 2.4, "window_deg": 3.6, "light_xy": LIGHT_XY, "light_xyz_cd_m2": LIGHT_XYZ}
 
 #: The color set the synthetic rig's task declares, with the one realization
 #: a run's start row records (`taskd.py`'s `color_sets`): each `xyz` is

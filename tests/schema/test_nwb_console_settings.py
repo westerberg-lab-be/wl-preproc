@@ -66,8 +66,11 @@ def test_each_look_says_its_size_window_and_light(built):
         objects = module["stimulus_objects"].to_dataframe()
         assert objects["size_deg"].tolist() == [2.4, 2.4] and objects["window_deg"].tolist() == [3.6, 3.6]
         assert [tuple(value) for value in objects["light_xy"]] == [(0.3, 0.6)] * 2
-        tables = [stimuli, objects, io.read().trials.to_dataframe()]
-        assert all("light_xyz_cd_m2" not in table.columns for table in tables)
+        # The light as drawn (XC-562), consistent with light_xy [0.3, 0.6] at Y 10 cd/m2.
+        assert all(np.allclose(value, [5.0, 10.0, 5.0 / 3.0], atol=1e-12) for value in fix["light_xyz_cd_m2"])
+        assert all(np.isnan(value).all() and len(value) == 3 for value in target["light_xyz_cd_m2"])
+        assert all(np.allclose(value, [5.0, 10.0, 5.0 / 3.0], atol=1e-12) for value in objects["light_xyz_cd_m2"])
+        assert "light_xyz_cd_m2" not in io.read().trials.to_dataframe().columns
 
 
 def test_each_trial_says_its_training_switch(built):

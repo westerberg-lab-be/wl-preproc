@@ -396,3 +396,45 @@ def test_a_found_by_or_object_drawn_it_cannot_read_is_none_and_said_by_its_path(
     assert stimulus.found_by is None and stimulus.odd_place is None and stimulus.objects_as_drawn[0].drawn is None
     for path in ("stimuli[].found_by", "stimuli[].odd_place", "stimuli[].objects[].drawn"):
         assert any(path in problem for problem in record.problems), path
+
+
+def test_each_look_says_the_light_it_was_drawn_with(tmp_path):
+    """wl-xcon's XC-562 (its main d05b736e): beside each light_xy, the CIE
+    1931 XYZ in cd/m2 the rig drew that look's light with, null where
+    light_xy is."""
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    array = {**_CONSOLE, "name": "search", "light_xy": None, "light_xyz_cd_m2": None,
+             "objects": [{"x": 1.0, "light_xy": [0.3, 0.6], "light_xyz_cd_m2": [5.0, 10.0, 1.5]},
+                         {"x": 2.0, "light_xy": None, "light_xyz_cd_m2": None}]}
+    row = json.loads(_line_c3(1, 0))
+    record = read_rig_trials(_record(tmp_path, [json.dumps({**row, "stimuli": [array]})]), "pico")
+    stimulus = record.trials[0].stimuli[0]
+    assert stimulus.as_drawn.light_xyz_cd_m2 is None
+    assert [look.light_xyz_cd_m2 for look in stimulus.objects_as_drawn] == [(5.0, 10.0, 1.5), None]
+    assert "light_xyz_cd_m2" in stimulus.carries and record.problems == ()
+
+
+def test_a_per_eyes_objects_say_their_light(tmp_path):
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    eyes = {**_CONSOLE, "name": "dot", "left": {"x": 1.0, "objects": [{"x": 2.0, "light_xyz_cd_m2": [1.0, 2.0, 3.0]}]},
+            "right": {"x": -1.0}}
+    row = json.loads(_line_c3(1, 0))
+    stimulus = read_rig_trials(_record(tmp_path, [json.dumps({**row, "stimuli": [eyes]})]), "pico").trials[0].stimuli[0]
+    assert [(eye, [look.light_xyz_cd_m2 for look in looks]) for eye, looks in stimulus.eye_objects_as_drawn] == [
+        ("left", [(1.0, 2.0, 3.0)])]
+    assert "light_xyz_cd_m2" in stimulus.carries
+
+
+def test_a_light_it_cannot_read_is_none_and_said_by_its_path(tmp_path):
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    array = {**_CONSOLE, "name": "search", "light_xyz_cd_m2": [1, 2],
+             "objects": [{"x": 1.0, "light_xyz_cd_m2": [1, "a", 3]}]}
+    row = json.loads(_line_c3(1, 0))
+    record = read_rig_trials(_record(tmp_path, [json.dumps({**row, "stimuli": [array]})]), "pico")
+    stimulus = record.trials[0].stimuli[0]
+    assert stimulus.as_drawn.light_xyz_cd_m2 is None and stimulus.objects_as_drawn[0].light_xyz_cd_m2 is None
+    for path in ("stimuli[].light_xyz_cd_m2", "stimuli[].objects[].light_xyz_cd_m2"):
+        assert any(path in problem for problem in record.problems), path

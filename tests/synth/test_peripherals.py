@@ -532,7 +532,7 @@ def test_a_record_without_console_writes_none_of_its_keys(tmp_path):
     for name in ("trials.jsonl", "runs.jsonl"):
         text = (xcon / name).read_text(encoding="utf-8")
         for key in ("shaping", "size_deg", "light_xy", "window_deg", "color_sets", "trial_kind", "stepped",
-                    "found_by", "odd_place", "specials", "correct_reject"):
+                    "found_by", "odd_place", "specials", "correct_reject", "light_xyz_cd_m2"):
             assert key not in text, (name, key)
 
 
@@ -550,7 +550,7 @@ def test_a_console_record_reads_back_whole(tmp_path):
     assert [trial.shaping for trial in trials.trials if trial.run == 2] == ["full", "full"]
     assert {trial.shaping for trial in trials.trials if trial.run != 2} == {"on"}
     fix = next(stimulus for stimulus in trials.trials[0].stimuli if stimulus.name == "fix")
-    assert fix.as_drawn == AsDrawn(0.3, None, (0.3, 0.6))
+    assert fix.as_drawn == AsDrawn(0.3, None, (0.3, 0.6), light_xyz_cd_m2=(5.0, 10.0, 5.0 / 3.0))
     assert runs.runs[0].color_sets["isohue"]["realized"][0]["macaque_row"] == [0.1, 0.8, 0.1]
     fields, problems = change_fields([change.row for change in records.changes])
     assert problems == []
@@ -581,3 +581,17 @@ def test_a_console_record_writes_the_pop_out_revision(tmp_path):
     runs = read_rig_runs(tmp_path, CI_RECIPE.subject).runs
     assert {json.dumps(run.specials, sort_keys=True) for run in runs} == {json.dumps(
         {"target_absent": {"share": "target_absent_percent", "structure": "target_absent"}}, sort_keys=True)}
+
+
+def test_a_console_record_writes_each_looks_light(tmp_path):
+    """XC-562: each look whose light_xy is written carries the XYZ the rig drew
+    it with, consistent with that chromaticity (Y 10 cd/m2), and null where
+    light_xy is."""
+    from wl_preproc.events.rigtrials import read_rig_trials
+
+    _write_mix(CONSOLE_RIG, tmp_path)
+    trials = read_rig_trials(tmp_path, CI_RECIPE.subject).trials
+    fix = next(stimulus for stimulus in trials[0].stimuli if stimulus.name == "fix")
+    assert fix.as_drawn.light_xyz_cd_m2 == pytest.approx((5.0, 10.0, 5.0 / 3.0), abs=1e-12)
+    target = next(stimulus for stimulus in trials[0].stimuli if stimulus.name == "target")
+    assert target.as_drawn.light_xyz_cd_m2 is None and "light_xyz_cd_m2" in target.carries

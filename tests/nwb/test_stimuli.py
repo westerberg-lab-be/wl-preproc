@@ -176,3 +176,60 @@ def test_the_revisions_descriptions_say_what_wl_xcon_means():
     assert "frozen" in COLUMNS["stepped"]
     objects = dict(TABLES["stimulus_objects"][1])
     assert "no value" in objects["drawn"] and "no value" in stimuli["odd_place"]
+
+
+def test_the_light_is_a_column_only_when_carried():
+    """XC-562: each entry's and object's light as drawn, [X, Y, Z] in cd/m2,
+    NaN where null; absent where nothing of the file carries it, a console
+    record from before it keeping its columns."""
+    from wl_preproc.events.rigtrials import AsDrawn
+    from wl_preproc.nwb.stimuli import stimulus_rows
+
+    places = (Place(8.0, 0.0, 8.0, 0.0), Place(-8.0, 0.0, 8.0, 180.0))
+    lit = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=0, objects=places,
+                    objects_as_drawn=(AsDrawn(light_xy=(0.3, 0.6), light_xyz_cd_m2=(5.0, 10.0, 1.5)), AsDrawn()),
+                    carries=frozenset({"light_xy", "light_xyz_cd_m2"}))
+    entries, objects, _ = stimulus_rows([{"trial_id": 1}], {1: _rig(1, (lit,))})
+    assert all(math.isnan(value) for value in entries[0]["light_xyz_cd_m2"]) and len(entries[0]["light_xyz_cd_m2"]) == 3
+    assert objects[0]["light_xyz_cd_m2"] == [5.0, 10.0, 1.5]
+    assert all(math.isnan(value) for value in objects[1]["light_xyz_cd_m2"])
+    before = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=0, objects=places[:1],
+                       objects_as_drawn=(AsDrawn(light_xy=(0.3, 0.6)),), carries=frozenset({"light_xy"}))
+    entries, objects, _ = stimulus_rows([{"trial_id": 1}], {1: _rig(1, (before,))})
+    assert "light_xy" in objects[0] and "light_xyz_cd_m2" not in objects[0] and "light_xyz_cd_m2" not in entries[0]
+
+
+def test_the_colour_texts_name_the_light_as_drawn():
+    """XC-562: the light is published, so no text tells a reader to compute it
+    from a color's xyz, true only at saturation 1; the ring wl-xcon does not
+    record yet (its XC-565) is named."""
+    from wl_preproc.nwb.rig_record import TABLES
+    from wl_preproc.nwb.run_record import RUN_COLUMNS
+    from wl_preproc.nwb.trial_record import COLUMNS
+
+    texts = [text for _name, (_d, columns) in TABLES.items() for _c, text in columns]
+    texts += list(COLUMNS.values()) + [text for _c, text in RUN_COLUMNS.values()]
+    # The old guidance is gone; the rule a file without the column needs is
+    # named with where it holds (the final review's minor 3, re-graded).
+    assert not any("a look's light is its color's xyz times its fraction" in text for text in texts)
+    assert "light_xyz_cd_m2" in COLUMNS["color_realized"] and "light_xyz_cd_m2" in RUN_COLUMNS["color_sets"][1]
+    assert "a ring drawn in a color set's light" in dict(TABLES["stimuli"][1])["light_xyz_cd_m2"]
+
+
+def test_the_light_texts_say_what_wl_xcon_means():
+    """The light reader's final review: Y is CIE luminance, not the macaque
+    luminance a color set holds (wl-xcon's amendment for XC-562); the null
+    cases are wl-xcon's; light_xy's unreadable-light case holds since XC-562;
+    a file without the column keeps the rule to compute it."""
+    from wl_preproc.nwb.rig_record import TABLES
+    from wl_preproc.nwb.run_record import RUN_COLUMNS
+    from wl_preproc.nwb.trial_record import COLUMNS
+
+    for table in ("stimuli", "stimulus_objects"):
+        texts = dict(TABLES[table][1])
+        light = texts["light_xyz_cd_m2"]
+        assert "CIE luminance" in light and "macaque_row" in light and "D65" in light and "Y is its luminance" not in light
+        assert "no calibration" in light and "luminance or saturation" in light and "gamut" in light
+        assert "since wl-xcon's XC-562" in texts["light_xy"]
+    for text in (COLUMNS["color_realized"], RUN_COLUMNS["color_sets"][1]):
+        assert "where the stimuli tables carry it" in text and "macaque_row" in text

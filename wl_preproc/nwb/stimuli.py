@@ -12,8 +12,12 @@ fixtures pin for the detector.
 
 **As drawn**: a session whose records carry the console build's keys
 (`Stimulus.carries`) gains `size_deg` and `light_xy` on every `stimuli` row and
-those and `window_deg` on every `stimulus_objects` row; a session whose records
-carry none builds exactly the columns it always did."""
+those and `window_deg` on every `stimulus_objects` row. Each later key is gated
+on its own, as the console's are: the light as drawn (`light_xyz_cd_m2`,
+wl-xcon's XC-562) on both tables, an array's `found_by` and `odd_place` on
+`stimuli`, and an object's `drawn` on `stimulus_objects` (the pop-out
+revision's XC-543). A session whose records carry none of a key builds exactly
+the columns it would without it."""
 
 from __future__ import annotations
 
@@ -42,6 +46,10 @@ def _numbers(place: Place) -> dict:
 
 def _light(drawn: AsDrawn) -> list[float]:
     return [math.nan, math.nan] if drawn.light_xy is None else [float(value) for value in drawn.light_xy]
+
+
+def _xyz(drawn: AsDrawn) -> list[float]:
+    return [math.nan] * 3 if drawn.light_xyz_cd_m2 is None else [float(value) for value in drawn.light_xyz_cd_m2]
 
 
 def _at(drawn: tuple[AsDrawn, ...], index: int) -> AsDrawn:
@@ -73,6 +81,9 @@ def stimulus_rows(trials: list[dict], matched: dict[int, RigTrial]) -> tuple[lis
     # The pop-out revision's (XC-543), each session-wide, as the console's are.
     revision = any(stimulus.carries & {"found_by", "odd_place"} for stimulus in stimuli)
     object_drawn = any("object_drawn" in stimulus.carries for stimulus in stimuli)
+    # The light as drawn (XC-562), gated on its own, so a console record from
+    # before it gains no column.
+    light = any("light_xyz_cd_m2" in stimulus.carries for stimulus in stimuli)
     for trial in trials:
         rig = matched.get(trial["trial_id"])
         if rig is None or rig.stimuli is None:
@@ -89,6 +100,8 @@ def stimulus_rows(trials: list[dict], matched: dict[int, RigTrial]) -> tuple[lis
                 "right": "" if stimulus.right is None else json.dumps(stimulus.right, sort_keys=True)}
             if console:
                 entry |= {"size_deg": _number(stimulus.as_drawn.size_deg), "light_xy": _light(stimulus.as_drawn)}
+            if light:
+                entry["light_xyz_cd_m2"] = _xyz(stimulus.as_drawn)
             if revision:
                 entry |= {"found_by": stimulus.found_by or "", "odd_place": _whole(stimulus.odd_place)}
             entries.append(entry)
@@ -102,6 +115,8 @@ def stimulus_rows(trials: list[dict], matched: dict[int, RigTrial]) -> tuple[lis
                         look = _at(drawn, index)
                         row |= {"size_deg": _number(look.size_deg), "window_deg": _number(look.window_deg),
                                 "light_xy": _light(look)}
+                    if light:
+                        row["light_xyz_cd_m2"] = _xyz(_at(drawn, index))
                     if object_drawn:
                         drawn_flag = _at(drawn, index).drawn
                         row["drawn"] = -1 if drawn_flag is None else int(drawn_flag)

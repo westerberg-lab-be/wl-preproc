@@ -63,6 +63,7 @@ from wl_preproc.events.rigfields import (
     TEXTS,
     WHOLE,
     XY,
+    XYZ,
     Fields,
     Kind,
 )
@@ -129,6 +130,10 @@ class AsDrawn:
     window_deg: float | None = None
     light_xy: tuple[float, float] | None = None
     drawn: bool | None = None
+    # The CIE 1931 XYZ, in cd/m2, of the light the rig drew it with (its Y the
+    # CIE luminance, not the macaque luminance a color set holds), null exactly
+    # where `light_xy` is (wl-xcon's XC-562).
+    light_xyz_cd_m2: tuple[float, float, float] | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -188,6 +193,7 @@ def _as_drawn(entry: dict, fields: Fields, field: str, *, object_drawn: bool = F
     return AsDrawn(size_deg=fields.read(entry, "size_deg", NUMBER, field=f"{field}.size_deg"),
                    window_deg=fields.read(entry, "window_deg", NUMBER, field=f"{field}.window_deg"),
                    light_xy=fields.read(entry, "light_xy", XY, field=f"{field}.light_xy"),
+                   light_xyz_cd_m2=fields.read(entry, "light_xyz_cd_m2", XYZ, field=f"{field}.light_xyz_cd_m2"),
                    drawn=fields.read(entry, "drawn", BOOLEAN, field=f"{field}.drawn") if object_drawn else None)
 
 
@@ -197,7 +203,7 @@ def _places(entry: dict, fields: Fields, field: str) -> tuple[tuple[Place, ...],
     objects = fields.read(entry, "objects", OBJECTS, field=f"{field}.objects")
     if objects is None:
         return None
-    carried = {key for item in objects for key in CONSOLE_KEYS if key in item}
+    carried = {key for item in objects for key in (*CONSOLE_KEYS, "light_xyz_cd_m2") if key in item}
     if any("drawn" in item for item in objects):
         carried.add("object_drawn")
     return (tuple(_place(item, fields, f"{field}.objects[]") for item in objects),
@@ -212,7 +218,7 @@ def _stimuli(row: dict, fields: Fields) -> tuple[Stimulus, ...] | None:
     for entry in entries:
         eyes = {eye: fields.read(entry, eye, MAPPING, field=f"stimuli[].{eye}") for eye in ("left", "right")}
         eye_objects, eye_at, eye_drawn = [], [], []
-        carried = {key for key in (*CONSOLE_KEYS, "found_by", "odd_place") if key in entry}
+        carried = {key for key in (*CONSOLE_KEYS, "light_xyz_cd_m2", "found_by", "odd_place") if key in entry}
         for eye, value in eyes.items():
             if value is not None:
                 eye_at.append((eye, _place(value, fields, f"stimuli[].{eye}")))

@@ -238,7 +238,7 @@ class PositionSet(dj.Manual):
         definition = """
         # A changed set sent with `reopen` after the session's first accepted
         # request (reopen-positions spec 2026-11-28 section 4.1; plan decision
-        # D1): its seq, the reason a person gave and when it arrived. Pending
+        # D1): its seq, wl.works' account of the change and when it arrived. Pending
         # while `placed_at` is null; only the montage pass that places it sets
         # that (spec section 4.2). The reason is listed in `GET /sessions` and
         # never written to an NWB file (D19).

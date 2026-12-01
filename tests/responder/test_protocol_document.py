@@ -99,3 +99,12 @@ def test_reopening_and_its_codes_are_documented():
     text = PROTOCOL.read_text(encoding="utf-8")
     row = next(line for line in text.splitlines() if line.startswith("| `422` |"))
     assert "`code`" in row
+
+
+def test_put_positions_refusals_read_as_the_code_gives_them():
+    """wl.works' notes of 2026-11-30: a schema 422 names the field and the
+    insertion only in its detail messages, and the body's check comes
+    before the 404."""
+    positions = _section("`PUT /positions`")
+    assert "detail[].msg" in positions and '"invalid request body"' in positions
+    assert "after the body's schema check" in positions

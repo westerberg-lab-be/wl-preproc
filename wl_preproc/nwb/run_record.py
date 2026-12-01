@@ -35,8 +35,10 @@ RUN_COLUMNS: dict[str, tuple[str, str]] = {
                                  "chromaticities, apex, source, and luminance in the cone luminance held names, not "
                                  "CIE Y) and drew it on the run's calibration at each luminance its starting values "
                                  "use (xy, desaturation, each color's light at full as CIE 1931 XYZ in cd/m2, and "
-                                 "drive levels); a look's light is its color's xyz times its fraction only at saturation 1; at any "
-                                 "saturation its drawn chromaticity is its light_xy, in the stimuli tables. Each "
+                                 "drive levels); a look's light as drawn, at any saturation, is its light_xyz_cd_m2, where the "
+                                 "stimuli tables carry it (since wl-xcon's XC-562; before it, XYZ = u x L / "
+                                 "(macaque_row . u) for its color u at luminance L, true only at saturation 1), and "
+                                 "its drawn chromaticity its light_xy, in the stimuli tables. Each "
                                  "realization's macaque_row is its calibration's macaque luminance row, and a set's design is "
                                  "how it was generated (null for one written by hand). As JSON text ('' if none)."),
     "specials": ("specials", "Each special trial kind its task declares, by name, with the setting that gives its "

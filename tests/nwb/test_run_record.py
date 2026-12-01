@@ -157,8 +157,8 @@ def test_the_runs_table_says_where_each_stage_was_left_and_the_runs_color_sets()
     column, text = RUN_COLUMNS["left"]
     assert column == "stages_left" and "'{}'" in text and "not the stage it starts in" in text
     text = RUN_COLUMNS["color_sets"][1]
-    assert "times its fraction" in text and "held" in text
-    assert all(word in text for word in ("only at saturation 1", "light_xy", "macaque_row", "design"))
+    assert "light as drawn, at any saturation, is its light_xyz_cd_m2" in text and "held" in text
+    assert all(word in text for word in ("light_xyz_cd_m2", "light_xy", "macaque_row", "design"))
     both = {"isohue": {"name": "isohue", "macaque_row": 3, "design": "generated"}}
     run_record(runs, blocks, RigRuns(runs=(_run(1, 0, color_sets=both),), problems=()), {})
     published = json.loads(runs[0]["record"]["color_sets"])
