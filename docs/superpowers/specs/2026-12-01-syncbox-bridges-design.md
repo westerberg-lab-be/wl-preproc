@@ -1,6 +1,6 @@
 # Part 2: bridging a sync box restart: design
 
-**Status:** draft for the requester's approval, 2026-12-01. This builds on
+**Status:** approved by the requester 2026-12-01. This builds on
 [`2026-10-22-syncbox-records-and-segments-design.md`](2026-10-22-syncbox-records-and-segments-design.md), section 7,
 and on [`2026-11-04-syncbox-header-design.md`](2026-11-04-syncbox-header-design.md), whose clocks are processes
 (`process_uuid`).
