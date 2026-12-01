@@ -1090,6 +1090,8 @@ class TimingProvenance(dj.Computed):
 
         if syncbox_fitted:
             try:
+                # The bridged session's codes (`timebase/bridges.py`): every
+                # placed clock's words, and the NI's filled into each downtime.
                 syncbox_pairs = clock_for(session_key, session_dir).codes()
                 syncbox_available = True
             except (FileNotFoundError, ValueError):
@@ -1353,6 +1355,12 @@ def _box_cross_check(session_dir: Path, reference: dict[int, float]
     from wl_preproc.timebase import segments
 
     try:
+        # Part 1's view, on purpose: this runs under the NI's clock alone,
+        # where the NI's codes are the session's record (amendment 60) and
+        # the bridges change nothing. The bridged session's codes would hold
+        # the NI's own words in each filled downtime, and checked against the
+        # NI those prove nothing (design spec
+        # `2026-12-01-syncbox-bridges-design.md` section 5.6).
         box = segments.read_syncbox_session(session_dir)
         own = box.reference()
         codes = box.codes()

@@ -743,12 +743,17 @@ def session_reference(session_dir: Path) -> dict[int, float]:
 
     Session time is t = 0 at the first barcode that places session time's
     clock (spec section 4.5; design spec
-    `2026-11-04-syncbox-header-design.md` section 5): every segment of that
-    clock, and no other, read from its `B` records with the barcode delay
-    added -- never from `GroundTruth`, which exists only in the synthetic
-    generator and will not exist in January.
+    `2026-11-04-syncbox-header-design.md` section 5). Every placed segment's
+    barcodes are read from its `B` records with the barcode delay added:
+    session time's clock's, and each later clock's a bridge placed, at its
+    offset (`timebase/bridges.py::bridged_session`; design spec
+    `2026-12-01-syncbox-bridges-design.md` section 5.1). Never from
+    `GroundTruth`, which exists only in the synthetic generator and will not
+    exist in January.
     """
-    session = read_syncbox_session(session_dir)
+    from wl_preproc.timebase import bridges
+
+    session = bridges.bridged_session(session_dir)
     if session.timed is None:
         raise ValueError(
             f"{session_dir}: the sync box log decoded no barcodes, so session "
@@ -762,19 +767,21 @@ def syncbox_scans(session_dir: Path) -> list[RecordingScan]:
     barcodes those that place it, as on the wire, and its extent from tick 0
     to its last frame's end (`timebase/extract.py::syncbox_stream`). Nothing is
     rendered into edges and decoded back, which lost a barcode within 400 ms
-    of tick 0 (part 1's deferred finding). A segment of session time's clock
-    that no barcode places is not scanned: its records are placed by its
-    clock, and it is neither a segment nor a rejection."""
+    of tick 0 (part 1's deferred finding). A placed segment that no barcode
+    places is not scanned, of session time's clock or of a clock a bridge
+    placed (`timebase/bridges.py::bridged_session`): its records are placed
+    by its clock, and it is neither a segment nor a rejection."""
     from wl_sync.barcode import Barcode
 
+    from wl_preproc.timebase import bridges
     from wl_preproc.timebase.extract import syncbox_stream
 
-    session = read_syncbox_session(session_dir)
+    session = bridges.bridged_session(session_dir)
     return [
         RecordingScan(path=log.path, stream=syncbox_stream(log),
                       barcodes=tuple(Barcode(value=value, start_us=tick_us) for value, tick_us in kept))
         for index, (log, kept) in enumerate(zip(session.logs, session.kept, strict=True))
-        if kept or not session.in_session_time(index)
+        if kept or not session.placed(index)
     ]
 
 

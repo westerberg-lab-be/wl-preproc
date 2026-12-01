@@ -169,15 +169,18 @@ def test_a_corrupt_word_in_the_last_trial_keeps_the_sync_box(tmp_path):
 
 
 def test_a_sync_box_that_restarted_stays_the_clock(tmp_path):
-    """Amendment 42: its restart is bridged by a device that recorded through
-    it (wl-sync part 2), so the NI is not chosen, though its codes hold more."""
+    """Amendment 42: the NI is not chosen, though its codes hold more. The
+    choice reads part 1's view, which places nothing (design spec
+    `2026-12-01-syncbox-bridges-design.md` section 5.5): how each later clock
+    was placed is recorded at timing, in `timebase.SyncBoxSegment`."""
     from wl_preproc.synth.recipe import SyncBoxRestartSpec
     from wl_preproc.timebase.clock import Choice, choose
 
     session_dir = _session(tmp_path, syncbox_restart=SyncBoxRestartSpec(at_s=7.5, gap_s=1.2))
     assert choose(session_dir, "pico") == Choice(
         source="syncbox",
-        reason="the sync box restarted within the session; it stays the clock, its restart bridged by wl-sync part 2")
+        reason="the sync box restarted within the session; it stays the clock, and timebase.SyncBoxSegment records "
+               "how each later clock was placed")
 
 
 def test_no_sync_box_log_and_an_ni_is_the_ni(tmp_path):
@@ -306,6 +309,19 @@ def test_the_sync_box_clocks_codes_are_its_log_in_session_time(tmp_path):
     times = [time for time, _code in codes]
     assert times == sorted(times) and 0.0 <= times[0] < 1.0
     assert any(getattr(event, "code", None) == Marker.SESSION_END for event in decode_stream(codes))
+
+
+@pytest.mark.parametrize(("source", "recipe_name"), [("syncbox", "ci"), ("nidq", "ni-clock")])
+def test_decoded_is_the_codes_decoded_for_a_session_with_one_clock(tmp_path, source, recipe_name):
+    """`Clock.decoded` is the stream the events stage and the eye's read: a
+    session whose box ran on one clock is decoded as one stream, as its codes
+    were before the bridges, and under the NI its first file's codes are."""
+    from wl_preproc.contracts.events import decode_stream
+    from wl_preproc.timebase.clock import Clock
+
+    clock = Clock(source=source, session_dir=_session(tmp_path, recipe_name))
+    decoded = clock.decoded()
+    assert decoded and decoded == decode_stream(clock.codes())
 
 
 def test_the_sync_box_clock_places_t0_by_its_first_barcode(tmp_path):
@@ -522,6 +538,8 @@ def test_a_sync_box_log_with_no_barcode_places_no_session_time_and_the_ni_keeps_
                 "it places nothing in session time")
     with pytest.raises(ValueError, match="the sync box log decoded no barcodes"):
         Clock(source="syncbox", session_dir=session_dir).codes()
+    with pytest.raises(ValueError, match="the sync box log decoded no barcodes"):
+        Clock(source="syncbox", session_dir=session_dir).decoded()
 
 
 # The names that reach the sync box's barcode reference or its codes

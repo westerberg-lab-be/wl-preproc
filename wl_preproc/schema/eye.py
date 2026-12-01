@@ -45,7 +45,6 @@ from wl_preproc.contracts.events import (
     TaskEvent,
     TaskTypeCode,
     decode_dva,
-    decode_stream,
 )
 from wl_preproc.eye.calibration import (
     CalibrationMap,
@@ -416,7 +415,7 @@ class EyeCalibration(dj.Computed):
         `(role, x, y)` triple this table needs survives only in the raw
         stream. `TimingProvenance.make()` re-decodes the identical stream
         for the identical reason; both read it through the session's clock
-        (`timebase/clock.py::Clock.codes`), which is what makes this a second
+        (`timebase/clock.py::Clock.decoded`), which is what makes this a second
         CALLER of one decode rather than a second, independently drifting
         implementation of it.
         """
@@ -472,8 +471,7 @@ class EyeCalibration(dj.Computed):
 
         # -- Re-decode the sync box's own code stream (see this method's own
         # docstring for why this cannot instead read `pipeline.event.Event`).
-        clock = clock_for(session_key, session_dir)
-        decoded = decode_stream(clock.codes())
+        decoded = clock_for(session_key, session_dir).decoded()
 
         # -- One pass over the stream: track the most recently announced
         # target per role and the most recently opened block, and close a

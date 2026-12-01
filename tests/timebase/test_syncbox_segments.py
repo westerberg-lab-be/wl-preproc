@@ -61,21 +61,46 @@ def test_segments_are_ordered_by_their_index_not_their_names(tmp_path):
 
 
 def test_session_time_comes_from_the_first_segment_alone(tmp_path):
+    """Part 1's view, which places nothing: the later clock's barcodes are
+    not in it."""
     session_dir, truth = _restarted(tmp_path)
-    reference = segments.session_reference(session_dir)
+    reference = segments.read_syncbox_session(session_dir).reference()
     assert sorted(reference) == list(range(1_000_000, 1_000_008))
     for value, start_s in truth.barcodes:
         if value in reference:
             assert reference[value] == pytest.approx(start_s, abs=1e-6)
 
 
-def test_the_boxs_codes_after_a_restart_are_left_out_not_mixed_in(tmp_path):
+def test_session_reference_holds_the_bridged_clock_too(tmp_path):
+    """The session's reference is the bridged session's: the NI recorded
+    through the restart, so the later clock's barcodes, less its process's
+    first, are placed at their offset (design spec
+    `2026-12-01-syncbox-bridges-design.md` section 5.1)."""
     session_dir, truth = _restarted(tmp_path)
-    codes = syncbox_codes(session_dir)
+    reference = segments.session_reference(session_dir)
+    assert sorted(reference) == [*range(1_000_000, 1_000_008), *range(1_000_010, 1_000_015)]
+    assert reference == pytest.approx({value: start_s for value, start_s in truth.barcodes if value in reference},
+                                      abs=1e-4)
+
+
+def test_the_boxs_codes_after_a_restart_are_left_out_not_mixed_in(tmp_path):
+    """Part 1's view: the later clock's code words are on another clock, and
+    nothing in it places them."""
+    session_dir, truth = _restarted(tmp_path)
+    codes = segments.read_syncbox_session(session_dir).codes()
     before = [(time_s, word) for time_s, word in truth.code_words if time_s < RESTART.syncbox_restart.at_s]
     assert [word for _, word in codes] == [word for _, word in before]
     for (got_s, _), (want_s, _) in zip(codes, before, strict=True):
         assert got_s == pytest.approx(want_s, abs=1e-5)
+
+
+def test_the_sessions_codes_after_a_restart_are_the_bridged_clocks_in_session_time(tmp_path):
+    """The session's codes are the bridged session's: every word the rig
+    emitted, the later clock's placed by its bridge, in emission order."""
+    session_dir, truth = _restarted(tmp_path)
+    codes = syncbox_codes(session_dir)
+    assert [word for _, word in codes] == [word for _, word in truth.code_words]
+    assert [time_s for time_s, _ in codes] == pytest.approx([time_s for time_s, _ in truth.code_words], abs=1e-4)
 
 
 def test_a_first_segment_with_no_barcode_leaves_session_time_to_the_next(tmp_path):
@@ -626,6 +651,45 @@ def test_a_payload_cut_by_an_unfilled_downtime_fails_on_its_own_clock(tmp_path):
     filled = session.with_bridges((DEVICE,), (Fill(1, 1.0, 28.4, (), None),))
     assert filled.decoded() == decode_stream(filled.codes())
     assert not any(isinstance(event, SimpleEvent) for event in filled.decoded())
+
+
+def test_the_clock_decodes_a_restart_left_unfilled_one_clock_at_a_time(tmp_path, monkeypatch):
+    """`Clock.decoded` is the bridged session's decode (ruling R9), never its
+    codes decoded as one stream, which would give the later clock's
+    TRIAL_START to the cut escape as its payload. The placement is given, as
+    `bridges.bridged_session` would give it."""
+    from wl_preproc.timebase import bridges
+    from wl_preproc.timebase.clock import Clock
+
+    syncbox_dir = tmp_path / "s" / "syncbox"
+    _segment(syncbox_dir, "seg-000.log", 0, _barcodes((1.0, 100), (2.0, 101), (3.0, 102))
+             + _codes((2.6, Escape.TRIAL_NUMBER), (2.7, 5)), process_uuid=PROCESS)
+    _segment(syncbox_dir, "seg-001.log", 1, _barcodes((0.4, 200), (1.4, 201), (2.4, 202))
+             + _codes((0.5, Marker.TRIAL_START)), process_uuid=LATER_PROCESS)
+    session = segments.read_syncbox_session(tmp_path / "s").with_bridges((DEVICE,), ())
+    monkeypatch.setattr(bridges, "bridged_session", lambda session_dir: session)
+    clock = Clock(source="syncbox", session_dir=tmp_path / "s")
+    assert clock.decoded() == session.decoded() != decode_stream(clock.codes())
+    assert any(isinstance(event, SimpleEvent) and event.code == Marker.TRIAL_START for event in clock.decoded())
+
+
+def test_a_placed_segment_that_no_barcode_places_is_not_scanned(tmp_path, monkeypatch):
+    """A later process's first segment, holding only its late first frame:
+    its clock is placed, so its records are placed by its clock, and it is
+    neither a segment nor a rejection, as on session time's clock."""
+    from wl_preproc.timebase import bridges
+
+    syncbox_dir = tmp_path / "s" / "syncbox"
+    _segment(syncbox_dir, "seg-000.log", 0, _barcodes((1.0, 100), (2.0, 101), (3.0, 102)), process_uuid=PROCESS)
+    _segment(syncbox_dir, "seg-001.log", 1, _barcodes((0.4, 200)) + _codes((0.5, 0x8001)),
+             process_uuid=LATER_PROCESS)
+    _segment(syncbox_dir, "seg-002.log", 2, _barcodes((1.4, 201), (2.4, 202)), process_uuid=LATER_PROCESS)
+    session = segments.read_syncbox_session(tmp_path / "s")
+    assert (session.clocks, session.kept[1]) == ((0, 1, 1), ())
+    assert [scan.path.name for scan in segments.syncbox_scans(tmp_path / "s")] == [
+        "seg-000.log", "seg-001.log", "seg-002.log"]
+    monkeypatch.setattr(bridges, "bridged_session", lambda session_dir: session.with_bridges((DEVICE,), ()))
+    assert [scan.path.name for scan in segments.syncbox_scans(tmp_path / "s")] == ["seg-000.log", "seg-002.log"]
 
 
 def test_an_unplaced_clock_stays_waiting_and_its_records_stay_out(tmp_path):

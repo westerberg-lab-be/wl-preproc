@@ -1,8 +1,9 @@
 """A session whose sync box restarted partway through (design spec
 `2026-10-22-syncbox-records-and-segments-design.md` section 4): its second
-segment is on another clock, so nothing in it is mixed into session time. A
-daemon pass rejects it with a reason and completes, the other devices are
-timed by their own fits, and the session is tier D until part 2 bridges it."""
+segment is on another clock, which a bridge places in session time (design
+spec `2026-12-01-syncbox-bridges-design.md` section 5). A daemon pass places
+it and completes, the other devices are timed by their own fits, and the
+session earns its tier."""
 
 from __future__ import annotations
 
@@ -35,13 +36,14 @@ def restarted(dj_conn, prefix, tmp_path_factory):
     (pipeline.Session & key).delete(prompt=False)
 
 
-def test_the_boxs_segment_after_a_restart_is_rejected_with_its_reason(restarted):
+def test_the_boxs_segment_after_a_restart_is_placed(restarted):
+    """The NI recorded through the restart, so it places the later clock,
+    and the box's later segment is a segment of session time."""
     from wl_preproc.schema import core
 
     key, _, _ = restarted
-    rejected = (core.RejectedSegment & key).to_dicts()
-    assert [(row["system"], row["file_path"], row["reason"]) for row in rejected] == [
-        ("syncbox", "seg-001.log", "no_shared_barcode")]
+    assert not len(core.RejectedSegment & key)
+    assert len(core.Segment & key & {"system": "syncbox", "segment_id": "seg-001.log"}) == 1
 
 
 def test_the_stage_completes_and_every_device_is_timed(restarted):
@@ -56,23 +58,28 @@ def test_the_stage_completes_and_every_device_is_timed(restarted):
     assert "spikeglx" in {row["system"] for row in (core.Segment & key).to_dicts()}
 
 
-def test_a_session_whose_box_restarted_is_tier_d(restarted):
+def test_a_session_whose_box_restarted_earns_tier_a(restarted):
+    """No word falls in the box's downtime, 7.5-8.7 s, the NI recorded every
+    word, and the trial count agrees."""
     from wl_preproc.schema import timebase
 
     key, _, _ = restarted
-    assert (timebase.TimingProvenance & key).fetch1("tier") == "D"
+    row = (timebase.TimingProvenance & key).fetch1()
+    assert (row["tier"], row["event_code_agreement"], row["trial_count_agreement"]) == ("A", 1.0, 1)
 
 
-def test_the_sync_box_counts_as_matched_only_the_barcodes_session_time_holds(restarted):
-    """Its identity fit counted the later process's barcodes as matched too,
-    though nothing places them until a bridge does (part 1's deferred
-    finding)."""
+def test_the_sync_box_counts_as_matched_the_barcodes_every_placed_clock_holds(restarted):
+    """Its identity fit counts as matched the barcodes session time holds,
+    which are now every placed clock's (part 1's deferred finding counted
+    the later process's before anything placed them): every barcode it
+    decoded, and more than session time's own clock holds."""
     from wl_preproc.schema import timebase
-    from wl_preproc.timebase.segments import session_reference
+    from wl_preproc.timebase.segments import read_syncbox_session, session_reference
 
     key, session_dir, _ = restarted
     fit = (timebase.SystemTimebase & key & {"system": "syncbox"}).fetch1()
-    assert fit["n_barcodes_matched"] == len(session_reference(session_dir)) < fit["n_barcodes_decoded"]
+    assert fit["n_barcodes_matched"] == len(session_reference(session_dir)) == fit["n_barcodes_decoded"]
+    assert fit["n_barcodes_matched"] > len(read_syncbox_session(session_dir).reference())
 
 
 def test_each_segment_of_the_box_is_recorded_with_its_role(restarted):
@@ -157,29 +164,30 @@ def later_runs(dj_conn, prefix, tmp_path_factory):
         (pipeline.Session & key).delete(prompt=False)
 
 
-def test_a_device_recording_begun_after_the_restart_is_rejected_and_the_session_tiered(later_runs):
-    """Spec sections 4 and 8: the run is rejected as `no_shared_barcode`, and
-    the stage completes: `TimingProvenance` placed every SpikeGLX run with
-    `fit_offset` and raised on this one (part 1's final review, its I1)."""
+def test_a_device_recording_begun_after_the_restart_is_placed(later_runs):
+    """Design spec `2026-12-01-syncbox-bridges-design.md` section 5.7: the
+    camera places the box's later clock, so the SpikeGLX run begun after the
+    restart shares its barcodes and is placed; the NI's first run holds
+    every word, and the session earns tier A."""
     from wl_preproc.schema import core, timebase
 
     (key, _), _, report = later_runs
-    rejected = {(row["system"], row["reason"]) for row in (core.RejectedSegment & key).to_dicts()
-                if "_g1_" in row["file_path"] or row["system"] == "syncbox"}
-    assert rejected == {("syncbox", "no_shared_barcode"), ("spikeglx", "no_shared_barcode")}
-    assert (timebase.TimingProvenance & key).fetch1("tier") == "D"
+    assert not len(core.RejectedSegment & key)
+    assert (timebase.TimingProvenance & key).fetch1("tier") == "A"
     assert not [error for error in report["errors"] if key["subject"] in str(error)]
 
 
-def test_a_device_whose_only_recording_began_after_the_restart_names_why(later_runs):
-    """Not `unfitted_system`, which names a system with too few barcodes, a
-    mostly-dead cable (part 1's final review, its I2)."""
+def test_a_device_whose_only_recording_began_after_the_restart_is_placed_and_the_session_tiered(later_runs):
+    """The camera places the box's later clock, so the only SpikeGLX run,
+    begun after the restart, is placed too. The NI's words begin at 9.7 s,
+    so its record agrees with the box's below 0.999, and the session is
+    tier D."""
     from wl_preproc.schema import core, timebase
 
     _, (key, _), report = later_runs
-    assert {(row["system"], row["reason"]) for row in (core.RejectedSegment & key).to_dicts()} == {
-        ("syncbox", "no_shared_barcode"), ("spikeglx", "no_shared_barcode")}
-    assert (timebase.TimingProvenance & key).fetch1("tier") == "D"
+    assert not len(core.RejectedSegment & key)
+    row = (timebase.TimingProvenance & key).fetch1()
+    assert row["tier"] == "D" and row["event_code_agreement"] < 0.999
     assert not [error for error in report["errors"] if key["subject"] in str(error)]
 
 

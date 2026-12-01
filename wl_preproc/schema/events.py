@@ -49,7 +49,6 @@ from wl_preproc.contracts.events import (
     Marker,
     PayloadEvent,
     SimpleEvent,
-    decode_stream,
 )
 from wl_preproc.events.assemble import AssembledBlock, AssembledTrial, assemble
 from wl_preproc.events.rigrecords import read_rig_records
@@ -415,8 +414,9 @@ def populate_session(key: dict, session_dir: Path) -> None:
     """
     session_key = {k: key[k] for k in pipeline.Session.primary_key}
 
-    converted = clock_for(session_key, session_dir).codes()
-    decoded = decode_stream(converted)
+    # Decoded through the clock: under the sync box, a restart left unfilled
+    # is decoded one placed clock at a time (ruling R9).
+    decoded = clock_for(session_key, session_dir).decoded()
     assembly = assemble(decoded)
 
     stream_end_s = max(

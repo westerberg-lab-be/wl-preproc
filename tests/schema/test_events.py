@@ -174,12 +174,11 @@ def test_populate_session_writes_the_measured_times(ci_session):
     from wl_preproc.events.assemble import assemble
     from wl_preproc.events.runs import stored_doubles
     from wl_preproc.schema import core, pipeline
-    from wl_preproc.schema.events import decode_stream
     from wl_preproc.timebase.clock import clock_for
 
     session_key, session_dir, _recipe = ci_session
     events.populate_session(session_key, session_dir)
-    assembly = assemble(decode_stream(clock_for(session_key, session_dir).codes()))
+    assembly = assemble(clock_for(session_key, session_dir).decoded())
 
     for measured, planted, table, prefix in (
             (core.measured_trials(session_key), {t.trial_id: t.start_s for t in assembly.trials},
