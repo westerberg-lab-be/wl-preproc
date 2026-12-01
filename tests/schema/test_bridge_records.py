@@ -98,7 +98,7 @@ def test_a_clock_past_255_is_recorded_without_a_number(tmp_path):
     would overflow `box_clock`, so its segments' rows hold none, and say
     why no bridge placed it. Built from a session whose later clock is
     renumbered 256, through the make's row builder: no database."""
-    from wl_preproc.schema.timebase import _segment_rows
+    from wl_preproc.schema.timebase import _bridge_rows, _segment_rows
     from wl_preproc.synth.recipe import CI_RECIPE, SyncBoxRestartSpec
     from wl_preproc.synth.session import generate_session
     from wl_preproc.timebase.bridges import BRIDGE_NONE, TOO_MANY_CLOCKS, Placement
@@ -120,3 +120,6 @@ def test_a_clock_past_255_is_recorded_without_a_number(tmp_path):
         "bridge_residual_ms_rms": None, "bridge_residual_ms_max": None}
     assert {column: rows[0][column] for column in BRIDGE_COLUMNS} == dict.fromkeys(BRIDGE_COLUMNS)
     assert (losses, fills) == ([], [])
+    # `TimingProvenance.Bridge` is keyed by `box_clock`, so it holds no row
+    # for a clock above 255.
+    assert _bridge_rows(key, stub) == []
