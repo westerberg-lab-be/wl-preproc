@@ -1008,7 +1008,8 @@ def test_a_later_clocks_bridge_clause_reads_as_the_brief_gives_it():
     loss = {"start_s": 7.0, "stop_s": 8.9981, "why": None}
     assert _bridge_clause(row(SEGMENT_BRIDGED_DEVICE, "nidq", loss=loss)).endswith(
         "; its downtime, 7.000 s to 8.998 s, lost its code words")
-    loss["why"] = "no NI recording"
-    assert _bridge_clause(row(SEGMENT_BRIDGED_DEVICE, "nidq", loss=loss)).endswith("lost its code words: no NI recording")
+    loss["why"] = "no readable NI recording"
+    assert _bridge_clause(row(SEGMENT_BRIDGED_DEVICE, "nidq", loss=loss)).endswith(
+        "lost its code words: no readable NI recording")
     assert _bridge_clause(row(SEGMENT_AFTER_RESTART, None)) == ", and no bridge placed it"
     assert _bridge_clause(row(SEGMENT_AFTER_RESTART, "why not")) == ", and no bridge placed it: why not"

@@ -201,7 +201,7 @@ def test_the_report_says_how_each_clock_was_placed(bridged, prefix):
 
     assert "placed on session time by the task PC's coded moments over 5 pairs, to " in line("task_pc")
     assert line("neither").endswith("no bridge placed it: no device placed it, and under 2 coded moments fell on it")
-    assert "lost its code words: no NI recording" in line("no_ni")
+    assert "lost its code words: no readable NI recording" in line("no_ni")
     assert "placed on session time by the behaviour camera's barcodes over " in line("no_ni")
     assert "filled from the NI with 17 code words" in line("ni_fill")
     # Each clock's downtime sits on that clock's one line, and is its own.
@@ -225,7 +225,7 @@ def test_a_lost_downtime_is_a_loss_line_that_fails_the_session(bridged, prefix):
                        "Sync box losses (24 h)")
     line = _line_for(section, f"`{folders['no_ni'].name}`")
     assert "the box was down" in line and "None" not in line
-    assert "(no NI recording)" in line
+    assert "(no readable NI recording)" in line
     assert "fails the session's timing check (tier D)" in line
 
 

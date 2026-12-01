@@ -300,6 +300,19 @@ def test_every_unplaced_reason_fits_its_column():
         assert len(value) <= 64, (name, len(value))
 
 
+def test_every_unfilled_reason_is_true_of_each_case_and_fits_its_column():
+    """`Loss.why`'s phrases: `FILL_NO_NI` covers no NI file and an unreadable
+    first file; `FILL_NO_LINE` covers an NI whose rate cannot be fitted and a
+    first file that shares no barcode with session time."""
+    assert bridges.FILL_NO_NI == "no readable NI recording"
+    assert bridges.FILL_NO_LINE == "the NI's first file has no line on session time"
+    reasons = {name: value for name, value in vars(bridges).items()
+               if name.startswith("FILL_") and isinstance(value, str)}
+    assert len(reasons) == 4
+    for name, value in reasons.items():
+        assert len(value) <= 64, (name, len(value))
+
+
 # --- the fill --------------------------------------------------------------------
 
 

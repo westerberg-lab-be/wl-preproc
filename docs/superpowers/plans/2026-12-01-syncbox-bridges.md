@@ -167,8 +167,8 @@ and §5 are binding. Read with it `2026-10-22-syncbox-records-and-segments-desig
     - `NO_DEVICE_MISSES = "no device placed it, and its coded moments miss by over 50 ms"`
     - `NO_DEVICE_OVERLAPS = "no device placed it, and the task PC's overlaps the clock before"`
   - **The fill's refusals, for `Loss.why`:**
-    - `FILL_NO_NI = "no NI recording"`
-    - `FILL_NO_LINE = "the NI's first file shares no barcode with session time"`
+    - `FILL_NO_NI = "no readable NI recording"`
+    - `FILL_NO_LINE = "the NI's first file has no line on session time"`
     - `FILL_NOT_COVERED = "the NI's first file does not cover it"`
     - `FILL_DISAGREES = "the NI's code words disagree with the box's within 1 s of it"`
   - `@dataclass(frozen=True, slots=True) class Placement`:
@@ -802,7 +802,7 @@ on `clock`:  (where[pos][1], rig.session_time(at))
   - `test_syncbox_bridges.py::test_the_report_says_how_each_clock_was_placed`:
     - `task_pc` names "the task PC's coded moments";
     - `neither` ends "no bridge placed it: no device placed it, and under 2 coded moments fell on it";
-    - `no_ni` holds "lost its code words: no NI recording";
+    - `no_ni` holds "lost its code words: no readable NI recording";
     - `_declared_count` equals the line count.
   - `test_syncbox_bridges.py::test_a_lost_downtime_is_a_loss_line_that_fails_the_session`: in "Sync box losses (24
     h)", `no_ni`'s line holds "the box was down" and "fails the session's timing check (tier D)".

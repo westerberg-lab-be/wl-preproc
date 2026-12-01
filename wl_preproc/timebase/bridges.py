@@ -117,8 +117,8 @@ NO_DEVICE_OVERLAPS = "no device placed it, and the task PC's overlaps the clock 
 BEFORE_SESSION_TIME = "it ran before session time's clock, so it is not placed"
 
 # Why a downtime was not filled, for `Loss.why`.
-FILL_NO_NI = "no NI recording"
-FILL_NO_LINE = "the NI's first file shares no barcode with session time"
+FILL_NO_NI = "no readable NI recording"
+FILL_NO_LINE = "the NI's first file has no line on session time"
 FILL_NOT_COVERED = "the NI's first file does not cover it"
 FILL_DISAGREES = "the NI's code words disagree with the box's within 1 s of it"
 
