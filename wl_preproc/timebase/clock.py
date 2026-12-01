@@ -408,7 +408,10 @@ def syncbox_codes(session_dir: Path) -> list[tuple[float, int]]:
     Identity rate: session time IS the sync box's own timeline (spec section
     4.5), the special case `SystemTimebase.make()` applies to this same system
     for the same reason. The sync box's codes are the session's codes while it
-    is the clock, and every stage reads them through `Clock.codes`."""
+    is the clock. The events and eye stages read them decoded, through
+    `Clock.decoded`, which decodes a restart left unfilled one clock at a
+    time; the timing stage holds the box's own words, with no fill, against
+    the NI's (`SyncBoxSession.own_codes`, ruling R10)."""
     return _bridged_syncbox(session_dir).codes()
 
 

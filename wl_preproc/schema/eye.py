@@ -413,8 +413,9 @@ class EyeCalibration(dj.Computed):
         payload's own words -- only `TRIAL_NUMBER`, `BLOCK_START` and
         `CONDITION` get one (see that function's own body) -- so the
         `(role, x, y)` triple this table needs survives only in the raw
-        stream. `TimingProvenance.make()` re-decodes the identical stream
-        for the identical reason; both read it through the session's clock
+        stream. `schema/events.py::populate_session` reads the same decode
+        for the trials, and `TimingProvenance.make()` for its decode errors;
+        each reads it through the session's clock
         (`timebase/clock.py::Clock.decoded`), which is what makes this a second
         CALLER of one decode rather than a second, independently drifting
         implementation of it.

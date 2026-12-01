@@ -1,0 +1,232 @@
+"""A bridged session's timing stage, end to end (design spec
+`2026-12-01-syncbox-bridges-design.md` §0 decisions 3 and 5, §5.5 to §5.7).
+Each case lands one synthetic session whose sync box restarted, runs one
+daemon pass, and pins the tier the session earns: a bridged session earns
+its own, within the timing check, where a downtime filled from the NI counts
+as covered and an unfilled one is a loss that fails the check when it
+overlaps a run. `timebase.TimingProvenance.Bridge` names each later clock's
+bridge and its downtime."""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.identities import new_animal
+
+
+def _four_runs():
+    """Four runs of one 3 s trial each, over a 12 s montage (Task 5's
+    task-PC recipe as first written)."""
+    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import BlockSpec, MontageSpec
+
+    return {"blocks": tuple(BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=1, trial_duration_s=3.0)
+                            for _ in range(4)),
+            "montages": (MontageSpec(start_s=0.0, end_s=12.0),)}
+
+
+@pytest.fixture(scope="module")
+def bridged(dj_conn, prefix, tmp_path_factory):
+    """Seven `ci`-based sessions of one animal on one day, landed by name as
+    `test_syncbox_losses.py::landed` lands its own, after one daemon pass,
+    deleted after the module. Yields their keys, folders and generated truths,
+    by name, and the daemon's report.
+
+    - `ni_fill`: in runs, the box down at 8.5 s for 1.2 s; the NI recorded
+      through it and fills it.
+    - `no_ni`: the box and the behaviour camera only, in runs, down at 8.5 s.
+    - `camera`: down at 7.5 s for 1.2 s, and SpikeGLX stopped at 7.0 s for
+      1.9 s, so its first file ends before the restart and its second holds
+      no barcode of session time's clock; no runs.
+    - `task_pc`: the box alone, four runs of 3 s, down at 7.0 s. The restart
+      is moved from 4.0 s, where session time's clock holds three rig
+      instants over 3 s and the rig's clock fits at +1,352 ppm, past its
+      limit, so nothing places it (Task 5's report).
+    - `neither`: the box alone, in runs, down at 10.0 s: one coded moment
+      after it.
+    - `twice`: in runs, down at 4.0 s and again at 10.0 s.
+    - `plain`: no restart."""
+    from wl_preproc import daemon
+    from wl_preproc.schema import pipeline
+    from wl_preproc.synth.recipe import RECIPES, RestartSpec, SyncBoxRestartSpec
+    from wl_preproc.synth.session import generate_session
+
+    from tests.schema.test_eye_populate import _land
+
+    daemon.activate_all(prefix=prefix)
+    animal = new_animal()
+    root = tmp_path_factory.mktemp("bridged")
+    cases = {
+        "ni_fill": {"runs": True, "syncbox_restart": SyncBoxRestartSpec(at_s=8.5, gap_s=1.2)},
+        "no_ni": {"systems": ("syncbox", "bcam"), "runs": True, "syncbox_restart": SyncBoxRestartSpec(at_s=8.5)},
+        "camera": {"syncbox_restart": SyncBoxRestartSpec(at_s=7.5, gap_s=1.2),
+                   "spikeglx_restart": RestartSpec(at_s=7.0, gap_s=1.9)},
+        "task_pc": {"systems": ("syncbox",), "runs": True, **_four_runs(),
+                    "syncbox_restart": SyncBoxRestartSpec(at_s=7.0, gap_s=1.2)},
+        "neither": {"systems": ("syncbox",), "runs": True, "syncbox_restart": SyncBoxRestartSpec(at_s=10.0)},
+        "twice": {"runs": True, "syncbox_restart": SyncBoxRestartSpec(at_s=4.0, gap_s=1.2),
+                  "syncbox_later_restarts": (SyncBoxRestartSpec(at_s=10.0, gap_s=1.2),)},
+        "plain": {},
+    }
+    keys, folders, truths = {}, {}, {}
+    for name, update in cases.items():
+        session = animal.session(on=animal.first_day)
+        recipe = RECIPES["ci"].model_copy(update={"subject": session.subject, "session_id": session.session_id,
+                                                  **update})
+        truths[name] = generate_session(root, recipe)
+        keys[name] = _land(root, recipe, session.session_datetime, acquisition_systems=recipe.systems)
+        folders[name] = root / recipe.session_id
+    report = daemon.run_once(prefix=prefix)
+    yield keys, folders, truths, report
+    for key in keys.values():
+        (pipeline.Session & key).delete(prompt=False)
+
+
+def _overlapped_runs(truth, start_s: float, stop_s: float) -> list[int]:
+    """The numbers of the generated runs, one per block, from 1, that the
+    window `(start_s, stop_s)` overlaps."""
+    return [number for number, block in enumerate(truth.blocks, start=1)
+            if start_s < block.end_s and stop_s > block.start_s]
+
+
+def _bridges(key) -> list[dict]:
+    from wl_preproc.schema import timebase
+
+    return (timebase.TimingProvenance.Bridge & key).to_dicts(order_by="box_clock")
+
+
+def test_each_case_earns_its_tier(bridged):
+    from wl_preproc.schema import timebase
+
+    keys, _, _, report = bridged
+    assert {name: (timebase.TimingProvenance & key).fetch1("tier") for name, key in keys.items()} == {
+        "ni_fill": "A", "no_ni": "D", "camera": "A", "task_pc": "D", "neither": "D", "twice": "A", "plain": "A"}
+    assert not [error for error in report["errors"] if any(key["subject"] in str(error) for key in keys.values())]
+
+
+def test_each_tier_is_earned_for_its_reason(bridged):
+    """`ni_fill` and `twice`: every downtime filled, so no loss, and two
+    full-code records that agree. `camera`: its downtime unfilled, but no
+    run to lose words from, and no word fell in it. `no_ni` and `task_pc`:
+    a bridge placed every segment, so nothing is rejected, and the unfilled
+    downtime overlaps a run, which fails the timing check (`no_ni`'s trial
+    count disagrees too, its downtime holding trials). `neither`: the later
+    segment is rejected as part 1 rejects it."""
+    from wl_preproc.schema import core, timebase
+    from wl_preproc.timebase import bridges, segments
+
+    keys, folders, truths, _ = bridged
+    for name in ("ni_fill", "twice", "camera"):
+        row = (timebase.TimingProvenance & keys[name]).fetch1()
+        assert (row["n_full_code_records"], row["event_code_agreement"], row["decode_errors"]) == (2, 1.0, 0), name
+    for name in ("ni_fill", "twice"):
+        assert not len(timebase.SyncBoxSegment.Loss & keys[name] & {"cause": "restart"}), name
+
+    def timing_check_fails(name):
+        runs = timebase.measured_runs(keys[name])
+        return bridges.bridged_session(folders[name]).fails_the_timing_check(runs)
+
+    # The restart's loss says why it was not filled (`Loss.why`, ruling R13).
+    whys = {}
+    for name in ("no_ni", "task_pc", "camera"):
+        (loss,) = (timebase.SyncBoxSegment.Loss & keys[name] & {"cause": "restart"}).to_dicts()
+        assert loss["path"] == "W", name
+        whys[name] = loss["why"]
+        if name != "camera":
+            assert timing_check_fails(name), name
+    assert whys == {"no_ni": bridges.FILL_NO_NI, "task_pc": bridges.FILL_NO_NI, "camera": bridges.FILL_NOT_COVERED}
+    # `no_ni`'s downtime holds run 2's start, so the events measure one run
+    # where the rig ran two; it overlaps both.
+    (no_ni,) = _bridges(keys["no_ni"])
+    assert _overlapped_runs(truths["no_ni"], no_ni["downtime_start_s"], no_ni["downtime_stop_s"]) == [1, 2]
+    (task_pc,) = _bridges(keys["task_pc"])
+    assert _overlapped_runs(truths["task_pc"], task_pc["downtime_start_s"], task_pc["downtime_stop_s"]) == [3]
+    assert not timebase.measured_runs(keys["camera"]) and not timing_check_fails("camera")
+    (rejected,) = (core.RejectedSegment & keys["neither"]).to_dicts()
+    assert (rejected["system"], rejected["file_path"], rejected["reason"]) == (
+        "syncbox", "seg-001.log", segments.NO_SHARED_BARCODE)
+
+
+def test_the_provenance_names_each_clocks_bridge_and_its_downtime(bridged):
+    from wl_preproc.timebase.bridges import NO_DEVICE_TOO_FEW
+
+    keys, _, _, _ = bridged
+    assert {name: [(row["box_clock"], row["bridge"], row["bridge_through"], row["filled_words"] is None)
+                   for row in _bridges(key)] for name, key in keys.items()} == {
+        "ni_fill": [(1, "device", "nidq", False)],
+        "no_ni": [(1, "device", "bcam", True)],
+        "camera": [(1, "device", "bcam", True)],
+        "task_pc": [(1, "task_pc", "task_pc", True)],
+        "neither": [(1, "none", NO_DEVICE_TOO_FEW, True)],
+        "twice": [(1, "device", "nidq", False), (2, "device", "nidq", False)],
+        "plain": [],
+    }
+    (fill,) = _bridges(keys["ni_fill"])
+    assert fill["filled_words"] == 17
+    assert (fill["downtime_start_s"], fill["downtime_stop_s"]) == pytest.approx((8.0, 10.0), abs=1e-3)
+    assert fill["first_segment"] == 1 and fill["bridge_pairs"] >= 2
+    (task_pc,) = _bridges(keys["task_pc"])
+    assert task_pc["bridge_residual_ms_max"] < 50
+    assert task_pc["downtime_start_s"] < 7.0 < task_pc["downtime_stop_s"]
+    # A clock nothing placed has no downtime and no precision.
+    (neither,) = _bridges(keys["neither"])
+    unplaced = ("bridge_pairs", "bridge_residual_ms_rms", "bridge_residual_ms_max", "downtime_start_s",
+                "downtime_stop_s")
+    assert [neither[column] for column in unplaced] == [None] * len(unplaced)
+    assert [row["first_segment"] for row in _bridges(keys["twice"])] == [1, 2]
+
+
+def test_the_agreement_counts_the_boxs_own_words_only(bridged):
+    """Spec §5.6, ruling R10: the filled words are the NI's, so they are
+    held against nothing; the box's own are held against the NI's outside
+    every filled stretch."""
+    from wl_preproc.schema import timebase
+    from wl_preproc.timebase import bridges
+
+    keys, folders, _, _ = bridged
+    assert (timebase.TimingProvenance & keys["ni_fill"]).fetch1("event_code_agreement") == 1.0
+    session = bridges.bridged_session(folders["ni_fill"])
+    assert len(session.codes()) - len(session.own_codes()) == 17
+
+
+def test_every_segment_of_a_bridged_session_is_placed(bridged):
+    from wl_preproc.schema import core
+
+    keys, _, _, _ = bridged
+    assert {name: len(core.RejectedSegment & keys[name]) for name in ("no_ni", "camera", "task_pc", "twice")} == {
+        "no_ni": 0, "camera": 0, "task_pc": 0, "twice": 0}
+
+
+def test_a_session_with_no_restart_has_no_bridge_row(bridged):
+    from wl_preproc.schema import timebase
+
+    keys, _, _, _ = bridged
+    assert not len(timebase.TimingProvenance.Bridge & keys["plain"])
+    assert (timebase.TimingProvenance & keys["plain"]).fetch1("tier") == "A"
+
+
+def test_the_decode_errors_are_the_clocks_grouped_decode(bridged, monkeypatch):
+    """Ruling R9: the errors counted are those of the clock's decode
+    (`Clock.decoded`), each run of placed clocks joined by filled downtimes
+    decoded as one stream, never the codes decoded again as one. The
+    session is timed again with one error added to that decode, then
+    restored."""
+    from wl_preproc.contracts.events import DecodeError
+    from wl_preproc.schema import timebase
+    from wl_preproc.timebase import segments
+
+    keys, _, _, _ = bridged
+    key = keys["no_ni"]
+    decoded = segments.SyncBoxSession.decoded
+    monkeypatch.setattr(segments.SyncBoxSession, "decoded",
+                        lambda self: [*decoded(self), DecodeError(time_s=0.5, reason="added")])
+    try:
+        (timebase.TimingProvenance & key).delete(prompt=False)
+        timebase.TimingProvenance.populate(key)
+        assert (timebase.TimingProvenance & key).fetch1("decode_errors") == 1
+        assert len(timebase.TimingProvenance.Bridge & key) == 1
+    finally:
+        monkeypatch.undo()
+        (timebase.TimingProvenance & key).delete(prompt=False)
+        timebase.TimingProvenance.populate(key)
+    assert (timebase.TimingProvenance & key).fetch1("decode_errors") == 0
