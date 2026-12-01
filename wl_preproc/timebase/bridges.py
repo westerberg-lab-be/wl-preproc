@@ -27,25 +27,34 @@ says why when none is found.
   with the NI's code words where the NI's first file covers both its ends and
   the two records agree, word for word, at each end.
 
-Pure, as `timebase/fit.py` is: no DataJoint and no file I/O. Reading a
-session's files into these inputs is the caller's.
+The core is pure, as `timebase/fit.py` is: no DataJoint and no file I/O.
+The last section reads a session's files into its inputs (`bridged_session`,
+`place_clocks`), once per timing (R15): the devices, the rig's record for the
+manifest's subject (R14), and the NI's first file for the fills.
 """
 
 from __future__ import annotations
 
+import functools
+import hashlib
+import json
 import logging
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+import yaml
 from wl_sync.barcode import Barcode
 
-from wl_preproc.contracts.events import DecodedEvent
+from wl_preproc.contracts.events import DecodedEvent, decode_stream
+from wl_preproc.contracts.manifest import SessionManifest
+from wl_preproc.contracts.paths import MANIFEST_FILENAME, XCON_DIRNAME
 from wl_preproc.events.agreement import MIN_CODE_WORD_SLOT_S
 from wl_preproc.events.assemble import assemble
-from wl_preproc.events.rigrecords import CHANGES_NAME, CONTROLS_NAME, RigRecords
-from wl_preproc.events.rigruns import RigRun
+from wl_preproc.events.rigrecords import CHANGES_NAME, CONTROLS_NAME, RigRecords, read_rig_records
+from wl_preproc.events.rigruns import CONFIG_NAME, RECORD_NAME, RigRun, read_rig_runs
 from wl_preproc.events.rigtiming import (
     RIG_CLOCK_LIMIT_S,
     RigClock,
@@ -54,10 +63,16 @@ from wl_preproc.events.rigtiming import (
     join_codes,
     run_instants,
 )
+from wl_preproc.timebase import clock as timebase_clock
+from wl_preproc.timebase import segments
+from wl_preproc.timebase._nidq_meta import read_nidq_meta
+from wl_preproc.timebase._rhs_header import INFO_FILENAME
+from wl_preproc.timebase.extract import RHS_DIGITAL_IN_FILENAME, find_recordings
 from wl_preproc.timebase.fit import OffsetFit, RateFit, fit_offset, fit_rate_across
+from wl_preproc.timebase.strobes import RESIDUAL_LIMIT_S
 
 if TYPE_CHECKING:
-    from wl_preproc.timebase.segments import Downtime
+    from wl_preproc.timebase.segments import Downtime, SyncBoxSession
 
 logger = logging.getLogger(__name__)
 
@@ -503,3 +518,195 @@ def fill_downtime(
 
     fill = Fill(clock=downtime.clock, start_s=start_s, stop_s=stop_s, words=(), why=None)
     return replace(fill, words=tuple((t, code) for t, code in ni_codes if fill.holds(t)))
+
+
+# --- A session's bridges, read from its files (spec §5.1, R2, R3, R14, R15). ---
+
+# The systems a device bridge reads, in R2's order, each with the name it
+# places through.
+_DEVICE_SYSTEMS = (("rhs", THROUGH_INTAN), ("ohdpi", THROUGH_OHDPI), ("bcam", THROUGH_BCAM))
+# The rig's record files the task PC reads (`read_rig_runs`, `read_rig_records`).
+_RIG_FILES = (RECORD_NAME, CONFIG_NAME, CHANGES_NAME, CONTROLS_NAME)
+
+
+def _ni_recordings(session_dir: Path) -> tuple[Device, tuple[Path, ...]] | None:
+    """The NI as a device, each file's barcodes through `clock._ni_barcodes`
+    (its per-file cache), its nominal rate the first file's `.meta`, and the
+    files it holds, in `nidq_files`' order. A file whose barcodes or `.meta`
+    cannot be read is left out, with a WARNING; None where none is left."""
+    recordings, paths, rates = [], [], []
+    for path in timebase_clock.nidq_files(session_dir):
+        try:
+            status = path.stat()
+            read = timebase_clock._ni_barcodes(str(path), status.st_size, status.st_mtime_ns)
+            rate_hz = read_nidq_meta(path.with_suffix(".meta")).sample_rate_hz
+        except (ValueError, OSError) as error:
+            logger.warning("the NI's %s is left out of the bridges, since it cannot be read: %s", path, error)
+            continue
+        recordings.append(tuple(Barcode(value=value, start_us=round(seconds * 1e6)) for value, seconds in read))
+        paths.append(path)
+        rates.append(rate_hz)
+    if not recordings:
+        return None
+    device = Device(through=THROUGH_NIDQ, recordings=tuple(recordings), nominal_rate_hz=rates[0],
+                    limit_s=RESIDUAL_LIMIT_S)
+    return device, tuple(paths)
+
+
+def _scanned(session_dir: Path, system: str, through: str) -> Device | None:
+    """One system other than the NI as a device, each recording read by
+    `scan_recording`. A recording that cannot be read is left out, with a
+    WARNING; None where none is left. Intan is held to `RESIDUAL_LIMIT_S`, a
+    camera to one frame period (R3)."""
+    scans = []
+    for path in find_recordings(system, session_dir / system):
+        try:
+            scans.append(segments.scan_recording(system, path))
+        except (ValueError, OSError) as error:
+            logger.warning("%s's %s is left out of the bridges, since it cannot be read: %s", through, path, error)
+    if not scans:
+        return None
+    fs_hz = scans[0].stream.fs_hz
+    return Device(through=through, recordings=tuple(scan.barcodes for scan in scans), nominal_rate_hz=fs_hz,
+                  limit_s=RESIDUAL_LIMIT_S if through == THROUGH_INTAN else 1.0 / fs_hz)
+
+
+def _devices(session_dir: Path) -> tuple[tuple[Device, tuple[Path, ...]] | None, tuple[Device, ...]]:
+    """The NI with its files, and every device in R2's order."""
+    ni = _ni_recordings(session_dir)
+    devices = [] if ni is None else [ni[0]]
+    for system, through in _DEVICE_SYSTEMS:
+        device = _scanned(session_dir, system, through)
+        if device is not None:
+            devices.append(device)
+    return ni, tuple(devices)
+
+
+def device_recordings(session_dir: Path) -> tuple[Device, ...]:
+    """The session's devices, in R2's order `nidq`, `intan`, `ohdpi`, `bcam`:
+    each system's readable recordings, a system with none omitted."""
+    return _devices(session_dir)[1]
+
+
+def placement_inputs(session_dir: Path) -> str:
+    """A sha256 hex digest of what `bridged_session` reads, as
+    `clock.choice_inputs` makes its own: by path within the session, size and
+    `mtime_ns`, stat only. Every sync box log; every NI file and its
+    `.meta`; every Intan recording's `digitalin.dat` and `info.rhs`; every
+    eye-tracker file and camera sidecar; the manifest; and the rig's
+    `runs.jsonl`, `config.json`, `parameter_changes.jsonl` and
+    `controls.jsonl`."""
+    paths = [
+        *find_recordings("syncbox", session_dir / "syncbox"),
+        *(path for nidq in timebase_clock.nidq_files(session_dir) for path in (nidq, nidq.with_suffix(".meta"))),
+        *(path for recording in find_recordings("rhs", session_dir / "rhs")
+          for path in (recording / RHS_DIGITAL_IN_FILENAME, recording / INFO_FILENAME)),
+        *find_recordings("ohdpi", session_dir / "ohdpi"),
+        *find_recordings("bcam", session_dir / "bcam"),
+        session_dir / MANIFEST_FILENAME,
+        *(session_dir / XCON_DIRNAME / name for name in _RIG_FILES),
+    ]
+
+    def stat(path: Path) -> list:
+        try:
+            status = path.stat()
+        except FileNotFoundError:
+            return [str(path.relative_to(session_dir)), None, None]
+        return [str(path.relative_to(session_dir)), status.st_size, status.st_mtime_ns]
+
+    return hashlib.sha256(json.dumps([stat(path) for path in paths]).encode()).hexdigest()
+
+
+def bridged_session(session_dir: Path) -> SyncBoxSession:
+    """The session's sync box with its later clocks placed and its downtimes
+    filled. A session whose box placed nothing in session time, or ran on
+    one clock, is `read_syncbox_session`'s as it is, and no device is read
+    or statted (spec §4). Otherwise it is read once per timing: cached on the
+    folder and `placement_inputs` (R15)."""
+    session = segments.read_syncbox_session(session_dir)
+    if session.timed is None or len(set(session.clocks)) == 1:
+        return session
+    return _bridged(str(session_dir), placement_inputs(session_dir))
+
+
+def place_clocks(session_dir: Path) -> tuple[Placement, ...]:
+    """One placement per later clock (spec §5.1)."""
+    return bridged_session(session_dir).placements
+
+
+def _manifest_subject(session_dir: Path) -> str | None:
+    """The session's subject, from its manifest (R14); None where it cannot
+    be read, with a WARNING."""
+    try:
+        text = (session_dir / MANIFEST_FILENAME).read_text(encoding="utf-8")
+        return SessionManifest.from_yaml(text).subject
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        logger.warning("%s: its manifest cannot be read, so the task PC has no rig record: %s", session_dir, error)
+        return None
+
+
+def _task_pc(session_dir: Path, session: SyncBoxSession) -> Callable[[int, Mapping[int, float]], list | str]:
+    """`place_in_order`'s task PC: the rig's record for the manifest's
+    subject, matched against each clock's codes, each clock decoded on its
+    own and every clock given, so occurrences count across them all (R5)."""
+    subject = _manifest_subject(session_dir)
+    runs = None if subject is None else read_rig_runs(session_dir, subject)
+    if runs is None:
+        return lambda clock_number, offsets: NO_DEVICE_NO_RIG
+    records = read_rig_records(session_dir)
+    streams = [(number, decode_stream(session.clock_codes(number))) for number in sorted(set(session.clocks))]
+    return lambda clock_number, offsets: task_pc_pairs(records, runs.runs, streams, offsets, clock_number)
+
+
+def _fill(downtime: Downtime, session: SyncBoxSession, ni: tuple[Device, tuple[Path, ...]] | None,
+          reference: Mapping[int, float], first_file: Path | None) -> Fill:
+    """The fill of one downtime from the NI's first file, placed by that
+    file's own line against `reference`, or why there is none."""
+
+    def unfilled(why: str, detail: str) -> Fill:
+        logger.warning("the downtime before sync box clock %d is not filled: %s", downtime.clock, detail)
+        return Fill(clock=downtime.clock, start_s=downtime.start_s, stop_s=downtime.stop_s, words=None, why=why)
+
+    if ni is None:
+        return unfilled(FILL_NO_NI, "the session has no readable NI recording")
+    device, paths = ni
+    if first_file not in paths:
+        return unfilled(FILL_NO_LINE, f"the NI's first file {first_file} cannot be read")
+    position = paths.index(first_file)
+    line = device_line(device, reference)
+    offset = None if line is None else line[1][position]
+    if offset is None:
+        return unfilled(FILL_NO_LINE, f"the NI's first file {first_file} shares no barcode with session time")
+    scale = line[0].scale
+
+    def placed(device_s: float) -> float:
+        return device_s / scale + offset.offset_s
+
+    ni_codes = [(placed(time_s), code) for time_s, code in timebase_clock.nidq_codes(first_file)]
+    ni_barcodes_s = [placed(barcode.start_us / 1e6) for barcode in device.recordings[position]]
+    return fill_downtime(downtime, session.own_codes(), ni_codes, ni_barcodes_s)
+
+
+@functools.lru_cache(maxsize=64)
+def _bridged(session_dir: str, inputs: str) -> SyncBoxSession:
+    """`bridged_session`'s work, once per `(session_dir, inputs)`: `inputs`
+    is `placement_inputs`, so a changed file reads the session again.
+
+    Place every later clock, by the devices in order and then the task PC;
+    then fill each downtime between two placed clocks from the NI's first
+    file, placed by its line against session time's barcodes and every
+    device-placed clock's."""
+    path = Path(session_dir)
+    session = segments.read_syncbox_session(path)
+    later = session.later_barcodes()
+    ni, devices = _devices(path)
+    placements = place_in_order(sorted(set(session.clocks) - {session.timed}), session.timed, session.reference(),
+                                later, session.clock_extents(), devices, _task_pc(path, session))
+    placed = session.with_bridges(placements, ())
+    reference = session.reference() | {value: clock_s + placement.offset_s
+                                       for placement in placements if placement.bridge == BRIDGE_DEVICE
+                                       for value, clock_s in later[placement.clock].items()}
+    files = timebase_clock.nidq_files(path)
+    first_file = files[0] if files else None
+    fills = tuple(_fill(downtime, placed, ni, reference, first_file) for downtime in placed.downtimes())
+    return session.with_bridges(placements, fills)
