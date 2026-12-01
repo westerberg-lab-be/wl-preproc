@@ -28,11 +28,15 @@ from wl_preproc.timebase.bridges import (
     NO_DEVICE_RIG_UNFITTED,
     NO_DEVICE_TOO_FEW,
     THROUGH_BCAM,
+    THROUGH_INTAN,
     THROUGH_NIDQ,
+    THROUGH_OHDPI,
     THROUGH_TASK_PC,
     bridged_session,
+    device_recordings,
     place_clocks,
 )
+from wl_preproc.timebase.strobes import RESIDUAL_LIMIT_S
 
 RESTART = CI_RECIPE.model_copy(update={"syncbox_restart": SyncBoxRestartSpec(at_s=7.5, gap_s=1.2)})
 
@@ -191,18 +195,74 @@ def test_an_ni_file_whose_code_words_cannot_be_read_is_left_out_as_unreadable(tm
                for record in caplog.records)
 
 
-def test_an_ni_file_that_shares_no_barcode_with_session_time_has_no_line(tmp_path, monkeypatch):
-    """A readable NI first file whose every barcode value is foreign to the
-    box's places nothing and fills nothing: `FILL_NO_LINE`, not `FILL_NO_NI`."""
+def test_an_ni_whose_rate_cannot_be_fitted_has_no_line(tmp_path, monkeypatch, caplog):
+    """A readable NI whose every barcode value is foreign to the box's shares
+    too few to fit a rate, so nothing places its first file: `FILL_NO_LINE`,
+    not `FILL_NO_NI`, and the WARNING says the rate is what failed."""
     session_dir, _truth = _generated(tmp_path, runs=True, syncbox_restart=SyncBoxRestartSpec(at_s=8.5, gap_s=1.2))
     real = clock._ni_barcodes
     monkeypatch.setattr(clock, "_ni_barcodes", lambda path, size, mtime_ns: tuple(
         (value + 50_000_000, seconds) for value, seconds in real(path, size, mtime_ns)))
-    session = bridged_session(session_dir)
+    with caplog.at_level(logging.WARNING, logger=bridges.__name__):
+        session = bridged_session(session_dir)
     (placement,) = session.placements
     assert (placement.bridge, placement.through) == (BRIDGE_DEVICE, THROUGH_BCAM)
     (fill,) = session.fills
     assert not fill.filled and fill.why == FILL_NO_LINE
+    messages = [record.getMessage() for record in caplog.records if "is not filled" in record.getMessage()]
+    assert len(messages) == 1 and "rate cannot be fitted" in messages[0]
+
+
+def test_an_ni_first_file_that_shares_no_barcode_has_no_line(tmp_path, monkeypatch, caplog):
+    """SpikeGLX restarted at 3.0 s: its second file fits the NI's rate and
+    places the box's restart, and its first, every value foreign, shares no
+    barcode with session time, so the fill has no line for it."""
+    from wl_preproc.synth.recipe import RestartSpec
+
+    session_dir, _truth = _generated(tmp_path, runs=True, spikeglx_restart=RestartSpec(at_s=3.0),
+                                     syncbox_restart=SyncBoxRestartSpec(at_s=8.5, gap_s=1.2))
+    first, _second = clock.nidq_files(session_dir)
+    real = clock._ni_barcodes
+
+    def first_foreign(path, size, mtime_ns):
+        read = real(path, size, mtime_ns)
+        return tuple((value + 50_000_000, seconds) for value, seconds in read) if path == str(first) else read
+
+    monkeypatch.setattr(clock, "_ni_barcodes", first_foreign)
+    with caplog.at_level(logging.WARNING, logger=bridges.__name__):
+        session = bridged_session(session_dir)
+    (placement,) = session.placements
+    assert (placement.bridge, placement.through) == (BRIDGE_DEVICE, THROUGH_NIDQ)
+    (fill,) = session.fills
+    assert not fill.filled and fill.why == FILL_NO_LINE
+    messages = [record.getMessage() for record in caplog.records if "is not filled" in record.getMessage()]
+    assert len(messages) == 1 and "shares no barcode" in messages[0] and str(first) in messages[0]
+
+
+def test_an_intan_recording_places_a_restart_to_its_own_limit(tmp_path):
+    """R2 and §5.3: with no NI, Intan is tried before a camera, held to
+    `strobes.RESIDUAL_LIMIT_S` and not to a frame period."""
+    session_dir, _truth = _generated(tmp_path, systems=("syncbox", "rhs", "bcam"),
+                                     syncbox_restart=RESTART.syncbox_restart)
+    intan, camera = device_recordings(session_dir)
+    assert (intan.through, camera.through) == (THROUGH_INTAN, THROUGH_BCAM)
+    assert intan.limit_s == RESIDUAL_LIMIT_S
+    assert camera.limit_s == pytest.approx(1 / camera.nominal_rate_hz)
+    (placement,) = place_clocks(session_dir)
+    assert (placement.bridge, placement.through, placement.n_pairs) == (BRIDGE_DEVICE, THROUGH_INTAN, 5)
+    assert placement.residual_ms_max <= RESIDUAL_LIMIT_S * 1e3
+
+
+def test_the_eye_tracker_places_a_restart_before_the_behaviour_camera(tmp_path):
+    """R2 and R3: the eye tracker comes before the behaviour camera, each
+    held to one of its own frame periods."""
+    session_dir, _truth = _generated(tmp_path, systems=("syncbox", "ohdpi", "bcam"),
+                                     syncbox_restart=RESTART.syncbox_restart)
+    eye, camera = device_recordings(session_dir)
+    assert (eye.through, camera.through) == (THROUGH_OHDPI, THROUGH_BCAM)
+    assert eye.limit_s == pytest.approx(1 / eye.nominal_rate_hz)
+    (placement,) = place_clocks(session_dir)
+    assert (placement.bridge, placement.through, placement.n_pairs) == (BRIDGE_DEVICE, THROUGH_OHDPI, 5)
 
 
 def test_another_subjects_rig_record_gives_the_task_pc_nothing(tmp_path):
@@ -241,10 +301,14 @@ def test_a_manifest_that_cannot_be_read_leaves_the_task_pc_no_rig_record(tmp_pat
 
 
 def test_the_digest_changes_with_each_kind_of_file_the_bridges_read(tmp_path):
-    session_dir, _truth = _generated(tmp_path, runs=True, syncbox_restart=RESTART.syncbox_restart)
+    session_dir, _truth = _generated(tmp_path, runs=True, systems=("syncbox", "spikeglx", "rhs", "ohdpi", "bcam"),
+                                     syncbox_restart=RESTART.syncbox_restart)
     (ni_file,) = clock.nidq_files(session_dir)
+    (intan,) = (path for path in (session_dir / "rhs").iterdir() if path.is_dir())
+    (eye,) = sorted((session_dir / "ohdpi").glob("*.txt"))
     for path in (session_dir / "session_manifest.yaml", session_dir / "xcon" / "config.json",
-                 ni_file, ni_file.with_suffix(".meta"), *sorted((session_dir / "bcam").glob("*.yaml"))):
+                 ni_file, ni_file.with_suffix(".meta"), intan / "digitalin.dat", intan / "info.rhs", eye,
+                 *sorted((session_dir / "bcam").glob("*.yaml"))):
         before = bridges.placement_inputs(session_dir)
         status = path.stat()
         os.utime(path, ns=(status.st_atime_ns, status.st_mtime_ns + 1_000_000))

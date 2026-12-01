@@ -681,8 +681,11 @@ def _fill(downtime: Downtime, session: SyncBoxSession, ni: _Ni | None, reference
     """The fill of one downtime from the NI's first file, placed by that
     file's own line against `reference`, or why there is none:
     `FILL_NO_NI` where there is no NI record to fill from, no NI file or
-    an unreadable first file; `FILL_NO_LINE` where a readable first file
-    shares no barcode with `reference`."""
+    an unreadable first file. `FILL_NO_LINE` where a readable first file has
+    no line: either the NI's rate cannot be fitted against `reference`
+    (`fit_rate_across` needs two shared barcodes spanning an interval,
+    pooled over its files), or the rate fits on its other files and the
+    first shares no barcode with `reference`. The WARNING says which."""
 
     def unfilled(why: str, detail: str) -> Fill:
         logger.warning("the downtime before sync box clock %d is not filled: %s", downtime.clock, detail)
@@ -693,10 +696,14 @@ def _fill(downtime: Downtime, session: SyncBoxSession, ni: _Ni | None, reference
     if ni is None or ni.first_codes is None:
         return unfilled(FILL_NO_NI, f"the NI's first file {first_file} cannot be read")
     line = device_line(ni.device, reference)
-    offset = None if line is None else line[1][0]
+    if line is None:
+        return unfilled(FILL_NO_LINE, "the NI's rate cannot be fitted against session time: its files share "
+                                      "under 2 barcodes with it, or none spanning an interval")
+    rate, offsets = line
+    offset = offsets[0]
     if offset is None:
         return unfilled(FILL_NO_LINE, f"the NI's first file {first_file} shares no barcode with session time")
-    scale = line[0].scale
+    scale = rate.scale
 
     def placed(device_s: float) -> float:
         return device_s / scale + offset.offset_s
