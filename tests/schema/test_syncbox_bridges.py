@@ -301,3 +301,28 @@ def test_an_intan_recording_through_a_filled_downtime_is_a_witness(bridged):
     n_edges = extract_rhs_witness(folders["intan_fill"] / "rhs").n_edges
     assert n_edges == len(session.codes()) > len(session.own_codes())
     assert (timebase.TimingProvenance & keys["intan_fill"]).fetch1("n_strobe_witnesses") == 1
+
+
+def test_the_nwb_notes_name_ni_fills_bridge(bridged):
+    from wl_preproc.nwb.gather import _bridge_notes
+
+    keys, _, _, _ = bridged
+    note, *placed = _bridge_notes(keys["ni_fill"])
+    # Every file placed through the clock is named after the clock's own line.
+    assert placed and all("is placed through the sync box's clock from seg-001.log" in line for line in placed)
+    assert note.startswith("the sync box restarted: its clock from seg-001.log is placed on session time by the "
+                           "NI's barcodes over ")
+    assert note.endswith("; its downtime, 8.000 s to 10.000 s, is filled from the NI's 17 code words")
+    assert _bridge_notes(keys["plain"]) == []
+
+
+def test_the_nwb_notes_give_an_unplaced_clocks_reason_and_a_lost_downtime(bridged):
+    from wl_preproc.nwb.gather import _bridge_notes
+    from wl_preproc.timebase.bridges import NO_DEVICE_TOO_FEW
+
+    keys, _, _, _ = bridged
+    (unplaced,) = _bridge_notes(keys["neither"])  # an unplaced clock places no file
+    assert unplaced.endswith(f"is not placed on session time: {NO_DEVICE_TOO_FEW}; no downtime")
+    lost = _bridge_notes(keys["task_pc"])[0]
+    assert "placed on session time by the task PC's coded moments over 5 pairs" in lost
+    assert lost.endswith("lost the box's code words")

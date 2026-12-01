@@ -131,3 +131,46 @@ def add_timebase(nwb: NWBFile, provenance: dict, clocks: list[dict], segments: l
         "manifest_started_at": "The session manifest's started_at, ISO 8601 UTC.",
         "started_at_difference_s": texts["difference"],
     }))
+
+
+# What placed a later sync box clock, by `TimingProvenance.Bridge.bridge_through`
+# (the daily report words each the same way).
+_BRIDGE_SOURCES = {"nidq": "the NI's barcodes", "intan": "Intan's barcodes", "ohdpi": "the eye tracker's barcodes",
+                   "bcam": "the behaviour camera's barcodes", "task_pc": "the task PC's coded moments"}
+
+
+def bridge_notes(bridges: list[dict], segments: list[dict]) -> list[str]:
+    """The timing notes a sync box restart adds (design spec
+    `2026-12-01-syncbox-bridges-design.md` section 5.5, rulings R17 and P12):
+    one line per `TimingProvenance.Bridge` row, in `box_clock` order, joined
+    to its first segment's `file_path`. A placed clock names its bridge and
+    precision, an unplaced one its reason; the downtime follows, filled or
+    lost, or "no downtime" where the row has none. Then one line per segment
+    placed through a placed clock (`core.Segment.box_clock`). Empty without a
+    bridge row, so a file with no restart gains nothing."""
+    by_clock = {row["box_clock"]: row for row in bridges}
+    notes = []
+    for row in sorted(bridges, key=lambda row: row["box_clock"]):
+        head = f"the sync box restarted: its clock from {row['file_path']} is "
+        if row["bridge"] == "none":
+            note = head + f"not placed on session time: {row['bridge_through']}"
+        else:
+            source = _BRIDGE_SOURCES.get(row["bridge_through"], row["bridge_through"])
+            note = (head + f"placed on session time by {source} over {row['bridge_pairs']} pairs, to "
+                    f"{row['bridge_residual_ms_rms']:.3f} ms RMS and {row['bridge_residual_ms_max']:.3f} ms at most")
+        if row["downtime_start_s"] is None or row["downtime_stop_s"] is None:
+            note += "; no downtime"
+        else:
+            span = f"; its downtime, {row['downtime_start_s']:.3f} s to {row['downtime_stop_s']:.3f} s, "
+            note += span + (f"is filled from the NI's {row['filled_words']} code words"
+                            if row["filled_words"] is not None else "lost the box's code words")
+        notes.append(note)
+    for row in sorted((row for row in segments if row["box_clock"] is not None),
+                      key=lambda row: (row["box_clock"], row["system"], row["segment_id"])):
+        bridge = by_clock.get(row["box_clock"])
+        if bridge is None or bridge["bridge"] == "none":
+            continue
+        notes.append(f"{row['system']} file {row['segment_id']} is placed through the sync box's clock from "
+                     f"{bridge['file_path']}, so its times are as good as that clock's bridge, "
+                     f"{bridge['bridge_residual_ms_max']:.3f} ms at most")
+    return notes

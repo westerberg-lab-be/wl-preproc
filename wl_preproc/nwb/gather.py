@@ -593,6 +593,23 @@ def _span_notes(session_key: dict, provenance: dict) -> list[str]:
     return notes
 
 
+def _bridge_notes(session_key: dict) -> list[str]:
+    """The sync box restart's timing notes (`nwb.timebase.bridge_notes`): each
+    `TimingProvenance.Bridge` row joined to its first segment's file, and the
+    segments placed through a later clock. `[]` for a session with no
+    `Bridge` row, so a file with no restart gains nothing (ruling R17)."""
+    from wl_preproc.nwb.timebase import bridge_notes
+    from wl_preproc.schema import core, timebase
+
+    bridges = (timebase.TimingProvenance.Bridge & session_key).to_dicts(order_by="box_clock")
+    if not bridges:
+        return []
+    files = {row["segment_index"]: row["file_path"] for row in (timebase.SyncBoxSegment & session_key).to_dicts()}
+    segments = [row for row in (core.Segment & session_key).to_dicts(order_by=("system", "segment_id"))
+                if row["box_clock"] is not None]
+    return bridge_notes([{**row, "file_path": files[row["first_segment"]]} for row in bridges], segments)
+
+
 def _copy_notes(session_key: dict) -> list[str]:
     """How the eye tracker was placed where its analog copy was found
     (`SystemTimebase.Copy`; amendments 77-80), the lag's footing in words: no
@@ -1089,6 +1106,7 @@ def gather(activation_key: dict) -> Gathered:
         trial_notes=_trial_notes(session_key, run_rows) + _outside_runs_notes(key, session_key, activation["role"]),
         rig_record=rig_record,
         rig_tables=rig_tables,
-        span_notes=[*_span_notes(session_key, provenance[0]), *_copy_notes(session_key)],
+        span_notes=[*_span_notes(session_key, provenance[0]), *_copy_notes(session_key),
+                    *_bridge_notes(session_key)],
         order_notes=_order_notes(key, session_key, activation["role"], run_rows),
     )
