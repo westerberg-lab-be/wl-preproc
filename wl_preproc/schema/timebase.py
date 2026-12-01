@@ -295,21 +295,25 @@ class SyncBoxSegment(dj.Computed):
     class Loss(dj.Part):
         definition = """
         # A loss of the segment's records: an 'L' record as the box wrote it
-        # (wl-sync's Loss), or a gap before the segment, the box recording
+        # (wl-sync's Loss), a gap before the segment, the box recording
         # elsewhere on the same clock (design spec
-        # `2026-11-04-syncbox-header-design.md` section 6).
+        # `2026-11-04-syncbox-header-design.md` section 6), or a restart: the
+        # unfilled downtime before a placed clock's first segment (design spec
+        # `2026-12-01-syncbox-bridges-design.md` section 5.6). A restart spans
+        # two clocks: its before_us is the earlier clock's tick, and its
+        # tick_us and after_us are the later clock's.
         # Key: (subject, session_datetime, segment_index, loss_number).
         -> master
-        loss_number : int unsigned  # from 1, a gap first, then the log's order
+        loss_number : int unsigned  # from 1, a restart or a gap first, then the log's order
         ---
         cause          : varchar(32)  # the record's, gap, or restart
         path           : char(1)  # W, code words, or E, edges; W for a gap or a restart
         gpio=null      : tinyint unsigned  # the line, for an edge loss that names it
         lost=null      : int unsigned  # how many, at least 1; null for a gap or a restart
         bound=null     : varchar(16)  # exact or at_least; null for a gap or a restart
-        tick_us        : bigint unsigned  # where the record sits in its path; a gap's end
-        before_us=null : bigint unsigned  # the last record of its path known to precede it
-        after_us=null  : bigint unsigned  # the first known to follow it
+        tick_us        : bigint unsigned  # where the record sits in its path; a gap's or a restart's end
+        before_us=null : bigint unsigned  # the last of its path known to precede it; a restart's, the earlier clock's
+        after_us=null  : bigint unsigned  # the first known to follow it; a restart's, the later clock's
         start_s=null   : double  # before_us in session time, where the segment keeps it
         stop_s=null    : double  # after_us in session time, likewise; for a desync, the first code word after it
         why=null       : varchar(255)  # why a restart's downtime was not filled; null for every other loss
