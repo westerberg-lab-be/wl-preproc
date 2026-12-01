@@ -1743,7 +1743,7 @@ def _restart_line(row: dict) -> str:
 
     A segment of a placed clock is timed through its clock's bridge whether
     or not it logged a barcode itself, so its line gives that bridge either
-    way. Only a segment of no clock that logged none is untimed."""
+    way. Only a segment of no placed clock that logged none is untimed."""
     head = (
         f"- `{Path(row['session_dir']).name}` — `{row['subject']}` @ {row['session_datetime']:%Y-%m-%d %H:%M} — "
         + (f"the sync box's `{row['file_path']}` names the process of an earlier segment, but "
