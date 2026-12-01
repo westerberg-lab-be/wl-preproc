@@ -20,7 +20,18 @@ from wl_sync.clock import BARCODE_EPOCH
 from wl_preproc.cli.doctor import scratch_headroom
 from wl_preproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE, UNSTATED_GEOMETRY
 from wl_preproc.schema import DEFAULT_PREFIX
-from wl_preproc.timebase.segments import ONE_RATE_TIMEBASES, SPLIT_CLOCK_PPM
+from wl_preproc.timebase.segments import (
+    ONE_RATE_TIMEBASES,
+    SEGMENT_BRIDGED_DEVICE,
+    SEGMENT_BRIDGED_TASK_PC,
+    SEGMENT_SESSION_TIME,
+    SPLIT_CLOCK_PPM,
+)
+
+#: The roles of a sync box segment placed in session time: session time's
+#: own clock's, and a clock a bridge placed (design spec
+#: `2026-12-01-syncbox-bridges-design.md` section 5.1).
+_PLACED_ROLES = (SEGMENT_SESSION_TIME, SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC)
 
 # Ingested is windowed to 24 h because "what landed since yesterday's report"
 # is the question that section answers. Quarantine is not the same question and
@@ -1468,7 +1479,7 @@ def _syncbox_losses(ingested_keys: set, prefix: str = DEFAULT_PREFIX) -> list[di
     from the first one's start to the last one's end. Their counts are not
     added, as wl-sync's counts do not add across records."""
     from wl_preproc.schema import ingest, timebase
-    from wl_preproc.timebase.segments import SEGMENT_SESSION_TIME, timing_check_fails
+    from wl_preproc.timebase.segments import timing_check_fails
 
     timebase.activate(prefix=prefix)
     if not ingested_keys:
@@ -1485,7 +1496,7 @@ def _syncbox_losses(ingested_keys: set, prefix: str = DEFAULT_PREFIX) -> list[di
         if session not in runs:
             runs[session] = timebase.measured_runs({"subject": row["subject"],
                                                     "session_datetime": row["session_datetime"]})
-        fails = row["role"] == SEGMENT_SESSION_TIME and timing_check_fails(
+        fails = row["role"] in _PLACED_ROLES and timing_check_fails(
             row["path"], row["cause"], row["start_s"], row["stop_s"], runs[session])
         if row["path"] == "E":
             line = (session, row["segment_index"], row["gpio"], row["cause"])
@@ -1513,7 +1524,7 @@ def _loss_line(row: dict) -> str:
         kind = "code word" if row["path"] == "W" else "edge"
         line = "" if row["gpio"] is None else f" on GPIO{row['gpio']}"
         what = f"{amount} {kind}{'' if row['lost'] == 1 else 's'} lost{line} ({row['cause']})"
-    if row["role"] != "session_time":
+    if row["role"] not in _PLACED_ROLES:
         when = "on a clock of its own"
     elif row["start_s"] is None and row["stop_s"] is None:
         when = "at no known time"
@@ -1543,19 +1554,20 @@ def _syncbox_header_statement(prefix: str = DEFAULT_PREFIX) -> str | None:
 
 def _split_clocks(ingested_keys: set, prefix: str = DEFAULT_PREFIX) -> list[dict]:
     """Each session ingested in the last 24 h whose code words came from a
-    clock not known to share one rate with its barcodes: session time's
-    segments naming a `timebase` other than `ONE_RATE_TIMEBASES`, or none.
+    clock not known to share one rate with its barcodes: its placed segments,
+    of session time's clock or of one a bridge placed (`_PLACED_ROLES`),
+    naming a `timebase` other than `ONE_RATE_TIMEBASES`, or none.
     With the most its code words can have drifted from its barcodes at
     `SPLIT_CLOCK_PPM`, its latest code word's tick being the time since its
     process's capture began (wl-sync's box clock reads 0 then). Recorded and
     reported, never corrected (design spec
     `2026-11-04-syncbox-header-design.md` section 7, decision 6)."""
     from wl_preproc.schema import ingest, timebase
-    from wl_preproc.timebase.segments import SEGMENT_SESSION_TIME
 
     timebase.activate(prefix=prefix)
     sessions: dict = {}
-    for row in ((timebase.SyncBoxSegment & {"role": SEGMENT_SESSION_TIME}) * ingest.Ingestion.proj("session_dir")
+    for row in ((timebase.SyncBoxSegment & [{"role": role} for role in _PLACED_ROLES])
+                * ingest.Ingestion.proj("session_dir")
                 ).to_dicts(order_by=["subject", "session_datetime", "segment_index"]):
         key = (row["subject"], row["session_datetime"])
         if key not in ingested_keys or row["timebase"] in ONE_RATE_TIMEBASES:
@@ -1675,17 +1687,17 @@ def _syncbox_restarts(prefix: str = DEFAULT_PREFIX) -> list[dict]:
     folder: each came from a restart of the box, or contradicted its process's
     one clock and is read as one (`timebase.SyncBoxSegment`; design specs
     `2026-10-22-syncbox-records-and-segments-design.md` sections 4 and 6 and
-    `2026-11-04-syncbox-header-design.md` section 4), whether it waits for a
-    bridge or logged no barcode, as a box that
-    crash-looped does. Live, as the reclamation list is: a segment part 2
-    bridges changes role and leaves it. Not part of `Readings`, for
+    `2026-11-04-syncbox-header-design.md` section 4), whether a bridge placed
+    its clock, none did, or it logged no barcode, as a box that crash-looped
+    does (design spec `2026-12-01-syncbox-bridges-design.md` section 5.5).
+    Live, as the reclamation list is. Not part of `Readings`, for
     `_eye_rows`' reason: only `wlpp report` pays for it."""
     from wl_preproc.schema import ingest, timebase
     from wl_preproc.timebase.segments import SEGMENT_AFTER_RESTART, SEGMENT_NO_BARCODE
 
     timebase.activate(prefix=prefix)
-    rows = (timebase.SyncBoxSegment & [{"role": SEGMENT_AFTER_RESTART}, {"role": SEGMENT_NO_BARCODE}]) * \
-        ingest.Ingestion.proj("session_dir")
+    roles = (SEGMENT_AFTER_RESTART, SEGMENT_NO_BARCODE, SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC)
+    rows = (timebase.SyncBoxSegment & [{"role": role} for role in roles]) * ingest.Ingestion.proj("session_dir")
     return rows.to_dicts(order_by=["subject", "session_datetime", "segment_index"])
 
 

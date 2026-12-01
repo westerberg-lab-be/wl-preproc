@@ -16,10 +16,14 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import datajoint as dj
 
 from wl_preproc.schema import DEFAULT_PREFIX, core, pipeline
+
+if TYPE_CHECKING:
+    from wl_preproc.timebase.segments import SyncBoxSession
 
 schema = dj.Schema()
 
@@ -271,7 +275,22 @@ class SyncBoxSegment(dj.Computed):
     timebase=null      : varchar(64)  # the clocks its ticks count, its header's; null before 2026-10-30
     follows=null       : varchar(255)  # how it follows the segment before it on its clock; null for a clock's first
     last_code_tick_us=null : bigint unsigned  # its last code word's tick; null when it logged none
+    box_clock=null     : tinyint unsigned  # its clock, where not session time's and at most 255
+    bridge_through=null : varchar(64)  # the device or task_pc that placed its clock, or why none did
+    bridge_offset_s=null : double  # placed: a tick t is (t - origin_us) / 1e6 + this, in session seconds
+    bridge_pairs=null  : int unsigned  # the pairs that placed its clock
+    bridge_residual_ms_rms=null : double  # those pairs' residuals about the offset
+    bridge_residual_ms_max=null : double
     """
+
+    # The bridge's columns (design spec `2026-12-01-syncbox-bridges-design.md`
+    # section 5.5, rulings R13 and R21) are null on every segment of session
+    # time's own clock, and on every segment of a session whose box placed
+    # nothing in session time: a session with one clock changes in nothing
+    # (spec section 4). A later clock no bridge placed carries `box_clock`
+    # and, in `bridge_through`, why, and nothing else. `box_clock` is what a
+    # `core.Segment` row joins to its clock by, and is null above
+    # `bridges.MAX_CLOCK`, a clock never placed.
 
     class Loss(dj.Part):
         definition = """
@@ -283,7 +302,7 @@ class SyncBoxSegment(dj.Computed):
         -> master
         loss_number : int unsigned  # from 1, a gap first, then the log's order
         ---
-        cause          : varchar(32)  # the record's, or gap
+        cause          : varchar(32)  # the record's, gap, or restart
         path           : char(1)  # W, code words, or E, edges; W for a gap
         gpio=null      : tinyint unsigned  # the line, for an edge loss that names it
         lost=null      : int unsigned  # how many, at least 1; null for a gap
@@ -293,6 +312,20 @@ class SyncBoxSegment(dj.Computed):
         after_us=null  : bigint unsigned  # the first known to follow it
         start_s=null   : double  # before_us in session time, where the segment keeps it
         stop_s=null    : double  # after_us in session time, likewise; for a desync, the first code word after it
+        why=null       : varchar(255)  # why a restart's downtime was not filled; null for every other loss
+        """
+
+    class Fill(dj.Part):
+        definition = """
+        # A restart's downtime filled from the NI's code words (design spec
+        # `2026-12-01-syncbox-bridges-design.md` section 5.6), at the first segment of the clock after it.
+        # Key: (subject, session_datetime, segment_index).
+        -> master
+        ---
+        start_s : double  # the clock before's last record, session time
+        stop_s  : double  # this clock's first record, session time
+        n_words : int unsigned  # the NI's words strictly inside it
+        source  : enum('nidq')
         """
 
     @property
@@ -318,32 +351,63 @@ class SyncBoxSegment(dj.Computed):
         return super().populate(*args, **kwargs)
 
     def make(self, key: dict) -> None:
+        """The session's segments as the bridges placed them
+        (`timebase/bridges.py::bridged_session`). This stage so decodes the
+        NI inside its own transaction, which amendment 43 forbids for the
+        clock's choice alone."""
         from wl_preproc.schema import ingest
-        from wl_preproc.timebase import segments
+        from wl_preproc.timebase import bridges
 
         session_dir = Path((ingest.Ingestion & key).fetch1("session_dir"))
-        session = segments.read_syncbox_session(session_dir)
-        self.insert([
-            {**key, "segment_index": log.segment_index,
-             "file_path": str(log.path.relative_to(session_dir / "syncbox")), "boot_id": log.boot_id,
-             "n_barcodes": len(log.barcodes),
-             "first_barcode": log.barcodes[0][0] if log.barcodes else None,
-             "last_barcode": log.barcodes[-1][0] if log.barcodes else None,
-             "clock_trusted": log.clock_trusted, "clock_reason": log.clock_reason, "role": role,
-             "barcode_delay_us": log.barcode_delay_us, "process_uuid": log.process_uuid, "timebase": log.timebase,
-             "follows": follows, "last_code_tick_us": log.codes[-1][0] if log.codes else None}
-            for log, role, follows in zip(session.logs, session.roles(), session.follows, strict=True)
-        ])
-        numbers: dict[int, int] = {}
-        rows = []
-        for loss in session.losses():
-            numbers[loss.index] = numbers.get(loss.index, 0) + 1
-            rows.append({**key, "segment_index": session.logs[loss.index].segment_index,
-                         "loss_number": numbers[loss.index], "cause": loss.cause, "path": loss.path,
-                         "gpio": loss.gpio, "lost": loss.lost, "bound": loss.bound, "tick_us": loss.tick_us,
-                         "before_us": loss.before_us, "after_us": loss.after_us, "start_s": loss.start_s,
-                         "stop_s": loss.stop_s})
-        self.Loss.insert(rows)
+        rows, losses, fills = _segment_rows(key, session_dir, bridges.bridged_session(session_dir))
+        self.insert(rows)
+        self.Loss.insert(losses)
+        self.Fill.insert(fills)
+
+
+def _segment_rows(key: dict, session_dir: Path, session: SyncBoxSession) -> tuple[list[dict], list[dict], list[dict]]:
+    """The rows `SyncBoxSegment.make` inserts for `session`, a
+    `timebase/segments.py::SyncBoxSession` read from `session_dir`: one per
+    segment, one per loss (`Loss`), and one per filled downtime (`Fill`), at
+    the first segment of the clock after it. A downtime left unfilled is a
+    loss of cause `restart`, with why."""
+    from wl_preproc.timebase.bridges import MAX_CLOCK
+
+    rows = []
+    for index, (log, role, follows) in enumerate(zip(session.logs, session.roles(), session.follows, strict=True)):
+        clock = session.clocks[index]
+        placement = None if session.in_session_time(index) else session.placement(clock)
+        placed = placement is not None and placement.placed
+        rows.append({
+            **key, "segment_index": log.segment_index,
+            "file_path": str(log.path.relative_to(session_dir / "syncbox")), "boot_id": log.boot_id,
+            "n_barcodes": len(log.barcodes),
+            "first_barcode": log.barcodes[0][0] if log.barcodes else None,
+            "last_barcode": log.barcodes[-1][0] if log.barcodes else None,
+            "clock_trusted": log.clock_trusted, "clock_reason": log.clock_reason, "role": role,
+            "barcode_delay_us": log.barcode_delay_us, "process_uuid": log.process_uuid, "timebase": log.timebase,
+            "follows": follows, "last_code_tick_us": log.codes[-1][0] if log.codes else None,
+            "box_clock": clock if placement is not None and clock <= MAX_CLOCK else None,
+            "bridge_through": None if placement is None else placement.through,
+            "bridge_offset_s": placement.offset_s if placed else None,
+            "bridge_pairs": placement.n_pairs if placed else None,
+            "bridge_residual_ms_rms": placement.residual_ms_rms if placed else None,
+            "bridge_residual_ms_max": placement.residual_ms_max if placed else None,
+        })
+    numbers: dict[int, int] = {}
+    losses = []
+    for loss in session.losses():
+        numbers[loss.index] = numbers.get(loss.index, 0) + 1
+        losses.append({**key, "segment_index": session.logs[loss.index].segment_index,
+                       "loss_number": numbers[loss.index], "cause": loss.cause, "path": loss.path,
+                       "gpio": loss.gpio, "lost": loss.lost, "bound": loss.bound, "tick_us": loss.tick_us,
+                       "before_us": loss.before_us, "after_us": loss.after_us, "start_s": loss.start_s,
+                       "stop_s": loss.stop_s, "why": loss.why})
+    first = {downtime.clock: downtime.index for downtime in session.downtimes()}
+    fills = [{**key, "segment_index": session.logs[first[fill.clock]].segment_index, "start_s": fill.start_s,
+              "stop_s": fill.stop_s, "n_words": len(fill.words), "source": fill.source}
+             for fill in session.fills if fill.filled]
+    return rows, losses, fills
 
 
 #: `SyncBoxSegment`'s columns from the header of 2026-10-30, after

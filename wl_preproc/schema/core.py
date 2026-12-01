@@ -584,7 +584,14 @@ class Segment(dj.Computed):
     n_frame_gaps      : int unsigned  # dropped-frame discontinuities in this recording
     n_frames_missing  : int unsigned  # frames absent across those gaps
     n_barcodes_dropped: int unsigned  # words discarded because a gap fell inside them
+    box_clock=null    : tinyint unsigned  # the sync box clock its barcodes fall on, where not session time's own
     """
+
+    # `box_clock` (design spec `2026-12-01-syncbox-bridges-design.md` section
+    # 5.5, ruling R19): the lowest-numbered later clock among the barcodes the
+    # reference matched, its row in `timebase.SyncBoxSegment` saying which
+    # bridge placed it and how well; null where every one is session time's
+    # own, and for every file placed under the NI, by strobes, or by a copy.
 
     # first_sample, offset_s and residual_us are here because spec 4.5 requires
     # that "fit parameters, residuals, and native stream timestamps [are]
@@ -637,7 +644,7 @@ class Segment(dj.Computed):
         not a limitation.
         """
         from wl_preproc.schema import ingest, timebase
-        from wl_preproc.timebase import segments
+        from wl_preproc.timebase import bridges, segments
         from wl_preproc.timebase.clock import clock_for, nidq_files
         from wl_preproc.timebase.fit import fit_offset, fit_offset_to_pairs
         from wl_preproc.timebase.intan import place_intan
@@ -674,6 +681,13 @@ class Segment(dj.Computed):
         by_the_nis_barcodes = on_the_ni and fit["time_source"] == "barcode"
         reference = clock.barcode_reference() if not on_the_ni or by_the_nis_barcodes else {}
         first_ni = nidq_files(session_dir)[0] if on_the_ni else None
+        # Under the box's clock, each barcode's box clock and session time's,
+        # to name the later clock a file's matched barcodes fall on (R19).
+        if on_the_ni:
+            box_clocks, session_clock = {}, None
+        else:
+            box = bridges.bridged_session(session_dir)
+            box_clocks, session_clock = box.barcode_clocks(), box.timed
 
         accepted, rejected = [], []
         for scan in scans:
@@ -753,9 +767,11 @@ class Segment(dj.Computed):
                 rejected.append({**key, "file_path": file_path, "reason": reason})
                 continue
             # Before the unfitted system's: a recording that began after a sync
-            # box restart shares no barcode with session time, and a system
-            # whose every recording did has no fit for that reason, not for a
-            # mostly-dead cable (design spec
+            # box restart shares no barcode with session time where no bridge
+            # placed the box's clock after it (design spec
+            # `2026-12-01-syncbox-bridges-design.md` section 5.1), and a
+            # system whose every recording did has no fit for that reason,
+            # not for a mostly-dead cable (design spec
             # `2026-10-22-syncbox-records-and-segments-design.md` section 4).
             # Under the NI's clock the reference is the NI's barcodes, and a
             # file sharing none was recorded outside the NI's record of the
@@ -772,6 +788,8 @@ class Segment(dj.Computed):
                 continue
             offset = fit_offset(scan.barcodes, reference, rate)
             first_barcode_us = min(barcode.start_us for barcode in scan.barcodes)
+            later_clocks = {box_clocks[barcode.value] for barcode in scan.barcodes
+                            if barcode.value in reference and barcode.value in box_clocks} - {session_clock}
             accepted.append(
                 {
                     **key,
@@ -801,6 +819,7 @@ class Segment(dj.Computed):
                     "n_frame_gaps": scan.n_frame_gaps,
                     "n_frames_missing": scan.n_frames_missing,
                     "n_barcodes_dropped": scan.n_barcodes_dropped,
+                    "box_clock": min(later_clocks, default=None),
                 }
             )
 

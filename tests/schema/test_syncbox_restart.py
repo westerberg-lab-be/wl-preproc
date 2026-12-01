@@ -86,7 +86,9 @@ def test_each_segment_of_the_box_is_recorded_with_its_role(restarted):
     """`timebase.SyncBoxSegment` (section 6): what each segment's header says,
     its barcodes as the box logged them, its process's late first frame
     among them, and its role. The barcode delay is null, unmeasured and
-    uncorrected, until wl-sync writes it into the header (section 5)."""
+    uncorrected, until wl-sync writes it into the header (section 5). The
+    later segment's clock is placed by the NI, and its row says so (design
+    spec `2026-12-01-syncbox-bridges-design.md` section 5.5)."""
     from wl_preproc.schema import timebase
 
     key, _, _ = restarted
@@ -94,9 +96,12 @@ def test_each_segment_of_the_box_is_recorded_with_its_role(restarted):
     assert [(row["segment_index"], row["file_path"], row["n_barcodes"], row["first_barcode"], row["last_barcode"],
              row["role"]) for row in rows] == [
         (0, "seg-000.log", 9, 999_999, 1_000_007, "session_time"),
-        (1, "seg-001.log", 6, 1_000_009, 1_000_014, "after_restart_unbridged")]
+        (1, "seg-001.log", 6, 1_000_009, 1_000_014, "bridged_by_device")]
     assert {(row["boot_id"][:5], bool(row["clock_trusted"]), row["clock_reason"], row["barcode_delay_us"])
             for row in rows} == {("synth", True, "", None)}
+    later = rows[1]
+    assert (later["box_clock"], later["bridge_through"], later["bridge_pairs"]) == (1, "nidq", 5)
+    assert later["bridge_residual_ms_max"] < 0.1
 
 
 def test_the_report_names_a_session_whose_box_restarted(restarted, prefix):
@@ -107,7 +112,7 @@ def test_the_report_names_a_session_whose_box_restarted(restarted, prefix):
     key, session_dir, _ = restarted
     section = _section(build_report(session_dir.parent, prefix=prefix), "Sync box restarts")
     line = _line_for(section, key["subject"])
-    assert "`seg-001.log`" in line and "wait for a bridge" in line
+    assert "`seg-001.log`" in line
     assert _declared_count(section) == len([row for row in section.splitlines() if row.startswith("- ")])
 
 
@@ -203,6 +208,7 @@ def test_the_report_names_a_restart_whose_later_segment_logged_no_barcode(dj_con
     from wl_preproc import daemon
     from wl_preproc.cli.report import build_report
     from wl_preproc.schema import pipeline, timebase
+    from wl_preproc.timebase.bridges import NO_DEVICE_NO_RIG
 
     from tests.cli.test_report import _line_for, _section
 
@@ -216,6 +222,7 @@ def test_the_report_names_a_restart_whose_later_segment_logged_no_barcode(dj_con
     key, session_dir = _land_restarted(prefix, tmp_path, extra_segment=crashed)
     try:
         timebase.SyncBoxSegment.populate(key)
+        assert (timebase.SyncBoxSegment & key & {"segment_index": 2}).fetch1("bridge_through") == NO_DEVICE_NO_RIG
         section = _section(build_report(session_dir.parent, prefix=prefix), "Sync box restarts")
         assert "`seg-001.log`" in _line_for(section, f"{key['subject']}` @ {key['session_datetime']:%Y-%m-%d %H:%M} — "
                                                       "the sync box restarted: `seg-001.log`")
@@ -238,6 +245,7 @@ def test_the_report_says_why_a_segment_that_contradicts_its_clock_is_read_as_a_r
     from wl_preproc.schema import pipeline, timebase
     from wl_preproc.synth.recipe import RECIPES
     from wl_preproc.synth.syncbox import process_uuid
+    from wl_preproc.timebase.bridges import NO_DEVICE_NO_RIG
 
     from tests.cli.test_report import _line_for, _section
 
@@ -252,8 +260,9 @@ def test_the_report_says_why_a_segment_that_contradicts_its_clock_is_read_as_a_r
     key, session_dir = _land_restarted(prefix, tmp_path, extra_segment=contradicting)
     try:
         timebase.SyncBoxSegment.populate(key)
-        assert (timebase.SyncBoxSegment & key & {"segment_index": 2}).fetch1("role", "follows") == (
-            "after_restart_unbridged", "contradiction: its first tick is before the last of the segment it follows")
+        assert (timebase.SyncBoxSegment & key & {"segment_index": 2}).fetch1("role", "follows", "bridge_through") == (
+            "after_restart_unbridged", "contradiction: its first tick is before the last of the segment it follows",
+            NO_DEVICE_NO_RIG)
         line = _line_for(_section(build_report(session_dir.parent, prefix=prefix), "Sync box restarts"),
                          "`seg-002.log`")
         assert ("the sync box's `seg-002.log` names the process of an earlier segment, but its first tick is "
