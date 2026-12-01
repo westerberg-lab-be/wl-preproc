@@ -15,7 +15,9 @@ from wl_sync.barcode import Barcode
 from wl_preproc.timebase import bridges
 from wl_preproc.timebase.bridges import (
     BEFORE_SESSION_TIME,
+    FILL_DISAGREES,
     FILL_EDGE_S,
+    FILL_NOT_COVERED,
     NO_DEVICE_MISSES,
     NO_DEVICE_NO_RIG,
     NO_DEVICE_OVERLAPS,
@@ -30,9 +32,11 @@ from wl_preproc.timebase.bridges import (
     Fill,
     Placement,
     device_pairs,
+    fill_downtime,
     fit_clock_offset,
     place_in_order,
 )
+from wl_preproc.timebase.segments import Downtime
 
 REFERENCE = {100 + i: float(i) for i in range(10)}
 LATER_1 = {200 + i: 10.0 + i for i in range(5)}
@@ -309,6 +313,93 @@ def test_a_fill_holds_only_what_lies_strictly_inside_its_edges():
     assert FILL_EDGE_S == pytest.approx(0.0005)
     refused = Fill(1, 10.0, 12.0, None, bridges.FILL_NO_NI)
     assert not refused.filled
+
+
+# --- filling a downtime from the NI (R7, R8) -------------------------------------
+#
+# The downtime runs from 10.0 to 12.0. The box's own words lie either side of
+# it, the NI's barcodes every second from 8.0 to 14.0, and the NI's words copy
+# the box's to within 20 µs, with two of its own in the downtime.
+
+DOWNTIME = Downtime(index=1, clock=1, start_us=10_000_000, stop_us=2_000_000, start_s=10.0, stop_s=12.0)
+BOX_WORDS = ((9.5, 1), (10.0, 2), (12.0, 3), (12.4, 4))
+NI_WORDS = ((9.5, 1), (10.00002, 2), (10.5, 7), (11.0, 8), (11.99998, 3), (12.4, 4))
+NI_BARCODES_S = tuple(8.0 + i for i in range(7))
+
+
+def test_a_downtime_the_ni_covers_is_filled_with_its_words_strictly_inside():
+    fill = fill_downtime(DOWNTIME, BOX_WORDS, NI_WORDS, NI_BARCODES_S)
+    assert fill.clock == 1
+    assert fill.start_s == pytest.approx(10.0)
+    assert fill.stop_s == pytest.approx(12.0)
+    assert fill.source == "nidq"
+    assert fill.why is None
+    assert fill.words == ((10.5, 7), (11.0, 8))
+
+
+def test_the_guard_counts_words_so_a_burst_at_its_outer_edge_is_not_cut():
+    box = ((9.0, 5), *BOX_WORDS)
+    ni = ((8.99996, 5), *NI_WORDS)
+    fill = fill_downtime(DOWNTIME, box, ni, NI_BARCODES_S)
+    assert fill.why is None
+    assert fill.words == ((10.5, 7), (11.0, 8))
+
+
+def test_the_guard_counts_words_after_the_downtime_too():
+    box = (*BOX_WORDS, (13.0, 6))
+    ni = (*NI_WORDS, (13.00004, 6))
+    assert fill_downtime(DOWNTIME, box, ni, NI_BARCODES_S).words == ((10.5, 7), (11.0, 8))
+    other = (*NI_WORDS, (13.00004, 9))
+    assert fill_downtime(DOWNTIME, box, other, NI_BARCODES_S).why == FILL_DISAGREES
+
+
+def test_a_fill_is_refused_where_the_records_disagree_at_a_boundary():
+    ni = tuple(word for word in NI_WORDS if word != (10.00002, 2))
+    fill = fill_downtime(DOWNTIME, BOX_WORDS, ni, NI_BARCODES_S)
+    assert fill.why == FILL_DISAGREES
+    assert fill.words is None
+    assert not fill.filled
+    assert (fill.clock, fill.start_s, fill.stop_s) == (1, pytest.approx(10.0), pytest.approx(12.0))
+
+
+def test_a_fill_is_refused_where_a_word_differs_at_the_far_boundary():
+    ni = tuple((t, 9) if code == 3 else (t, code) for t, code in NI_WORDS)
+    fill = fill_downtime(DOWNTIME, BOX_WORDS, ni, NI_BARCODES_S)
+    assert fill.why == FILL_DISAGREES
+    assert fill.words is None
+
+
+def test_an_end_word_copied_past_the_edge_is_refused_not_filled_twice():
+    ni = tuple((10.0006, 2) if word == (10.00002, 2) else word for word in NI_WORDS)
+    fill = fill_downtime(DOWNTIME, BOX_WORDS, ni, NI_BARCODES_S)
+    assert fill.why == FILL_DISAGREES
+    assert fill.words is None
+
+
+def test_an_end_word_copied_before_the_far_edge_is_refused_not_filled_twice():
+    ni = tuple((11.9994, 3) if word == (11.99998, 3) else word for word in NI_WORDS)
+    fill = fill_downtime(DOWNTIME, BOX_WORDS, ni, NI_BARCODES_S)
+    assert fill.why == FILL_DISAGREES
+    assert fill.words is None
+
+
+def test_a_downtime_the_ni_does_not_cover_is_not_filled():
+    barcodes = tuple(s for s in NI_BARCODES_S if s <= 12.0) + (12.5,)
+    fill = fill_downtime(DOWNTIME, BOX_WORDS, NI_WORDS, barcodes)
+    assert fill.why == FILL_NOT_COVERED
+    assert fill.words is None
+
+
+def test_coverage_needs_a_barcode_a_guard_before_the_start():
+    barcodes = tuple(s for s in NI_BARCODES_S if s >= 10.0)
+    assert fill_downtime(DOWNTIME, BOX_WORDS, NI_WORDS, barcodes).why == FILL_NOT_COVERED
+    assert fill_downtime(DOWNTIME, BOX_WORDS, NI_WORDS, (9.0, 13.0)).words == ((10.5, 7), (11.0, 8))
+    assert fill_downtime(DOWNTIME, BOX_WORDS, NI_WORDS, ()).why == FILL_NOT_COVERED
+
+
+def test_coverage_is_checked_before_the_guard():
+    ni = tuple(word for word in NI_WORDS if word != (10.00002, 2))
+    assert fill_downtime(DOWNTIME, BOX_WORDS, ni, (12.5,)).why == FILL_NOT_COVERED
 
 
 # --- the task PC's pairs ---------------------------------------------------------

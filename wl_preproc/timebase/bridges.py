@@ -23,6 +23,9 @@ says why when none is found.
 * **No overlap (R11).** A candidate placement that would put its clock's first
   record before the previous placed clock's last record is refused, and the
   next bridge in order is tried.
+* **The fill (§5.6, R7, R8).** A downtime between two placed clocks is filled
+  with the NI's code words where the NI's first file covers both its ends and
+  the two records agree, word for word, at each end.
 
 Pure, as `timebase/fit.py` is: no DataJoint and no file I/O. Reading a
 session's files into these inputs is the caller's.
@@ -34,6 +37,7 @@ import logging
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
 from wl_sync.barcode import Barcode
 
@@ -51,6 +55,9 @@ from wl_preproc.events.rigtiming import (
     run_instants,
 )
 from wl_preproc.timebase.fit import OffsetFit, RateFit, fit_offset, fit_rate_across
+
+if TYPE_CHECKING:
+    from wl_preproc.timebase.segments import Downtime
 
 logger = logging.getLogger(__name__)
 
@@ -422,3 +429,64 @@ def place_in_order(
         previous_end = last_s + placement.offset_s
         placements.append(placement)
     return tuple(placements)
+
+
+def fill_downtime(
+    downtime: Downtime,
+    box_codes: Sequence[tuple[float, int]],
+    ni_codes: Sequence[tuple[float, int]],
+    ni_barcodes_s: Sequence[float],
+) -> Fill:
+    """The NI's code words that fill `downtime`, or why none do (§5.6).
+
+    Every input is in session seconds and in time order: the box's own
+    `(time_s, code)` words, and the NI first file's words and barcodes, each
+    placed by that file's line.
+
+    - **Coverage (R7)** first: the NI's file holds a barcode at or before
+      `start_s - FILL_GUARD_S` and one at or after `stop_s + FILL_GUARD_S`,
+      or the downtime is `FILL_NOT_COVERED`.
+    - **The guard (R8)** then counts words, not windows. The box's words in
+      `[start_s - FILL_GUARD_S, start_s]` must equal, code for code and in
+      order, as many of the NI's words ending at `start_s + FILL_EDGE_S`; and
+      its words in `[stop_s, stop_s + FILL_GUARD_S]` as many of the NI's
+      beginning at `stop_s - FILL_EDGE_S`. Otherwise `FILL_DISAGREES`. A count
+      cannot cut a burst at the window's outer edge, and an end word the NI
+      copied past the edge shifts the count, so it is never filled twice.
+    - **The fill (R8)** is the NI's words strictly inside
+      `(start_s + FILL_EDGE_S, stop_s - FILL_EDGE_S)`, as `Fill.holds` says.
+    """
+    start_s, stop_s = downtime.start_s, downtime.stop_s
+
+    def refused(why: str, detail: str) -> Fill:
+        logger.warning("the downtime before sync box clock %d is not filled: %s", downtime.clock, detail)
+        return Fill(clock=downtime.clock, start_s=start_s, stop_s=stop_s, words=None, why=why)
+
+    if not any(s <= start_s - FILL_GUARD_S for s in ni_barcodes_s) or not any(
+        s >= stop_s + FILL_GUARD_S for s in ni_barcodes_s
+    ):
+        return refused(
+            FILL_NOT_COVERED,
+            f"the NI's first file lacks a barcode {FILL_GUARD_S} s before its start at {start_s:.6f} s "
+            f"or one {FILL_GUARD_S} s after its stop at {stop_s:.6f} s",
+        )
+
+    box_before = [code for t, code in box_codes if start_s - FILL_GUARD_S <= t <= start_s]
+    box_after = [code for t, code in box_codes if stop_s <= t <= stop_s + FILL_GUARD_S]
+    ni_ending = [code for t, code in ni_codes if t <= start_s + FILL_EDGE_S]
+    ni_beginning = [code for t, code in ni_codes if t >= stop_s - FILL_EDGE_S]
+    ni_before = ni_ending[max(0, len(ni_ending) - len(box_before)) :]
+    ni_after = ni_beginning[: len(box_after)]
+    if ni_before != box_before:
+        return refused(
+            FILL_DISAGREES,
+            f"before {start_s:.6f} s the box's last words are {box_before} and the NI's {ni_before}",
+        )
+    if ni_after != box_after:
+        return refused(
+            FILL_DISAGREES,
+            f"after {stop_s:.6f} s the box's first words are {box_after} and the NI's {ni_after}",
+        )
+
+    fill = Fill(clock=downtime.clock, start_s=start_s, stop_s=stop_s, words=(), why=None)
+    return replace(fill, words=tuple((t, code) for t, code in ni_codes if fill.holds(t)))
