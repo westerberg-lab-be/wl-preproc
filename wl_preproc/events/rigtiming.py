@@ -139,6 +139,18 @@ def fit_rig_clock(pairs: Sequence[tuple[float, float]]) -> RigClock | str:
                     residual_ms_max=max(misses) * 1e3)
 
 
+def fit_with_changes(pairs: Sequence[tuple[float, float]],
+                     changed: Sequence[tuple[float, float]]) -> tuple[RigClock | str, bool]:
+    """The rig's clock from `pairs` and the change rows' `changed`, and
+    whether the change rows were dropped: with them the fit failed, so it is
+    made without them. Where neither fits, the reason is the one without
+    them, the session's own (the final review's M8)."""
+    fitted = fit_rig_clock([*pairs, *changed])
+    if changed and not isinstance(fitted, RigClock):
+        return fit_rig_clock(pairs), True
+    return fitted, False
+
+
 def _rows(n: int) -> str:
     return "1 row" if n == 1 else f"{n} rows"
 
@@ -183,16 +195,13 @@ def time_records(records: RigRecords, codes: Mapping[int, list[float]],
                           if time is not None and control.at is not None)]
     changed = [(change.at, time) for change, time in zip(records.changes, coded_changes, strict=True)
                if time is not None and change.at is not None]
-    fitted = fit_rig_clock([*pairs, *changed])
+    fitted, dropped = fit_with_changes(pairs, changed)
     fit_problems = []
-    if changed and not isinstance(fitted, RigClock):
-        without = fit_rig_clock(pairs)
-        if isinstance(without, RigClock):
-            fit_problems.append(f"{CHANGES_NAME}: with its rows the rig's clock would not fit ({fitted}), so it is "
-                                "fitted without them")
-        # Where neither holds, the reason said is the session's own, the fit
-        # it would have had without the change rows (the final review's M8).
-        fitted = without
+    if dropped and isinstance(fitted, RigClock):
+        # The reason with them is said, so it is found again: the helper keeps
+        # the one without them, which is the session's own where neither fits.
+        fit_problems.append(f"{CHANGES_NAME}: with its rows the rig's clock would not fit "
+                            f"({fit_rig_clock([*pairs, *changed])}), so it is fitted without them")
     clock = fitted if isinstance(fitted, RigClock) else None
     controls, unfitted = [], 0
     for control, time in zip(records.controls, coded_times, strict=True):

@@ -409,17 +409,45 @@ def test_a_coded_control_on_the_later_clock_is_a_pair():
     assert pairs == _approx_pairs([*RUN_PAIRS, (8.0, 43.0)])
 
 
-def test_a_coded_change_on_the_later_clock_is_a_pair_and_one_that_breaks_the_fit_is_left_out_of_it():
-    """A change row its code times is a moment, as a coded control is. One on
-    session time's clock whose instant misses its code by 1 s would keep the
-    rig's clock from fitting, so the fit is made without the change rows, as
-    `time_records` makes it (spec §5.4: today's matching, unchanged)."""
+def test_a_coded_change_on_the_later_clock_is_a_pair():
+    """A change row its code times is a moment, as a coded control is."""
     from wl_preproc.timebase.bridges import task_pc_pairs
 
-    records = _rig_records(changes=[_rig_change(1, 4130, 4.0), _rig_change(2, 4130, 46.0)])
+    records = _rig_records(changes=[_rig_change(1, 4130, 3.0), _rig_change(2, 4130, 46.0)])
     streams = [(0, _stream(*CLOCK_0, [(3.0, 4130)])), (1, _stream(*CLOCK_1, [(11.0, 4130)]))]
     pairs = task_pc_pairs(records, RUNS, streams, {0: 0.0}, 1)
     assert pairs == _approx_pairs([*RUN_PAIRS, (11.0, 46.0)])
+
+
+def test_change_rows_that_break_the_reference_fit_are_no_pair_and_the_clock_is_placed():
+    """Every change instant is 1 s off its code. On session time's clock that
+    keeps the rig's clock from fitting, so it is fitted without the change
+    rows, as `time_records` fits it (spec §5.4: today's matching, unchanged).
+    The change row on clock 1 is then no pair either: with it, the pairs would
+    miss by 0.67 s and refuse the placement that run 3's start and end give."""
+    from wl_preproc.timebase.bridges import BRIDGE_TASK_PC, task_pc_pairs
+
+    runs = (_rig_run(1, 0.0, 10.0), _rig_run(2, 10.0, 20.0), _rig_run(3, 40.0, 50.0))
+    records = _rig_records(changes=[_rig_change(1, 4130, 4.0), _rig_change(2, 4130, 47.0)])
+    streams = [
+        (0, _stream(_run_start(0.0, 1), [(3.0, 4130)], _run_end(10.0), _run_start(10.0, 2), _run_end(20.0))),
+        (1, _stream(_run_start(5.0, 3), [(11.0, 4130)], _run_end(15.0))),
+    ]
+    pairs = task_pc_pairs(records, runs, streams, {0: 0.0}, 1)
+    assert pairs == _approx_pairs([(5.0, 40.0), (15.0, 50.0)])
+
+    (placement,) = place_in_order(
+        clocks=[1],
+        timed=0,
+        reference={},
+        later={},
+        extents={0: (0.0, 20.0), 1: (5.0, 15.0)},
+        devices=(),
+        task_pc=lambda clock, offsets: task_pc_pairs(records, runs, streams, offsets, clock),
+    )
+    assert placement.bridge == BRIDGE_TASK_PC
+    assert placement.offset_s == pytest.approx(35.0, abs=1e-6)
+    assert placement.n_pairs == 2
 
 
 def test_without_two_moments_on_the_reference_the_rig_clock_does_not_fit():

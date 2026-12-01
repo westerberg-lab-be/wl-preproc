@@ -46,7 +46,7 @@ from wl_preproc.events.rigtiming import (
     RIG_CLOCK_LIMIT_S,
     RigClock,
     code_times,
-    fit_rig_clock,
+    fit_with_changes,
     join_codes,
     run_instants,
 )
@@ -255,9 +255,9 @@ def task_pc_pairs(
 
     The rig's clock is fitted on the moments of the clocks in `offsets`, the
     reference, each at its clock seconds plus its offset, as `time_records`
-    fits it: without the change rows when with them it would not fit. Each
-    moment on `clock` is then its clock second and the session time the rig's
-    clock gives its instant. Returns `NO_DEVICE_RIG_UNFITTED` when the rig's
+    fits it: without the change rows when with them it would not fit, and
+    then they give no pair either. Each moment on `clock` is then its clock
+    second and the session time the rig's clock gives its instant. Returns `NO_DEVICE_RIG_UNFITTED` when the rig's
     clock does not fit, and why goes to this module's logger.
     """
     # Each event is re-timed to its position in one stream, so `assemble` and
@@ -288,15 +288,17 @@ def task_pc_pairs(
 
     pairs = on_reference([*moments, *controls])
     changed = on_reference(changes)
-    fitted = fit_rig_clock([*pairs, *changed])
-    if changed and not isinstance(fitted, RigClock):
-        fitted = fit_rig_clock(pairs)
+    fitted, dropped = fit_with_changes(pairs, changed)
     if not isinstance(fitted, RigClock):
         logger.warning(
             "the task PC does not place sync box clock %d: the rig's clock does not fit, since %s", clock, fitted
         )
         return NO_DEVICE_RIG_UNFITTED
-    return [(where[p][1], fitted.session_time(at)) for at, p in [*moments, *controls, *changes] if where[p][0] == clock]
+    # Change rows the fit left out are left out of the pairs too: instants
+    # that kept the rig's clock from fitting would refuse a placement that the
+    # runs and controls alone give.
+    found = [*moments, *controls] if dropped else [*moments, *controls, *changes]
+    return [(where[p][1], fitted.session_time(at)) for at, p in found if where[p][0] == clock]
 
 
 def _placed(clock: int, bridge: str, through: str, fit: ClockOffset) -> Placement:
