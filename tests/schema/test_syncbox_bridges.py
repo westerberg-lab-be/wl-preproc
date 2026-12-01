@@ -204,16 +204,20 @@ def test_the_report_says_how_each_clock_was_placed(bridged, prefix):
     assert "lost its code words: no NI recording" in line("no_ni")
     assert "placed on session time by the behaviour camera's barcodes over " in line("no_ni")
     assert "filled from the NI with 17 code words" in line("ni_fill")
+    # Each clock's downtime sits on that clock's one line, and is its own.
+    twice = [row for row in section.splitlines() if f"`{folders['twice'].name}`" in row]
+    assert len(twice) == 2 and all(row.count("its downtime") == 1 for row in twice)
+    assert twice[0].split("its downtime")[1] != twice[1].split("its downtime")[1]
     assert not [row for row in section.splitlines() if "wait for a bridge" in row]
     assert _declared_count(section) == len([row for row in section.splitlines() if row.startswith("- ")])
 
 
 def test_a_lost_downtime_is_a_loss_line_that_fails_the_session(bridged, prefix):
+    import datetime
+
     from wl_preproc.cli.report import build_report
 
     from tests.cli.test_report import _line_for, _section
-
-    import datetime
 
     keys, folders, _, _ = bridged
     at = max(key["session_datetime"] for key in keys.values()) + datetime.timedelta(hours=2)
