@@ -88,6 +88,12 @@ THROUGH_OHDPI = "ohdpi"
 THROUGH_BCAM = "bcam"
 THROUGH_TASK_PC = "task_pc"
 
+# What placed a later clock, by `bridge_through`, as the daily report and the
+# NWB file's notes both word it.
+BRIDGE_SOURCES = {THROUGH_NIDQ: "the NI's barcodes", THROUGH_INTAN: "Intan's barcodes",
+                  THROUGH_OHDPI: "the eye tracker's barcodes", THROUGH_BCAM: "the behaviour camera's barcodes",
+                  THROUGH_TASK_PC: "the task PC's coded moments"}
+
 # An offset needs two pairs: one pair is a position that nothing checks.
 MIN_BRIDGE_PAIRS = 2
 # `tinyint unsigned` holds a clock's number (R21).

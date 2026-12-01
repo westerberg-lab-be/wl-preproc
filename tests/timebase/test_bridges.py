@@ -300,6 +300,21 @@ def test_every_unplaced_reason_fits_its_column():
         assert len(value) <= 64, (name, len(value))
 
 
+def test_the_report_and_the_nwb_notes_word_each_bridge_from_one_constant():
+    """What placed a later clock, by `bridge_through`, worded once for both
+    the daily report and the NWB file's notes, so the two cannot drift."""
+    from wl_preproc.cli import report
+    from wl_preproc.nwb import timebase as nwb_timebase
+
+    assert bridges.BRIDGE_SOURCES == {
+        bridges.THROUGH_NIDQ: "the NI's barcodes", bridges.THROUGH_INTAN: "Intan's barcodes",
+        bridges.THROUGH_OHDPI: "the eye tracker's barcodes", bridges.THROUGH_BCAM: "the behaviour camera's barcodes",
+        bridges.THROUGH_TASK_PC: "the task PC's coded moments"}
+    assert report.BRIDGE_SOURCES is bridges.BRIDGE_SOURCES
+    assert nwb_timebase.BRIDGE_SOURCES is bridges.BRIDGE_SOURCES
+    assert not hasattr(report, "_BRIDGE_SOURCES") and not hasattr(nwb_timebase, "_BRIDGE_SOURCES")
+
+
 def test_every_unfilled_reason_is_true_of_each_case_and_fits_its_column():
     """`Loss.why`'s phrases: `FILL_NO_NI` covers no NI file and an unreadable
     first file; `FILL_NO_LINE` covers an NI whose rate cannot be fitted and a

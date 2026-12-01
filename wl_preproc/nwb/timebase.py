@@ -16,6 +16,7 @@ from pynwb import NWBFile
 from pynwb.core import DynamicTable
 
 from wl_preproc.nwb.columns import column
+from wl_preproc.timebase.bridges import BRIDGE_SOURCES
 
 
 def _table(name: str, description: str, rows: list[dict], fields: dict[str, str]) -> DynamicTable:
@@ -133,12 +134,6 @@ def add_timebase(nwb: NWBFile, provenance: dict, clocks: list[dict], segments: l
     }))
 
 
-# What placed a later sync box clock, by `TimingProvenance.Bridge.bridge_through`
-# (the daily report words each the same way).
-_BRIDGE_SOURCES = {"nidq": "the NI's barcodes", "intan": "Intan's barcodes", "ohdpi": "the eye tracker's barcodes",
-                   "bcam": "the behaviour camera's barcodes", "task_pc": "the task PC's coded moments"}
-
-
 def bridge_notes(bridges: list[dict], segments: list[dict]) -> list[str]:
     """The timing notes a sync box restart adds (design spec
     `2026-12-01-syncbox-bridges-design.md` section 5.5, rulings R17 and P12):
@@ -155,7 +150,7 @@ def bridge_notes(bridges: list[dict], segments: list[dict]) -> list[str]:
         if row["bridge"] == "none":
             note = head + f"not placed on session time: {row['bridge_through']}"
         else:
-            source = _BRIDGE_SOURCES.get(row["bridge_through"], row["bridge_through"])
+            source = BRIDGE_SOURCES.get(row["bridge_through"], row["bridge_through"])
             note = (head + f"placed on session time by {source} over {row['bridge_pairs']} pairs, to "
                     f"{row['bridge_residual_ms_rms']:.3f} ms RMS and {row['bridge_residual_ms_max']:.3f} ms at most")
         if row["downtime_start_s"] is None or row["downtime_stop_s"] is None:

@@ -20,6 +20,7 @@ from wl_sync.clock import BARCODE_EPOCH
 from wl_preproc.cli.doctor import scratch_headroom
 from wl_preproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE, UNSTATED_GEOMETRY
 from wl_preproc.schema import DEFAULT_PREFIX
+from wl_preproc.timebase.bridges import BRIDGE_SOURCES
 from wl_preproc.timebase.segments import (
     ONE_RATE_TIMEBASES,
     SEGMENT_BRIDGED_DEVICE,
@@ -1715,17 +1716,13 @@ def _syncbox_restarts(prefix: str = DEFAULT_PREFIX) -> list[dict]:
     return out
 
 
-_BRIDGE_SOURCES = {"nidq": "the NI's barcodes", "intan": "Intan's barcodes", "ohdpi": "the eye tracker's barcodes",
-                   "bcam": "the behaviour camera's barcodes", "task_pc": "the task PC's coded moments"}
-
-
 def _bridge_clause(row: dict) -> str:
     """What the daily report says of a later clock's placement, after its
     head: which bridge placed it and how well, or why none did, then its
     downtime where this segment is its clock's first (design spec
     `2026-12-01-syncbox-bridges-design.md` section 5.5, rulings R6 and R18)."""
     if row["role"] in (SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC):
-        clause = (f", placed on session time by {_BRIDGE_SOURCES.get(row['bridge_through'], row['bridge_through'])} "
+        clause = (f", placed on session time by {BRIDGE_SOURCES.get(row['bridge_through'], row['bridge_through'])} "
                   f"over {row['bridge_pairs']} pairs, to {row['bridge_residual_ms_rms']:.3f} ms RMS and "
                   f"{row['bridge_residual_ms_max']:.3f} ms at most")
     else:
