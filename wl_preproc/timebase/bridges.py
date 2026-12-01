@@ -572,12 +572,18 @@ def _scanned(session_dir: Path, system: str, through: str) -> Device | None:
     """One system other than the NI as a device, each recording read by
     `scan_recording`. A recording that cannot be read is left out, with a
     WARNING; None where none is left. Intan is held to `RESIDUAL_LIMIT_S`, a
-    camera to one frame period (R3)."""
+    camera to one frame period (R3).
+
+    Any error a reader raises leaves its recording out, not only a
+    `ValueError` or an `OSError`: a camera sidecar cut off mid-write raises
+    yaml's `ScannerError`, and each system's reader parses its own format.
+    A device is a bridge's means, so no stage of the session fails for it
+    (Review Focus 3)."""
     scans = []
     for path in find_recordings(system, session_dir / system):
         try:
             scans.append(segments.scan_recording(system, path))
-        except (ValueError, OSError) as error:
+        except Exception as error:  # noqa: BLE001 -- see the docstring
             logger.warning("%s's %s is left out of the bridges, since it cannot be read: %s", through, path, error)
     if not scans:
         return None

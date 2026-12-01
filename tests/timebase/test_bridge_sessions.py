@@ -174,6 +174,27 @@ def test_an_unreadable_device_is_skipped_and_the_next_places_it(tmp_path, monkey
     assert not fill.filled and fill.why == FILL_NO_NI
 
 
+def test_a_truncated_camera_sidecar_is_skipped_and_no_stage_errors(tmp_path, caplog):
+    """Review Focus 3: a behaviour-camera sidecar cut off mid-write is not
+    YAML, and yaml's error is not a ValueError. The camera is left out with
+    a WARNING that names the file; the NI still places the clock, and
+    neither the bridged session nor the reference raises."""
+    session_dir, _truth = _generated(tmp_path, syncbox_restart=RESTART.syncbox_restart)
+    (sidecar,) = sorted((session_dir / "bcam").glob("*.yaml"))
+    text = sidecar.read_text(encoding="utf-8")
+    sidecar.write_text(text[:text.index("dropped_frame_ids") + len("dropped_fr")], encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING, logger=bridges.__name__):
+        session = bridged_session(session_dir)
+        reference = segments.session_reference(session_dir)
+    assert THROUGH_BCAM not in {device.through for device in device_recordings(session_dir)}
+    (placement,) = session.placements
+    assert (placement.bridge, placement.through) == (BRIDGE_DEVICE, THROUGH_NIDQ)
+    assert reference == session.reference()
+    assert any(record.levelno == logging.WARNING and str(sidecar) in record.getMessage()
+               for record in caplog.records)
+
+
 def test_an_ni_file_whose_code_words_cannot_be_read_is_left_out_as_unreadable(tmp_path, monkeypatch, caplog):
     """Review Focus 3: its barcodes read, its words raise, and no stage
     errors. That NI bridges nothing and fills nothing; the next device in
