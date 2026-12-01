@@ -27,7 +27,7 @@ has none.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -36,8 +36,12 @@ from wl_sync.barcode import INTERVAL_US
 from wl_preproc.timebase._syncbox_log import SyncBoxLog, read_syncbox_log
 
 if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable
+
     from wl_sync.barcode import Barcode
 
+    from wl_preproc.contracts.events import DecodedEvent
+    from wl_preproc.timebase.bridges import Fill, Placement
     from wl_preproc.timebase.extract import BitStream
     from wl_preproc.timebase.fit import RateFit
 
@@ -245,13 +249,25 @@ class SyncBoxSession:
     clock (None for a clock's first), and the barcodes that place it -- the
     box's own, less each process's first, whose frame goes out late by an
     amount nothing measures. Session time is the clock of the first segment
-    whose barcodes place it, t = 0 at that clock's first."""
+    whose barcodes place it, t = 0 at that clock's first.
+
+    A later clock is placed in session time by a bridge (design spec
+    `2026-12-01-syncbox-bridges-design.md` section 5.1): `placements` holds one
+    per later clock, from `timebase/bridges.py`, and `fills` the NI's words
+    for each downtime between two placed clocks, or why there are none
+    (section 5.6). A *placed* segment is one of session time's clock or of a
+    clock whose placement is placed, and the session's reference, codes,
+    roles, gaps and losses read every placed segment. Without placements, as
+    `read_syncbox_session` returns it, every answer is part 1's, session
+    time's clock alone."""
 
     logs: tuple[SyncBoxLog, ...]
     clocks: tuple[int, ...]
     follows: tuple[str | None, ...]
     kept: tuple[tuple[tuple[int, int], ...], ...]
     timed: int | None
+    placements: tuple[Placement, ...] = ()
+    fills: tuple[Fill, ...] = ()
 
     @classmethod
     def from_logs(cls, logs: list[SyncBoxLog]) -> SyncBoxSession:
@@ -282,8 +298,50 @@ class SyncBoxSession:
         timed = next((clocks[i] for i in range(len(logs)) if kept[i]), None)
         return cls(logs=tuple(logs), clocks=tuple(clocks), follows=tuple(follows), kept=tuple(kept), timed=timed)
 
+    def with_bridges(self, placements: tuple[Placement, ...], fills: tuple[Fill, ...]) -> SyncBoxSession:
+        """This session with its later clocks' `placements` and its
+        downtimes' `fills`."""
+        return replace(self, placements=tuple(placements), fills=tuple(fills))
+
     def in_session_time(self, index: int) -> bool:
+        """Whether segment `index` is of session time's own clock, not of a
+        clock a bridge placed (`placed`)."""
         return self.timed is not None and self.clocks[index] == self.timed
+
+    def placement(self, clock: int) -> Placement | None:
+        return next((placement for placement in self.placements if placement.clock == clock), None)
+
+    def _clock_placed(self, clock: int) -> bool:
+        if self.timed is None:
+            return False
+        if clock == self.timed:
+            return True
+        placement = self.placement(clock)
+        return placement is not None and placement.placed
+
+    def placed(self, index: int) -> bool:
+        """Whether segment `index` is placed in session time: of session time's
+        clock, or of a clock a bridge placed."""
+        return self._clock_placed(self.clocks[index])
+
+    def clock_offset_s(self, clock: int) -> float:
+        """What a tick of `clock` adds to its clock seconds to be in session
+        seconds: 0.0 for session time's clock (ruling R1). Raises for a clock
+        no bridge placed."""
+        if self.timed is not None and clock == self.timed:
+            return 0.0
+        placement = self.placement(clock)
+        if placement is None or not placement.placed:
+            raise ValueError(f"sync box clock {clock} is not placed in session time")
+        return placement.offset_s
+
+    def _offsets(self) -> dict[int, float]:
+        """Every placed clock's offset, session time's 0.0. Raises, as
+        `origin_us` does, where no barcode places session time."""
+        if self.timed is None:
+            raise ValueError("the sync box log decoded no barcodes, so session time cannot be established")
+        return {placement.clock: placement.offset_s for placement in self.placements if placement.placed} | {
+            self.timed: 0.0}
 
     @property
     def origin_us(self) -> int:
@@ -293,33 +351,126 @@ class SyncBoxSession:
             raise ValueError("the sync box log decoded no barcodes, so session time cannot be established")
         return next(barcodes[0][1] for i, barcodes in enumerate(self.kept) if self.in_session_time(i) and barcodes)
 
-    def seconds(self, tick_us: int) -> float:
-        """A tick of session time's clock, in session seconds: the box's own
-        timeline, so identity rate (spec section 4.5)."""
-        return (tick_us - self.origin_us) / 1e6
+    def seconds(self, tick_us: int, clock: int | None = None) -> float:
+        """A tick of `clock`, session time's when None, in session seconds:
+        the box's own timeline, so identity rate (spec section 4.5), at the
+        clock's offset. Raises for a clock no bridge placed."""
+        if clock is None:
+            return (tick_us - self.origin_us) / 1e6
+        return (tick_us - self.origin_us) / 1e6 + self.clock_offset_s(clock)
 
-    def reference(self) -> dict[int, float]:
-        origin_us = self.origin_us
-        return {value: (tick_us - origin_us) / 1e6
-                for i, barcodes in enumerate(self.kept) if self.in_session_time(i) for value, tick_us in barcodes}
+    def _clock_ticks(self, clock: int) -> list[int]:
+        """Every record of `clock`, of any path, in tick order."""
+        return sorted(tick_us for i, log in enumerate(self.logs) if self.clocks[i] == clock for tick_us in _ticks(log))
 
-    def codes(self) -> list[tuple[float, int]]:
-        """Every code word of session time's clock in session seconds, in
-        emission order: a stable sort, since `decode_stream` reads an escape's
-        payload by position."""
+    def clock_codes(self, clock: int) -> list[tuple[float, int]]:
+        """Every code word of `clock` in its clock seconds, in emission order
+        (ruling R1)."""
         origin_us = self.origin_us
         codes = [((tick_us - origin_us) / 1e6, word)
-                 for i, log in enumerate(self.logs) if self.in_session_time(i) for tick_us, word in log.codes]
+                 for i, log in enumerate(self.logs) if self.clocks[i] == clock for tick_us, word in log.codes]
         return sorted(codes, key=lambda pair: pair[0])
 
+    def clock_extents(self) -> dict[int, tuple[float, float]]:
+        """Each clock that holds a record, its first and last of any path, in
+        its clock seconds."""
+        origin_us = self.origin_us
+        extents = {}
+        for clock in sorted(set(self.clocks)):
+            ticks = self._clock_ticks(clock)
+            if ticks:
+                extents[clock] = ((ticks[0] - origin_us) / 1e6, (ticks[-1] - origin_us) / 1e6)
+        return extents
+
+    def later_barcodes(self) -> dict[int, dict[int, float]]:
+        """Every clock but session time's, its kept barcodes, value to its
+        clock seconds: what a bridge places it by."""
+        origin_us = self.origin_us
+        return {clock: {value: (tick_us - origin_us) / 1e6
+                        for i, barcodes in enumerate(self.kept) if self.clocks[i] == clock
+                        for value, tick_us in barcodes}
+                for clock in sorted(set(self.clocks)) if clock != self.timed}
+
+    def barcode_clocks(self) -> dict[int, int]:
+        """Every placed segment's kept barcodes, value to its clock."""
+        offsets = self._offsets()
+        return {value: self.clocks[i]
+                for i, barcodes in enumerate(self.kept) if self.clocks[i] in offsets for value, _tick_us in barcodes}
+
+    def reference(self) -> dict[int, float]:
+        """Barcode value to session seconds: every placed segment's kept
+        barcodes, each at its clock's offset."""
+        origin_us = self.origin_us
+        offsets = self._offsets()
+        return {value: (tick_us - origin_us) / 1e6 + offsets[self.clocks[i]]
+                for i, barcodes in enumerate(self.kept) if self.clocks[i] in offsets for value, tick_us in barcodes}
+
+    def _words(self, clocks: Collection[int], fills: Iterable[Fill]) -> list[tuple[float, int]]:
+        """The code words of `clocks`, each placed, and those of `fills`, in
+        session seconds and in emission order: a stable sort, since
+        `decode_stream` reads an escape's payload by position."""
+        origin_us = self.origin_us
+        offsets = self._offsets()
+        codes = [((tick_us - origin_us) / 1e6 + offsets[self.clocks[i]], word)
+                 for i, log in enumerate(self.logs) if self.clocks[i] in clocks for tick_us, word in log.codes]
+        codes += [pair for fill in fills for pair in fill.words]
+        return sorted(codes, key=lambda pair: pair[0])
+
+    def own_codes(self) -> list[tuple[float, int]]:
+        """Every placed segment's code words in session seconds, in emission
+        order: the box's own, with no fill."""
+        return self._words(self._offsets(), ())
+
+    def codes(self) -> list[tuple[float, int]]:
+        """Every placed segment's code words and every filled downtime's, in
+        session seconds and in emission order."""
+        return self._words(self._offsets(), [fill for fill in self.fills if fill.filled])
+
+    def decoded(self) -> list[DecodedEvent]:
+        """The session's code words decoded (ruling R9). A group is a run of
+        placed clocks joined by filled downtimes, and is decoded as one
+        stream; the groups' events are merged by session time, a stable
+        sort. A restart left unfilled so never gives a later clock's words to
+        an earlier escape's payload (spec section 5.6)."""
+        from wl_preproc.contracts.events import decode_stream
+
+        filled = {fill.clock: fill for fill in self.fills if fill.filled}
+        joined = {downtime.clock for downtime in self.downtimes() if downtime.clock in filled}
+        groups: list[list[int]] = []
+        for clock in sorted(self._offsets()):
+            if groups and clock in joined:
+                groups[-1].append(clock)
+            else:
+                groups.append([clock])
+        events: list[DecodedEvent] = []
+        for group in groups:
+            events += decode_stream(self._words(set(group), [filled[clock] for clock in group[1:]]))
+        return sorted(events, key=lambda event: event.time_s)
+
+    def downtimes(self) -> list[Downtime]:
+        """Each stretch the box was down between two placed clocks consecutive
+        in clock order (ruling R6): from the earlier clock's last record, of
+        any path, to the later clock's first, belonging to the later clock's
+        first segment."""
+        out = []
+        ordered = sorted(set(self.clocks))
+        for earlier, later in zip(ordered, ordered[1:]):
+            if not (self._clock_placed(earlier) and self._clock_placed(later)):
+                continue
+            start_us = self._clock_ticks(earlier)[-1]
+            stop_us = self._clock_ticks(later)[0]
+            out.append(Downtime(index=self.clocks.index(later), clock=later, start_us=start_us, stop_us=stop_us,
+                                start_s=self.seconds(start_us, earlier), stop_s=self.seconds(stop_us, later)))
+        return out
+
     def gaps(self) -> list[tuple[int, int, int]]:
-        """`(index, start_us, stop_us)` for each gap on session time's clock:
-        the box recorded elsewhere from the last record of the segment before
-        `index` to the first of `index`, and the code words of that stretch
-        are not in this folder."""
+        """`(index, start_us, stop_us)` for each gap on a placed clock, its
+        ticks that clock's: the box recorded elsewhere from the last record of
+        the segment before `index` to the first of `index`, and the code words
+        of that stretch are not in this folder."""
         out = []
         for index, how in enumerate(self.follows):
-            if how == FOLLOWS_GAP and self.in_session_time(index):
+            if how == FOLLOWS_GAP and self.placed(index):
                 before = max(tick_us for i in range(index) if self.clocks[i] == self.clocks[index]
                              for tick_us in _ticks(self.logs[i]))
                 out.append((index, before, _ticks(self.logs[index])[0]))
@@ -327,16 +478,27 @@ class SyncBoxSession:
 
     def losses(self) -> list[SegmentLoss]:
         """Every loss of the box's records, segment by segment in `logs`'
-        order: a gap before a segment on session time's clock, then its `L`
-        records as the box wrote them, each window placed in session time
-        where the segment keeps it (design spec
-        `2026-11-04-syncbox-header-design.md` section 6)."""
+        order: a downtime before a placed clock's first segment that no fill
+        filled (design spec `2026-12-01-syncbox-bridges-design.md` section
+        5.6), or a gap before a placed segment, then its `L` records as the
+        box wrote them, each window placed in session time where the segment
+        is placed (design spec `2026-11-04-syncbox-header-design.md` section
+        6)."""
         gaps = {index: (start_us, stop_us) for index, start_us, stop_us in self.gaps()}
+        fills = {fill.clock: fill for fill in self.fills}
+        restarts = {downtime.index: (downtime, fills.get(downtime.clock)) for downtime in self.downtimes()}
         out = []
         for index, log in enumerate(self.logs):
             def placed(tick_us: int | None, index: int = index) -> float | None:
-                return None if tick_us is None or not self.in_session_time(index) else self.seconds(tick_us)
+                return None if tick_us is None or not self.placed(index) else self.seconds(tick_us, self.clocks[index])
 
+            if index in restarts:
+                downtime, fill = restarts[index]
+                if fill is None or not fill.filled:
+                    out.append(SegmentLoss(index=index, cause=RESTART, path="W", gpio=None, lost=None, bound=None,
+                                           tick_us=downtime.stop_us, before_us=downtime.start_us,
+                                           after_us=downtime.stop_us, start_s=downtime.start_s,
+                                           stop_s=downtime.stop_s, why=None if fill is None else fill.why))
             if index in gaps:
                 start_us, stop_us = gaps[index]
                 out.append(SegmentLoss(index=index, cause=GAP, path="W", gpio=None, lost=None, bound=None,
@@ -365,34 +527,71 @@ class SyncBoxSession:
         return None
 
     def fails_the_timing_check(self, runs: list[tuple[float, float | None]]) -> bool:
-        """Whether a loss of session time's code words fails the session's
+        """Whether a loss of a placed segment's code words fails the session's
         timing check, against its measured runs `(start_s, stop_s)`, `stop_s`
-        None for a run that faulted (`timing_check_fails`)."""
+        None for a run that faulted (`timing_check_fails`). An unfilled
+        downtime is read as a gap is."""
         return any(timing_check_fails(loss.path, loss.cause, loss.start_s, loss.stop_s, runs)
-                   for loss in self.losses() if self.in_session_time(loss.index))
+                   for loss in self.losses() if self.placed(loss.index))
 
     def roles(self) -> list[str]:
         """Each segment's role, as `timebase.SyncBoxSegment` stores it: every
         segment of session time's clock keeps session time, holding a barcode
-        or not; any other holding one came after a restart, or a
-        contradiction, and waits for a bridge; one holding none places
-        nothing."""
-        return [SEGMENT_SESSION_TIME if self.in_session_time(i) else SEGMENT_AFTER_RESTART if log.barcodes
-                else SEGMENT_NO_BARCODE for i, log in enumerate(self.logs)]
+        or not; every segment of a clock a bridge placed is bridged by a
+        device or by the task PC; any other holding a barcode came after a
+        restart, or a contradiction, and waits for a bridge; one holding none
+        places nothing."""
+        roles = []
+        for i, log in enumerate(self.logs):
+            placement = self.placement(self.clocks[i])
+            if self.in_session_time(i):
+                roles.append(SEGMENT_SESSION_TIME)
+            elif placement is not None and placement.placed:
+                roles.append(_bridged_role(placement.bridge))
+            else:
+                roles.append(SEGMENT_AFTER_RESTART if log.barcodes else SEGMENT_NO_BARCODE)
+        return roles
+
+
+@dataclass(frozen=True, slots=True)
+class Downtime:
+    """The stretch a box was down between two placed clocks (ruling R6):
+    `index` is the later clock's first segment and `clock` the later clock;
+    `start_us` is the earlier clock's last record, on its own ticks, and
+    `stop_us` the later clock's first, on its own; `start_s` and `stop_s` are
+    the two in session seconds."""
+
+    index: int
+    clock: int
+    start_us: int
+    stop_us: int
+    start_s: float
+    stop_s: float
+
+
+def _bridged_role(bridge: str) -> str:
+    """The role of a segment whose clock `bridge` placed."""
+    from wl_preproc.timebase.bridges import BRIDGE_DEVICE, BRIDGE_TASK_PC
+
+    return {BRIDGE_DEVICE: SEGMENT_BRIDGED_DEVICE, BRIDGE_TASK_PC: SEGMENT_BRIDGED_TASK_PC}[bridge]
 
 
 #: A loss the reader finds rather than one the box writes: a gap on one
 #: clock, the box recording elsewhere (`SyncBoxSession.gaps`).
 GAP = "gap"
+#: Another: a downtime between two placed clocks that no fill filled, its
+#: code words lost with the box (`SyncBoxSession.downtimes`).
+RESTART = "restart"
 
 
 @dataclass(frozen=True, slots=True)
 class SegmentLoss:
     """One loss of a segment's records, as `timebase.SyncBoxSegment.Loss`
     stores it: an `L` record as the box wrote it (wl-sync's `Loss`), or a gap
-    before the segment, whose `lost` and `bound` are None; its window placed in
-    session time, `start_s` to `stop_s`, where the segment keeps session time
-    and the end is known."""
+    or an unfilled downtime before the segment, whose `lost` and `bound` are
+    None; its window placed in session time, `start_s` to `stop_s`, where the
+    segment is placed and the end is known. `why` says why a downtime was not
+    filled, and is None on every other loss and where no fill was tried."""
 
     index: int
     cause: str
@@ -405,6 +604,7 @@ class SegmentLoss:
     after_us: int | None
     start_s: float | None
     stop_s: float | None
+    why: str | None = None
 
 
 def timing_check_fails(path: str, cause: str, start_s: float | None, stop_s: float | None,
@@ -496,15 +696,19 @@ def read_syncbox_session(session_dir: Path) -> SyncBoxSession:
 
 
 #: A sync box segment's role, as `timebase.SyncBoxSegment` stores it: session
-#: time's clock, holding a barcode or not; no barcode, outside it; and after a
+#: time's clock, holding a barcode or not; no barcode, outside it; after a
 #: restart, not yet bridged (design specs
 #: `2026-10-22-syncbox-records-and-segments-design.md` section 6 and
-#: `2026-11-04-syncbox-header-design.md` section 4). Part 2 adds a role for
-#: each bridge.
+#: `2026-11-04-syncbox-header-design.md` section 4); and a later clock a
+#: device or the task PC placed (`2026-12-01-syncbox-bridges-design.md`
+#: section 5.1).
 SEGMENT_SESSION_TIME = "session_time"
 SEGMENT_NO_BARCODE = "no_barcode"
 SEGMENT_AFTER_RESTART = "after_restart_unbridged"
-SEGMENT_ROLES = (SEGMENT_SESSION_TIME, SEGMENT_NO_BARCODE, SEGMENT_AFTER_RESTART)
+SEGMENT_BRIDGED_DEVICE = "bridged_by_device"
+SEGMENT_BRIDGED_TASK_PC = "bridged_by_task_pc"
+SEGMENT_ROLES = (SEGMENT_SESSION_TIME, SEGMENT_NO_BARCODE, SEGMENT_AFTER_RESTART, SEGMENT_BRIDGED_DEVICE,
+                 SEGMENT_BRIDGED_TASK_PC)
 
 
 def segment_roles(logs: list[SyncBoxLog]) -> list[str]:

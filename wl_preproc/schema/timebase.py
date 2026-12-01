@@ -98,7 +98,8 @@ _TIER_ENUM = "enum('A','B','C','D','N')"
 # distinguish "checked, could not fit" from "not reached yet".
 _FIT_STATUS_ENUM = "enum('fitted','no_recording','unfittable')"
 # `timebase/segments.py::SEGMENT_ROLES`, which a test holds this to.
-_SEGMENT_ROLE_ENUM = "enum('session_time','no_barcode','after_restart_unbridged')"
+_SEGMENT_ROLE_ENUM = ("enum('session_time','no_barcode','after_restart_unbridged','bridged_by_device',"
+                      "'bridged_by_task_pc')")
 
 # `TimingProvenance` once compared the measured block boundary with wl.works'
 # assertion of it (`block_agreement`), within a tolerance kept here and later
