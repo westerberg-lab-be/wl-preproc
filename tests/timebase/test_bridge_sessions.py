@@ -22,6 +22,7 @@ from wl_preproc.timebase.bridges import (
     BRIDGE_DEVICE,
     BRIDGE_NONE,
     BRIDGE_TASK_PC,
+    FILL_NO_LINE,
     FILL_NO_NI,
     NO_DEVICE_NO_RIG,
     NO_DEVICE_RIG_UNFITTED,
@@ -159,10 +160,49 @@ def test_an_unreadable_device_is_skipped_and_the_next_places_it(tmp_path, monkey
 
     monkeypatch.setattr(clock, "_ni_barcodes", unreadable)
     with caplog.at_level(logging.WARNING, logger=bridges.__name__):
-        (placement,) = place_clocks(session_dir)
+        session = bridged_session(session_dir)
+    (placement,) = session.placements
     assert (placement.bridge, placement.through) == (BRIDGE_DEVICE, THROUGH_BCAM)
     assert any(record.levelno == logging.WARNING and str(ni_file) in record.getMessage()
                for record in caplog.records)
+    # There is no NI record to fill from.
+    (fill,) = session.fills
+    assert not fill.filled and fill.why == FILL_NO_NI
+
+
+def test_an_ni_file_whose_code_words_cannot_be_read_is_left_out_as_unreadable(tmp_path, monkeypatch, caplog):
+    """Review Focus 3: its barcodes read, its words raise, and no stage
+    errors. That NI bridges nothing and fills nothing; the next device in
+    order places the clock."""
+    session_dir, _truth = _generated(tmp_path, runs=True, syncbox_restart=SyncBoxRestartSpec(at_s=8.5, gap_s=1.2))
+    (ni_file,) = clock.nidq_files(session_dir)
+
+    def unreadable(path):
+        raise ValueError(f"{path}: its digital word cannot be read")
+
+    monkeypatch.setattr(clock, "nidq_codes", unreadable)
+    with caplog.at_level(logging.WARNING, logger=bridges.__name__):
+        session = bridged_session(session_dir)
+    (placement,) = session.placements
+    assert (placement.bridge, placement.through) == (BRIDGE_DEVICE, THROUGH_BCAM)
+    (fill,) = session.fills
+    assert not fill.filled and fill.why == FILL_NO_NI
+    assert any(record.levelno == logging.WARNING and str(ni_file) in record.getMessage()
+               for record in caplog.records)
+
+
+def test_an_ni_file_that_shares_no_barcode_with_session_time_has_no_line(tmp_path, monkeypatch):
+    """A readable NI first file whose every barcode value is foreign to the
+    box's places nothing and fills nothing: `FILL_NO_LINE`, not `FILL_NO_NI`."""
+    session_dir, _truth = _generated(tmp_path, runs=True, syncbox_restart=SyncBoxRestartSpec(at_s=8.5, gap_s=1.2))
+    real = clock._ni_barcodes
+    monkeypatch.setattr(clock, "_ni_barcodes", lambda path, size, mtime_ns: tuple(
+        (value + 50_000_000, seconds) for value, seconds in real(path, size, mtime_ns)))
+    session = bridged_session(session_dir)
+    (placement,) = session.placements
+    assert (placement.bridge, placement.through) == (BRIDGE_DEVICE, THROUGH_BCAM)
+    (fill,) = session.fills
+    assert not fill.filled and fill.why == FILL_NO_LINE
 
 
 def test_another_subjects_rig_record_gives_the_task_pc_nothing(tmp_path):
@@ -209,3 +249,27 @@ def test_the_digest_changes_with_each_kind_of_file_the_bridges_read(tmp_path):
         status = path.stat()
         os.utime(path, ns=(status.st_atime_ns, status.st_mtime_ns + 1_000_000))
         assert bridges.placement_inputs(session_dir) != before, path.name
+
+
+def test_an_unreadable_first_ni_file_fills_nothing_though_a_later_one_places_the_clock(tmp_path, monkeypatch):
+    """SpikeGLX restarted at 3.0 s, so its second file records through the
+    box's restart and places it. The fill reads the first file alone (R7),
+    and an unreadable one leaves no NI record to fill from: `FILL_NO_NI`."""
+    from wl_preproc.synth.recipe import RestartSpec
+
+    session_dir, _truth = _generated(tmp_path, runs=True, spikeglx_restart=RestartSpec(at_s=3.0),
+                                     syncbox_restart=SyncBoxRestartSpec(at_s=8.5, gap_s=1.2))
+    first, _second = clock.nidq_files(session_dir)
+    real = clock._ni_barcodes
+
+    def first_unreadable(path, size, mtime_ns):
+        if path == str(first):
+            raise ValueError(f"{path}: not a SpikeGLX file")
+        return real(path, size, mtime_ns)
+
+    monkeypatch.setattr(clock, "_ni_barcodes", first_unreadable)
+    session = bridged_session(session_dir)
+    (placement,) = session.placements
+    assert (placement.bridge, placement.through) == (BRIDGE_DEVICE, THROUGH_NIDQ)
+    (fill,) = session.fills
+    assert not fill.filled and fill.why == FILL_NO_NI

@@ -529,28 +529,43 @@ _DEVICE_SYSTEMS = (("rhs", THROUGH_INTAN), ("ohdpi", THROUGH_OHDPI), ("bcam", TH
 _RIG_FILES = (RECORD_NAME, CONFIG_NAME, CHANGES_NAME, CONTROLS_NAME)
 
 
-def _ni_recordings(session_dir: Path) -> tuple[Device, tuple[Path, ...]] | None:
-    """The NI as a device, each file's barcodes through `clock._ni_barcodes`
-    (its per-file cache), its nominal rate the first file's `.meta`, and the
-    files it holds, in `nidq_files`' order. A file whose barcodes or `.meta`
-    cannot be read is left out, with a WARNING; None where none is left."""
-    recordings, paths, rates = [], [], []
-    for path in timebase_clock.nidq_files(session_dir):
+@dataclass(frozen=True, slots=True)
+class _Ni:
+    """The NI as a device, and its first file's code words in that file's
+    own seconds where the device holds that file, as its first recording;
+    None where the first file was left out (R7: a fill reads it alone)."""
+
+    device: Device
+    first_codes: tuple[tuple[float, int], ...] | None
+
+
+def _ni_recordings(session_dir: Path) -> _Ni | None:
+    """The NI, each file's barcodes through `clock._ni_barcodes` (its
+    per-file cache), its nominal rate the first readable file's `.meta`, in
+    `nidq_files`' order. The first file's code words are read with it, since
+    a fill reads them. A file whose barcodes, `.meta` or, the first file's,
+    code words cannot be read is left out, with a WARNING: no bridge runs
+    through it and no fill is read from it, and nothing raises (Review Focus
+    3). None where no file is left."""
+    recordings, rates = [], []
+    first_codes = None
+    for position, path in enumerate(timebase_clock.nidq_files(session_dir)):
         try:
             status = path.stat()
             read = timebase_clock._ni_barcodes(str(path), status.st_size, status.st_mtime_ns)
             rate_hz = read_nidq_meta(path.with_suffix(".meta")).sample_rate_hz
+            if position == 0:
+                first_codes = tuple(timebase_clock.nidq_codes(path))
         except (ValueError, OSError) as error:
             logger.warning("the NI's %s is left out of the bridges, since it cannot be read: %s", path, error)
             continue
         recordings.append(tuple(Barcode(value=value, start_us=round(seconds * 1e6)) for value, seconds in read))
-        paths.append(path)
         rates.append(rate_hz)
     if not recordings:
         return None
     device = Device(through=THROUGH_NIDQ, recordings=tuple(recordings), nominal_rate_hz=rates[0],
                     limit_s=RESIDUAL_LIMIT_S)
-    return device, tuple(paths)
+    return _Ni(device=device, first_codes=first_codes)
 
 
 def _scanned(session_dir: Path, system: str, through: str) -> Device | None:
@@ -571,10 +586,11 @@ def _scanned(session_dir: Path, system: str, through: str) -> Device | None:
                   limit_s=RESIDUAL_LIMIT_S if through == THROUGH_INTAN else 1.0 / fs_hz)
 
 
-def _devices(session_dir: Path) -> tuple[tuple[Device, tuple[Path, ...]] | None, tuple[Device, ...]]:
-    """The NI with its files, and every device in R2's order."""
+def _devices(session_dir: Path) -> tuple[_Ni | None, tuple[Device, ...]]:
+    """The NI with its first file's code words, and every device in R2's
+    order."""
     ni = _ni_recordings(session_dir)
-    devices = [] if ni is None else [ni[0]]
+    devices = [] if ni is None else [ni.device]
     for system, through in _DEVICE_SYSTEMS:
         device = _scanned(session_dir, system, through)
         if device is not None:
@@ -584,7 +600,9 @@ def _devices(session_dir: Path) -> tuple[tuple[Device, tuple[Path, ...]] | None,
 
 def device_recordings(session_dir: Path) -> tuple[Device, ...]:
     """The session's devices, in R2's order `nidq`, `intan`, `ohdpi`, `bcam`:
-    each system's readable recordings, a system with none omitted."""
+    each system's readable recordings, a system with none omitted. The NI's
+    first file counts as readable only where its code words read too, as a
+    fill needs them (`_ni_recordings`)."""
     return _devices(session_dir)[1]
 
 
@@ -658,23 +676,24 @@ def _task_pc(session_dir: Path, session: SyncBoxSession) -> Callable[[int, Mappi
     return lambda clock_number, offsets: task_pc_pairs(records, runs.runs, streams, offsets, clock_number)
 
 
-def _fill(downtime: Downtime, session: SyncBoxSession, ni: tuple[Device, tuple[Path, ...]] | None,
-          reference: Mapping[int, float], first_file: Path | None) -> Fill:
+def _fill(downtime: Downtime, session: SyncBoxSession, ni: _Ni | None, reference: Mapping[int, float],
+          first_file: Path | None) -> Fill:
     """The fill of one downtime from the NI's first file, placed by that
-    file's own line against `reference`, or why there is none."""
+    file's own line against `reference`, or why there is none:
+    `FILL_NO_NI` where there is no NI record to fill from, no NI file or
+    an unreadable first file; `FILL_NO_LINE` where a readable first file
+    shares no barcode with `reference`."""
 
     def unfilled(why: str, detail: str) -> Fill:
         logger.warning("the downtime before sync box clock %d is not filled: %s", downtime.clock, detail)
         return Fill(clock=downtime.clock, start_s=downtime.start_s, stop_s=downtime.stop_s, words=None, why=why)
 
-    if ni is None:
-        return unfilled(FILL_NO_NI, "the session has no readable NI recording")
-    device, paths = ni
-    if first_file not in paths:
-        return unfilled(FILL_NO_LINE, f"the NI's first file {first_file} cannot be read")
-    position = paths.index(first_file)
-    line = device_line(device, reference)
-    offset = None if line is None else line[1][position]
+    if first_file is None:
+        return unfilled(FILL_NO_NI, "the session has no NI recording")
+    if ni is None or ni.first_codes is None:
+        return unfilled(FILL_NO_NI, f"the NI's first file {first_file} cannot be read")
+    line = device_line(ni.device, reference)
+    offset = None if line is None else line[1][0]
     if offset is None:
         return unfilled(FILL_NO_LINE, f"the NI's first file {first_file} shares no barcode with session time")
     scale = line[0].scale
@@ -682,8 +701,8 @@ def _fill(downtime: Downtime, session: SyncBoxSession, ni: tuple[Device, tuple[P
     def placed(device_s: float) -> float:
         return device_s / scale + offset.offset_s
 
-    ni_codes = [(placed(time_s), code) for time_s, code in timebase_clock.nidq_codes(first_file)]
-    ni_barcodes_s = [placed(barcode.start_us / 1e6) for barcode in device.recordings[position]]
+    ni_codes = [(placed(time_s), code) for time_s, code in ni.first_codes]
+    ni_barcodes_s = [placed(barcode.start_us / 1e6) for barcode in ni.device.recordings[0]]
     return fill_downtime(downtime, session.own_codes(), ni_codes, ni_barcodes_s)
 
 
