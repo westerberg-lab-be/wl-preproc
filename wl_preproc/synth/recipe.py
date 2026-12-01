@@ -406,6 +406,11 @@ class SessionRecipe(BaseModel):
     # The sync box restarting mid-session; None by default, so every existing
     # profile is byte-identical.
     syncbox_restart: SyncBoxRestartSpec | None = None
+    # Further restarts, each after the one before it has resumed: a third
+    # process, and so on (spec `2026-12-01-syncbox-bridges-design.md` section
+    # 5.7, ruling R22). Empty by default, so every existing profile is
+    # byte-identical.
+    syncbox_later_restarts: tuple[SyncBoxRestartSpec, ...] = ()
     # The sync box rolling to a new segment and running on, in the same folder;
     # None by default (design spec `2026-11-04-syncbox-header-design.md`
     # section 10).
@@ -529,6 +534,14 @@ class SessionRecipe(BaseModel):
     @property
     def duration_s(self) -> float:
         return sum(block.duration_s for block in self.blocks) + sum(self.trial_waits_s)
+
+    @property
+    def syncbox_restarts(self) -> tuple[SyncBoxRestartSpec, ...]:
+        """Every restart of the sync box, in order: `syncbox_restart`, then
+        `syncbox_later_restarts`; or none."""
+        if self.syncbox_restart is None:
+            return ()
+        return (self.syncbox_restart, *self.syncbox_later_restarts)
 
     def probes(self) -> tuple[ProbeSpec, ...]:
         """Every probe in the run, `imec0` first."""
@@ -676,13 +689,21 @@ class SessionRecipe(BaseModel):
                 raise ValueError("TRUNCATED_FILE and a restart together: which run's file is cut is undefined")
         # The sync box's own changes (part 1's deferred finding: nothing
         # checked its restart).
+        if self.syncbox_later_restarts and self.syncbox_restart is None:
+            raise ValueError("syncbox_later_restarts needs syncbox_restart: a later restart follows a first")
         if self.syncbox_restart is not None and self.syncbox_roll is not None:
             raise ValueError("syncbox_restart and syncbox_roll together: which process the second segment is "
                              "would be undefined")
-        for name, change in (("syncbox_restart", self.syncbox_restart), ("syncbox_roll", self.syncbox_roll)):
+        restarts = [("syncbox_restart", self.syncbox_restart),
+                    *((f"syncbox_later_restarts[{k}]", later) for k, later in enumerate(self.syncbox_later_restarts))]
+        for (_, before), (name, restart) in zip(restarts, restarts[1:]):
+            if restart.at_s <= before.at_s + before.gap_s:
+                raise ValueError(f"{name} at {restart.at_s} s lies at or before the restart before it has resumed, "
+                                 f"at {before.at_s + before.gap_s} s; each restart follows the one before it")
+        for name, change in (*restarts, ("syncbox_roll", self.syncbox_roll)):
             if change is not None and change.at_s + change.gap_s >= self.duration_s:
                 raise ValueError(f"{name} resumes at {change.at_s + change.gap_s} s, at or after the session ends "
-                                 f"at {self.duration_s} s; its second segment would record nothing")
+                                 f"at {self.duration_s} s; its next segment would record nothing")
         if self.syncbox_stop_s is not None:
             if "syncbox" not in self.systems:
                 raise ValueError("syncbox_stop_s needs the sync box in systems: nothing else stops")

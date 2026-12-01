@@ -200,3 +200,59 @@ def test_a_session_generated_again_over_its_folder_writes_its_log_again(tmp_path
     generate_session(tmp_path, CI_RECIPE)
     generate_session(tmp_path, CI_RECIPE)
     assert read_log(tmp_path / CI_RECIPE.session_id / "syncbox" / "seg-000.log")[1]
+
+
+# Spec 2026-12-01 §5.7 and ruling R22: a box that restarts more than once,
+# each restart a new process resuming into the same folder.
+
+
+def test_a_box_that_restarted_twice_writes_three_segments_of_three_processes(tmp_path):
+    from wl_preproc.synth.recipe import SyncBoxRestartSpec
+    from wl_preproc.synth.syncbox import SYNCBOX_RESTART_PRE_ROLL_S, process_uuid
+
+    recipe, truth, logs = _session(
+        tmp_path, syncbox_restart=SyncBoxRestartSpec(at_s=4.0, gap_s=1.2),
+        syncbox_later_restarts=(SyncBoxRestartSpec(at_s=10.0, gap_s=1.2),))
+    names = sorted(path.name for path in (tmp_path / recipe.session_id / "syncbox").glob("*.log"))
+    assert names == ["seg-000.log", "seg-001.log", "seg-002.log"]
+    headers = [header for header, _ in logs]
+    assert [header.segment_index for header in headers] == [0, 1, 2]
+    assert [header.process_uuid for header in headers] == [process_uuid(recipe, k) for k in range(3)]
+    assert len({header.process_uuid for header in headers}) == 3
+
+    # The box emits nothing while down, so no device can record it either.
+    windows = [(4.0, 5.2), (10.0, 11.2)]
+    assert not [value for value, start_s in truth.barcodes
+                if any(at_s <= start_s < resumed_s for at_s, resumed_s in windows)]
+    logged = [r.value for _, records in logs for r in emitted(records)]
+    assert {1_000_004, 1_000_005, 1_000_010, 1_000_011}.isdisjoint(logged)
+    # Each restarted process ticks from its own resume, after its own pre-roll.
+    for (_, records), resumed_s in zip(logs[1:], (5.2, 11.2), strict=True):
+        first = emitted(records)[0]
+        start_s = dict(truth.barcodes)[first.value]
+        assert first.tick_us == round((start_s - resumed_s + SYNCBOX_RESTART_PRE_ROLL_S) * 1e6)
+    # The middle process wrote only what lies between its resume and the next restart.
+    assert [r.value for r in emitted(logs[1][1])] == [1_000_006, 1_000_007, 1_000_008, 1_000_009]
+
+
+@pytest.mark.parametrize(("update", "match"), [
+    ({"syncbox_later_restarts": ({"at_s": 10.0},)}, "needs syncbox_restart"),
+    ({"syncbox_restart": {"at_s": 4.0, "gap_s": 1.2}, "syncbox_later_restarts": ({"at_s": 5.0},)},
+     "before the restart before it has resumed"),
+    ({"syncbox_restart": {"at_s": 4.0, "gap_s": 1.2}, "syncbox_later_restarts": ({"at_s": 5.2},)},
+     "before the restart before it has resumed"),
+    ({"syncbox_restart": {"at_s": 10.0, "gap_s": 1.2}, "syncbox_later_restarts": ({"at_s": 4.0},)},
+     "before the restart before it has resumed"),
+    ({"syncbox_restart": {"at_s": 4.0, "gap_s": 1.2},
+      "syncbox_later_restarts": ({"at_s": 8.0, "gap_s": 1.2}, {"at_s": 7.0, "gap_s": 1.2})},
+     "before the restart before it has resumed"),
+    ({"syncbox_restart": {"at_s": 4.0, "gap_s": 1.2}, "syncbox_later_restarts": ({"at_s": 14.0, "gap_s": 1.2},)},
+     r"syncbox_later_restarts\[0\] resumes"),
+])
+def test_later_restarts_need_a_first_and_must_follow_it(update, match):
+    from pydantic import ValidationError
+
+    from wl_preproc.synth.recipe import SessionRecipe
+
+    with pytest.raises(ValidationError, match=match):
+        SessionRecipe.model_validate({**CI_RECIPE.model_dump(), **update})

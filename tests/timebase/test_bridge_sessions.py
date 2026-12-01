@@ -337,3 +337,57 @@ def test_an_unreadable_first_ni_file_fills_nothing_though_a_later_one_places_the
     assert (placement.bridge, placement.through) == (BRIDGE_DEVICE, THROUGH_NIDQ)
     (fill,) = session.fills
     assert not fill.filled and fill.why == FILL_NO_NI
+
+
+# §5.7's fixture check: what each bridge rests on, as the synthetic devices
+# record it through a restart.
+
+
+def test_every_device_records_the_barcodes_the_box_emits_after_its_restart(tmp_path):
+    """The NI, Intan, the eye tracker and the behaviour camera each render
+    every barcode the box emits, the ones after its restart included."""
+    from wl_preproc.timebase.extract import find_recordings
+
+    session_dir, truth = _generated(tmp_path, systems=("syncbox", "spikeglx", "rhs", "ohdpi", "bcam"),
+                                    syncbox_restart=RESTART.syncbox_restart)
+    assert 1_000_010 in {value for value, _ in truth.barcodes}
+    recordings = {
+        "spikeglx": clock.nidq_files(session_dir),
+        **{system: find_recordings(system, session_dir / system) for system in ("rhs", "ohdpi", "bcam")},
+    }
+    for system, paths in recordings.items():
+        assert paths, system
+        values = {barcode.value for path in paths for barcode in segments.scan_recording(system, path).barcodes}
+        assert 1_000_010 in values, system
+
+
+def test_the_ni_records_the_code_words_the_box_missed_while_down(tmp_path):
+    """The NI records every word the task PC sent; the box's log leaves out
+    the ones sent while it was down."""
+    from wl_sync.log import CodeWord, read_log
+
+    session_dir, truth = _generated(tmp_path, runs=True, syncbox_restart=SyncBoxRestartSpec(at_s=8.5, gap_s=1.2))
+    missed = [word for time_s, word in truth.code_words if 8.5 <= time_s < 9.7]
+    assert len(missed) == 17
+
+    (ni_file,) = clock.nidq_files(session_dir)
+    assert [word for _, word in clock.nidq_codes(ni_file)] == [word for _, word in truth.code_words]
+
+    logged = [record.word for log in segments.syncbox_logs(session_dir)
+              for record in read_log(log.path)[1] if isinstance(record, CodeWord)]
+    assert logged == [word for time_s, word in truth.code_words if not 8.5 <= time_s < 9.7]
+    assert len(logged) == len(truth.code_words) - 17
+
+
+def test_two_restarts_are_each_placed_directly(tmp_path):
+    session_dir, truth = _generated(tmp_path, runs=True, syncbox_restart=SyncBoxRestartSpec(at_s=4.0, gap_s=1.2),
+                                    syncbox_later_restarts=(SyncBoxRestartSpec(at_s=10.0, gap_s=1.2),))
+    placements = place_clocks(session_dir)
+    assert [(placement.clock, placement.bridge, placement.through) for placement in placements] == [
+        (1, BRIDGE_DEVICE, THROUGH_NIDQ), (2, BRIDGE_DEVICE, THROUGH_NIDQ)]
+    assert all(placement.residual_ms_max < RESIDUAL_LIMIT_S * 1e3 for placement in placements)
+
+    firsts = _first_barcodes(session_dir)
+    assert len(firsts) == 3
+    want = {value: start_s for value, start_s in truth.barcodes if value not in firsts}
+    assert bridged_session(session_dir).reference() == pytest.approx(want, abs=1e-4)
