@@ -188,6 +188,43 @@ def test_the_provenance_names_each_clocks_bridge_and_its_downtime(bridged):
     assert [row["first_segment"] for row in _bridges(keys["twice"])] == [1, 2]
 
 
+def test_the_report_says_how_each_clock_was_placed(bridged, prefix):
+    from wl_preproc.cli.report import build_report
+
+    from tests.cli.test_report import _declared_count, _line_for, _section
+
+    _, folders, _, _ = bridged
+    section = _section(build_report(folders["task_pc"].parent, prefix=prefix), "Sync box restarts")
+
+    def line(name):
+        return _line_for(section, f"`{folders[name].name}`")
+
+    assert "placed on session time by the task PC's coded moments over 5 pairs, to " in line("task_pc")
+    assert line("neither").endswith("no bridge placed it: no device placed it, and under 2 coded moments fell on it")
+    assert "lost its code words: no NI recording" in line("no_ni")
+    assert "placed on session time by the behaviour camera's barcodes over " in line("no_ni")
+    assert "filled from the NI with 17 code words" in line("ni_fill")
+    assert not [row for row in section.splitlines() if "wait for a bridge" in row]
+    assert _declared_count(section) == len([row for row in section.splitlines() if row.startswith("- ")])
+
+
+def test_a_lost_downtime_is_a_loss_line_that_fails_the_session(bridged, prefix):
+    from wl_preproc.cli.report import build_report
+
+    from tests.cli.test_report import _line_for, _section
+
+    import datetime
+
+    keys, folders, _, _ = bridged
+    at = max(key["session_datetime"] for key in keys.values()) + datetime.timedelta(hours=2)
+    section = _section(build_report(folders["no_ni"].parent, prefix=prefix, now=at.replace(tzinfo=datetime.UTC)),
+                       "Sync box losses (24 h)")
+    line = _line_for(section, f"`{folders['no_ni'].name}`")
+    assert "the box was down" in line and "None" not in line
+    assert "(no NI recording)" in line
+    assert "fails the session's timing check (tier D)" in line
+
+
 def test_the_agreement_counts_the_boxs_own_words_only(bridged):
     """Spec §5.6, ruling R10: the filled words are the NI's, so they are
     held against nothing; the box's own are held against the NI's outside

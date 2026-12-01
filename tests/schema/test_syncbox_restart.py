@@ -113,6 +113,9 @@ def test_the_report_names_a_session_whose_box_restarted(restarted, prefix):
     section = _section(build_report(session_dir.parent, prefix=prefix), "Sync box restarts")
     line = _line_for(section, key["subject"])
     assert "`seg-001.log`" in line
+    assert "placed on session time by the NI's barcodes over 5 pairs" in line
+    assert "its downtime, 7.000 s to 8.998 s, filled from the NI with 0 code words" in line
+    assert "wait for a bridge" not in line
     assert _declared_count(section) == len([row for row in section.splitlines() if row.startswith("- ")])
 
 

@@ -1516,6 +1516,9 @@ def _loss_line(row: dict) -> str:
     in session time, and what it did to the session."""
     if row["cause"] == "gap":
         what = "the box recorded elsewhere, and the code words of that stretch are not in this folder"
+    elif row["cause"] == "restart":
+        what = ("the box was down, and its code words of that stretch are lost"
+                + (f" ({row['why']})" if row.get("why") else ""))
     elif row["records"] > 1:
         line = "" if row["gpio"] is None else f" on GPIO{row['gpio']}"
         what = f"{row['records']} records of edges lost{line} ({row['cause']})"
@@ -1698,7 +1701,44 @@ def _syncbox_restarts(prefix: str = DEFAULT_PREFIX) -> list[dict]:
     timebase.activate(prefix=prefix)
     roles = (SEGMENT_AFTER_RESTART, SEGMENT_NO_BARCODE, SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC)
     rows = (timebase.SyncBoxSegment & [{"role": role} for role in roles]) * ingest.Ingestion.proj("session_dir")
-    return rows.to_dicts(order_by=["subject", "session_datetime", "segment_index"])
+    out = rows.to_dicts(order_by=["subject", "session_datetime", "segment_index"])
+    # A downtime belongs to its later clock's first segment (ruling R6), so
+    # its fill or restart loss joins that row alone (ruling R18).
+    sessions = [{"subject": row["subject"], "session_datetime": row["session_datetime"]} for row in out]
+    fills = {(row["subject"], row["session_datetime"], row["segment_index"]): row
+             for row in (timebase.SyncBoxSegment.Fill & sessions).to_dicts()} if sessions else {}
+    lost = {(row["subject"], row["session_datetime"], row["segment_index"]): row
+            for row in (timebase.SyncBoxSegment.Loss & sessions & {"cause": "restart"}).to_dicts()} if sessions else {}
+    for row in out:
+        at = (row["subject"], row["session_datetime"], row["segment_index"])
+        row["fill"], row["restart_loss"] = fills.get(at), lost.get(at)
+    return out
+
+
+_BRIDGE_SOURCES = {"nidq": "the NI's barcodes", "intan": "Intan's barcodes", "ohdpi": "the eye tracker's barcodes",
+                   "bcam": "the behaviour camera's barcodes", "task_pc": "the task PC's coded moments"}
+
+
+def _bridge_clause(row: dict) -> str:
+    """What the daily report says of a later clock's placement, after its
+    head: which bridge placed it and how well, or why none did, then its
+    downtime where this segment is its clock's first (design spec
+    `2026-12-01-syncbox-bridges-design.md` section 5.5, rulings R6 and R18)."""
+    if row["role"] in (SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC):
+        clause = (f", placed on session time by {_BRIDGE_SOURCES.get(row['bridge_through'], row['bridge_through'])} "
+                  f"over {row['bridge_pairs']} pairs, to {row['bridge_residual_ms_rms']:.3f} ms RMS and "
+                  f"{row['bridge_residual_ms_max']:.3f} ms at most")
+    else:
+        clause = ", and no bridge placed it" + (f": {row['bridge_through']}" if row.get("bridge_through") else "")
+    if row.get("fill") is not None:
+        fill = row["fill"]
+        clause += (f"; its downtime, {fill['start_s']:.3f} s to {fill['stop_s']:.3f} s, filled from the NI with "
+                   f"{fill['n_words']} code words")
+    elif row.get("restart_loss") is not None:
+        loss = row["restart_loss"]
+        clause += (f"; its downtime, {loss['start_s']:.3f} s to {loss['stop_s']:.3f} s, lost its code words"
+                   + (f": {loss['why']}" if loss["why"] else ""))
+    return clause
 
 
 def build_report(
@@ -1812,7 +1852,7 @@ def build_report(
            f"the sync box restarted: `{row['file_path']}` ")
         + (f"resumed at barcode {row['first_barcode']} "
            f"({BARCODE_EPOCH + datetime.timedelta(seconds=row['first_barcode']):%Y-%m-%d %H:%M:%S} UTC by the "
-           "box's clock), on a clock of its own, and its records wait for a bridge"
+           "box's clock), on a clock of its own" + _bridge_clause(row)
            if row["first_barcode"] is not None else "logged no barcode, so nothing in it is timed")
         for row in restarts
     ] or ["- none"]

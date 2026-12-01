@@ -303,10 +303,10 @@ class SyncBoxSegment(dj.Computed):
         loss_number : int unsigned  # from 1, a gap first, then the log's order
         ---
         cause          : varchar(32)  # the record's, gap, or restart
-        path           : char(1)  # W, code words, or E, edges; W for a gap
+        path           : char(1)  # W, code words, or E, edges; W for a gap or a restart
         gpio=null      : tinyint unsigned  # the line, for an edge loss that names it
-        lost=null      : int unsigned  # how many, at least 1; null for a gap
-        bound=null     : varchar(16)  # exact or at_least; null for a gap
+        lost=null      : int unsigned  # how many, at least 1; null for a gap or a restart
+        bound=null     : varchar(16)  # exact or at_least; null for a gap or a restart
         tick_us        : bigint unsigned  # where the record sits in its path; a gap's end
         before_us=null : bigint unsigned  # the last record of its path known to precede it
         after_us=null  : bigint unsigned  # the first known to follow it
