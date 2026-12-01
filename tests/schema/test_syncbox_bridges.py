@@ -27,7 +27,7 @@ def _four_runs():
 
 @pytest.fixture(scope="module")
 def bridged(dj_conn, prefix, tmp_path_factory):
-    """Seven `ci`-based sessions of one animal on one day, landed by name as
+    """Eight `ci`-based sessions of one animal on one day, landed by name as
     `test_syncbox_losses.py::landed` lands its own, after one daemon pass,
     deleted after the module. Yields their keys, folders and generated truths,
     by name, and the daemon's report.
@@ -45,6 +45,8 @@ def bridged(dj_conn, prefix, tmp_path_factory):
     - `neither`: the box alone, in runs, down at 10.0 s: one coded moment
       after it.
     - `twice`: in runs, down at 4.0 s and again at 10.0 s.
+    - `intan_fill`: the box, SpikeGLX and Intan, in runs, down at 8.5 s for
+      1.2 s: the NI fills the downtime, and Intan strobes through it.
     - `plain`: no restart."""
     from wl_preproc import daemon
     from wl_preproc.schema import pipeline
@@ -66,6 +68,8 @@ def bridged(dj_conn, prefix, tmp_path_factory):
         "neither": {"systems": ("syncbox",), "runs": True, "syncbox_restart": SyncBoxRestartSpec(at_s=10.0)},
         "twice": {"runs": True, "syncbox_restart": SyncBoxRestartSpec(at_s=4.0, gap_s=1.2),
                   "syncbox_later_restarts": (SyncBoxRestartSpec(at_s=10.0, gap_s=1.2),)},
+        "intan_fill": {"systems": ("syncbox", "spikeglx", "rhs"), "runs": True,
+                       "syncbox_restart": SyncBoxRestartSpec(at_s=8.5, gap_s=1.2)},
         "plain": {},
     }
     keys, folders, truths = {}, {}, {}
@@ -100,7 +104,8 @@ def test_each_case_earns_its_tier(bridged):
 
     keys, _, _, report = bridged
     assert {name: (timebase.TimingProvenance & key).fetch1("tier") for name, key in keys.items()} == {
-        "ni_fill": "A", "no_ni": "D", "camera": "A", "task_pc": "D", "neither": "D", "twice": "A", "plain": "A"}
+        "ni_fill": "A", "no_ni": "D", "camera": "A", "task_pc": "D", "neither": "D", "twice": "A", "intan_fill": "A",
+        "plain": "A"}
     assert not [error for error in report["errors"] if any(key["subject"] in str(error) for key in keys.values())]
 
 
@@ -159,6 +164,7 @@ def test_the_provenance_names_each_clocks_bridge_and_its_downtime(bridged):
         "task_pc": [(1, "task_pc", "task_pc", True)],
         "neither": [(1, "none", NO_DEVICE_TOO_FEW, True)],
         "twice": [(1, "device", "nidq", False), (2, "device", "nidq", False)],
+        "intan_fill": [(1, "device", "nidq", False)],
         "plain": [],
     }
     (fill,) = _bridges(keys["ni_fill"])
@@ -230,3 +236,21 @@ def test_the_decode_errors_are_the_clocks_grouped_decode(bridged, monkeypatch):
         (timebase.TimingProvenance & key).delete(prompt=False)
         timebase.TimingProvenance.populate(key)
     assert (timebase.TimingProvenance & key).fetch1("decode_errors") == 0
+
+
+def test_an_intan_recording_through_a_filled_downtime_is_a_witness(bridged):
+    """Intan strobes every word, through the box's downtime too, and is
+    independent of the box and the NI alike: its edge count is held against
+    the session's whole code stream, fills included (`Clock.codes`), never
+    the box's own words alone."""
+    from wl_preproc.events.extract import extract_rhs_witness
+    from wl_preproc.schema import timebase
+    from wl_preproc.timebase import bridges
+
+    keys, folders, _, _ = bridged
+    session = bridges.bridged_session(folders["intan_fill"])
+    (fill,) = session.fills
+    assert fill.filled and fill.words
+    n_edges = extract_rhs_witness(folders["intan_fill"] / "rhs").n_edges
+    assert n_edges == len(session.codes()) > len(session.own_codes())
+    assert (timebase.TimingProvenance & keys["intan_fill"]).fetch1("n_strobe_witnesses") == 1

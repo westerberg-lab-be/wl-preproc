@@ -1182,12 +1182,14 @@ class TimingProvenance(dj.Computed):
         syncbox_fitted = bool(clocks) and clocks[0]["source"] == "syncbox" and any(
             fit["system"] == "syncbox" and fit["fit_status"] == "fitted" for fit in fits
         )
-        # The box's own words, every placed clock's with no fill, and the
-        # stretches the NI filled (design spec
+        # The box's own words, every placed clock's with no fill, the
+        # stretches the NI filled, and how many words the session's codes
+        # hold, fills included (design spec
         # `2026-12-01-syncbox-bridges-design.md` section 5.6).
         syncbox_pairs: list[tuple[float, int]] = []
         syncbox_events = []
         fills = []
+        n_session_words = 0
         decode_errors = 0
         n_full_code_records = 0
         event_code_agreement = None
@@ -1203,12 +1205,14 @@ class TimingProvenance(dj.Computed):
                 # The clock's decode, the stream the events stage reads: a run
                 # of placed clocks joined by filled downtimes is one stream,
                 # and the runs' events are merged by session time (ruling
-                # R9). The words held against the other records are the box's
-                # own (ruling R10): a filled word is the NI's, and checking
-                # it against the NI, or counting it as the box's, would prove
-                # nothing. A session with one clock has no fill, and its own
-                # words are its codes.
-                syncbox_events = clock_for(session_key, session_dir).decoded()
+                # R9). The words held against the NI's are the box's own
+                # (ruling R10): a filled word is the NI's, and checking it
+                # against the NI would prove nothing. The strobe witness
+                # counts the session's codes, fills included. A session with
+                # one clock has no fill, and its own words are its codes.
+                clock = clock_for(session_key, session_dir)
+                syncbox_events = clock.decoded()
+                n_session_words = len(clock.codes())
                 box = bridges.bridged_session(session_dir)
                 syncbox_pairs = box.own_codes()
                 fills = [fill for fill in box.fills if fill.filled]
@@ -1346,14 +1350,18 @@ class TimingProvenance(dj.Computed):
             # own warning: "The strobe witness must assert a count, not merely
             # that edges exist" -- so an edge count that does not match the
             # Pi's own word count does not count as a witness, rather than
-            # being trusted on the strength of existing at all. The box's own
-            # words: a filled word is the NI's, not the box's.
+            # being trusted on the strength of existing at all. Against the
+            # session's whole code stream, fills included (`Clock.codes`):
+            # Intan strobes every word, through the box's downtime too, and
+            # is independent of the box and the NI alike, so the stream it
+            # witnesses is the one the session decodes. A downtime left
+            # unfilled leaves the box's count short, and no witness.
             if "rhs" in system_names:
                 try:
                     witness = extract_rhs_witness(session_dir / "rhs")
                 except FileNotFoundError:
                     witness = None
-                if witness is not None and witness.n_edges == len(syncbox_pairs):
+                if witness is not None and witness.n_edges == n_session_words:
                     n_strobe_witnesses = 1
 
         # -- trial_count_agreement: codes (the already-populated canonical
