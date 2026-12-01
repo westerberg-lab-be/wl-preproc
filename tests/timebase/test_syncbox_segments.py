@@ -527,19 +527,62 @@ def test_the_downtime_runs_from_the_last_record_to_the_first(tmp_path):
 THIRD_PROCESS = "6fa459ea-ee8a-3ca4-894e-db77e160355e"
 
 
-def test_a_downtime_lies_between_placed_clocks_consecutive_in_clock_order(tmp_path):
-    """R6: from the earlier placed clock's last record, not session time's;
-    and a clock after one left unplaced has none."""
+THIRD = Placement(2, "device", "nidq", 60.0, 2, 0.01, 0.02)
+
+
+def _three(tmp_path):
+    """`_later`'s two clocks and a third process, 0.3 s to 2.3 s on its own."""
     _later(tmp_path)
     _segment(tmp_path / "s" / "syncbox", "seg-002.log", 2, _barcodes((0.3, 300), (1.3, 301), (2.3, 302)),
              process_uuid=THIRD_PROCESS)
-    session = segments.read_syncbox_session(tmp_path / "s")
-    third = Placement(2, "device", "nidq", 60.0, 2, 0.01, 0.02)
-    second, = session.with_bridges((DEVICE, third), ()).downtimes()[1:]
+    return segments.read_syncbox_session(tmp_path / "s")
+
+
+def test_a_downtime_lies_between_placed_clocks_consecutive_in_clock_order(tmp_path):
+    """R6: from the earlier placed clock's last record, not session time's;
+    and a clock left unplaced between two placed ones lies inside the
+    downtime, which runs from the clock before it to the clock after."""
+    session = _three(tmp_path)
+    second, = session.with_bridges((DEVICE, THIRD), ()).downtimes()[1:]
     assert (second.index, second.clock, second.start_us, second.stop_us) == (2, 2, 2_400_000, 300_000)
     assert (second.start_s, second.stop_s) == pytest.approx((30.4, 58.3))
     unplaced = Placement(1, "none", NO_DEVICE_NO_RIG, None, 0, None, None)
-    assert session.with_bridges((unplaced, third), ()).downtimes() == []
+    (across,) = session.with_bridges((unplaced, THIRD), ()).downtimes()
+    assert (across.index, across.clock, across.start_us, across.stop_us) == (2, 2, 3_000_000, 300_000)
+    assert (across.start_s, across.stop_s) == pytest.approx((1.0, 58.3))
+
+
+def test_a_run_across_an_unplaced_clock_fails_the_timing_check(tmp_path):
+    """The unplaced clock's words are not in session time, so a run spanning
+    it lost them: the downtime around it is a restart loss."""
+    unplaced = Placement(1, "none", NO_DEVICE_NO_RIG, None, 0, None, None)
+    session = _three(tmp_path).with_bridges((unplaced, THIRD), ())
+    assert [(loss.index, loss.cause, loss.start_s, loss.stop_s) for loss in session.losses()] == [
+        (2, "restart", pytest.approx(1.0), pytest.approx(58.3))]
+    assert session.fails_the_timing_check([(0.0, 100.0)])
+    assert not session.fails_the_timing_check([(0.0, 0.9), (59.0, 61.0)])
+
+
+def test_one_barcode_value_on_two_placed_clocks_is_refused(tmp_path):
+    """Neither reading of it is safe, so neither wins (fix round 1, M1)."""
+    session = _rolled(tmp_path, *_barcodes((0.4, 200), (1.4, 102), (2.4, 202)), process=LATER_PROCESS)
+    assert session.reference() == {101: 0.0, 102: 1.0}
+    placed = session.with_bridges((DEVICE,), ())
+    for answer in (placed.reference, placed.barcode_clocks):
+        with pytest.raises(ValueError, match="barcode 102 is on sync box clocks 0 and 1"):
+            answer()
+
+
+def test_a_fill_must_be_of_a_downtime(tmp_path):
+    """`codes()` and `decoded()` read one set of fills (fix round 1, M2): a
+    fill of a clock with no downtime is refused."""
+    session = _later(tmp_path)
+    unplaced = Placement(1, "none", NO_DEVICE_NO_RIG, None, 0, None, None)
+    for placements in ((unplaced,), ()):
+        with pytest.raises(ValueError, match="sync box clock 1 has no downtime"):
+            session.with_bridges(placements, (Fill(1, 1.0, 28.4, ((10.0, 7),), None),))
+    with pytest.raises(ValueError, match="sync box clock 2 has no downtime"):
+        session.with_bridges((DEVICE,), (Fill(2, 1.0, 28.4, None, FILL_NO_NI),))
 
 
 def test_an_unfilled_downtime_is_a_loss_the_timing_check_reads(tmp_path):
