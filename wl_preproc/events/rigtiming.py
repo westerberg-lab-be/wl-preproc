@@ -143,9 +143,12 @@ def _rows(n: int) -> str:
     return "1 row" if n == 1 else f"{n} rows"
 
 
-def _join(rows: Sequence, codes: Mapping[int, list[float]], name: str) -> tuple[list[float | None], list[str]]:
-    """Each row's time by its code, and the counts that disagree."""
-    times: list[float | None] = [None] * len(rows)
+def join_codes(rows: Sequence, codes: Mapping[int, list], name: str) -> tuple[list, list[str]]:
+    """Each row's occurrence of its code, and the counts that disagree: the
+    n-th row carrying a code takes `codes[code][n]`, whatever an occurrence
+    is (a session time here, a position in the clocks' stream in
+    `timebase/bridges.py`), and None where it has none."""
+    times: list = [None] * len(rows)
     carrying: dict[int, list[int]] = collections.defaultdict(list)
     unsaid = 0
     for position, row in enumerate(rows):
@@ -174,8 +177,8 @@ def time_records(records: RigRecords, codes: Mapping[int, list[float]],
                  instants: Sequence[tuple[float, float]]) -> Timing:
     """Each record's session time. `codes` is `code_times` of the session's
     decoded codes; `instants` is `run_instants` of its runs."""
-    coded_changes, change_problems = _join(records.changes, codes, CHANGES_NAME)
-    coded_times, control_problems = _join(records.controls, codes, CONTROLS_NAME)
+    coded_changes, change_problems = join_codes(records.changes, codes, CHANGES_NAME)
+    coded_times, control_problems = join_codes(records.controls, codes, CONTROLS_NAME)
     pairs = [*instants, *((control.at, time) for control, time in zip(records.controls, coded_times, strict=True)
                           if time is not None and control.at is not None)]
     changed = [(change.at, time) for change, time in zip(records.changes, coded_changes, strict=True)

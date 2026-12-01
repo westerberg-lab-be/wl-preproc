@@ -33,12 +33,23 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from wl_sync.barcode import Barcode
 
+from wl_preproc.contracts.events import DecodedEvent
 from wl_preproc.events.agreement import MIN_CODE_WORD_SLOT_S
-from wl_preproc.events.rigtiming import RIG_CLOCK_LIMIT_S
+from wl_preproc.events.assemble import assemble
+from wl_preproc.events.rigrecords import CHANGES_NAME, CONTROLS_NAME, RigRecords
+from wl_preproc.events.rigruns import RigRun
+from wl_preproc.events.rigtiming import (
+    RIG_CLOCK_LIMIT_S,
+    RigClock,
+    code_times,
+    fit_rig_clock,
+    join_codes,
+    run_instants,
+)
 from wl_preproc.timebase.fit import OffsetFit, RateFit, fit_offset, fit_rate_across
 
 logger = logging.getLogger(__name__)
@@ -225,6 +236,67 @@ def device_pairs(
             if clock_s is not None:
                 pairs.append((clock_s, barcode.start_us / 1e6 / rate.scale + offset.offset_s))
     return pairs
+
+
+def task_pc_pairs(
+    records: RigRecords,
+    runs: Sequence[RigRun],
+    streams: Sequence[tuple[int, Sequence[DecodedEvent]]],
+    offsets: Mapping[int, float],
+    clock: int,
+) -> list[tuple[float, float]] | str:
+    """`(clock_s, session_s)` for each of the task PC's coded moments on `clock`.
+
+    A coded moment is a run's start or end row, a coded control or a coded
+    change row, matched to its code by today's rule (spec §5.4): the n-th row
+    of a code takes its n-th occurrence, counted across every clock in
+    `streams`, in clock order (R5). `streams` holds each clock's decoded
+    events in its clock seconds.
+
+    The rig's clock is fitted on the moments of the clocks in `offsets`, the
+    reference, each at its clock seconds plus its offset, as `time_records`
+    fits it: without the change rows when with them it would not fit. Each
+    moment on `clock` is then its clock second and the session time the rig's
+    clock gives its instant. Returns `NO_DEVICE_RIG_UNFITTED` when the rig's
+    clock does not fit, and why goes to this module's logger.
+    """
+    # Each event is re-timed to its position in one stream, so `assemble` and
+    # `code_times` keep the clocks' order, and `where` maps a position back.
+    combined: list[DecodedEvent] = []
+    where: list[tuple[int, float]] = []
+    for stream_clock, events in streams:
+        for event in events:
+            where.append((stream_clock, event.time_s))
+            combined.append(replace(event, time_s=float(len(combined))))
+
+    runs_at: dict[int, tuple[float, float | None]] = {}
+    for run in assemble(combined).runs:
+        runs_at.setdefault(run.run_number, (run.start_s, run.end_s))
+    positions = code_times(combined)
+    control_at, _ = join_codes(records.controls, positions, CONTROLS_NAME)
+    change_at, _ = join_codes(records.changes, positions, CHANGES_NAME)
+
+    def coded(rows: Sequence, found: Sequence) -> list[tuple[float, int]]:
+        return [(row.at, int(at)) for row, at in zip(rows, found, strict=True) if at is not None and row.at is not None]
+
+    moments = [(at, int(position)) for at, position in run_instants(runs, runs_at)]
+    controls = coded(records.controls, control_at)
+    changes = coded(records.changes, change_at)
+
+    def on_reference(found: list[tuple[float, int]]) -> list[tuple[float, float]]:
+        return [(at, where[p][1] + offsets[where[p][0]]) for at, p in found if where[p][0] in offsets]
+
+    pairs = on_reference([*moments, *controls])
+    changed = on_reference(changes)
+    fitted = fit_rig_clock([*pairs, *changed])
+    if changed and not isinstance(fitted, RigClock):
+        fitted = fit_rig_clock(pairs)
+    if not isinstance(fitted, RigClock):
+        logger.warning(
+            "the task PC does not place sync box clock %d: the rig's clock does not fit, since %s", clock, fitted
+        )
+        return NO_DEVICE_RIG_UNFITTED
+    return [(where[p][1], fitted.session_time(at)) for at, p in [*moments, *controls, *changes] if where[p][0] == clock]
 
 
 def _placed(clock: int, bridge: str, through: str, fit: ClockOffset) -> Placement:

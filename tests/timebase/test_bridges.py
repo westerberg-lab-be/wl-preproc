@@ -309,3 +309,149 @@ def test_a_fill_holds_only_what_lies_strictly_inside_its_edges():
     assert FILL_EDGE_S == pytest.approx(0.0005)
     refused = Fill(1, 10.0, 12.0, None, bridges.FILL_NO_NI)
     assert not refused.filled
+
+
+# --- the task PC's pairs ---------------------------------------------------------
+#
+# The shape (spec §5.4): clock 0 holds run 1 (0.0 to 10.0) and run 2's start
+# (10.0). Clock 1, whose true offset is 35.0, holds run 2's end at its clock
+# second 5.0 and run 3 at 5.0 to 15.0. Each rig instant is `ZERO + session_s`
+# exactly, with `ZERO` the training records' own.
+
+
+def _run_start(t: float, number: int) -> list[tuple[float, int]]:
+    from wl_preproc.contracts.events import Escape, encode_payload
+
+    return [(t + 0.001 * i, word) for i, word in enumerate(encode_payload(Escape.RUN_START, [number, 1]))]
+
+
+def _run_end(t: float) -> list[tuple[float, int]]:
+    from wl_preproc.contracts.events import Marker
+
+    return [(t, int(Marker.RUN_END))]
+
+
+def _stream(*words: list[tuple[float, int]]):
+    from wl_preproc.contracts.events import decode_stream
+
+    return decode_stream([word for group in words for word in group])
+
+
+def _rig_run(number: int, start_s: float | None, end_s: float | None):
+    from tests.events.test_rigtiming import ZERO
+    from wl_preproc.events.rigruns import RigRun
+
+    return RigRun(number=number, task=None, stopped_because=None, stop_kind=None,
+                  start_at=None if start_s is None else ZERO + start_s,
+                  end_at=None if end_s is None else ZERO + end_s)
+
+
+def _at(session_s: float) -> float:
+    from tests.events.test_rigtiming import ZERO
+
+    return ZERO + session_s
+
+
+def _rig_records(changes=(), controls=()):
+    from wl_preproc.events.rigrecords import RigRecords
+
+    return RigRecords(changes=tuple(changes), controls=tuple(controls), problems=())
+
+
+def _rig_control(line: int, code: int, session_s: float):
+    from tests.events.test_rigtiming import _control
+
+    return _control(line, code=code, at=_at(session_s))
+
+
+def _rig_change(line: int, code: int, session_s: float):
+    import dataclasses
+
+    from tests.events.test_rigtiming import _change
+
+    return dataclasses.replace(_change(line, code=code), at=_at(session_s))
+
+
+RUNS = (_rig_run(1, 0.0, 10.0), _rig_run(2, 10.0, 40.0), _rig_run(3, 40.0, 50.0))
+CLOCK_0 = (_run_start(0.0, 1), _run_end(10.0), _run_start(10.0, 2))
+CLOCK_1 = (_run_end(5.0), _run_start(5.0, 3), _run_end(15.0))
+RUN_PAIRS = [(5.0, 40.0), (5.0, 40.0), (15.0, 50.0)]
+
+
+def _approx_pairs(pairs):
+    return [pytest.approx(pair, abs=1e-6) for pair in pairs]
+
+
+def test_the_task_pc_places_a_clock_by_run_rows_alone():
+    from wl_preproc.timebase.bridges import task_pc_pairs
+
+    streams = [(0, _stream(*CLOCK_0)), (1, _stream(*CLOCK_1))]
+    pairs = task_pc_pairs(_rig_records(), RUNS, streams, {0: 0.0}, 1)
+    assert pairs == _approx_pairs(RUN_PAIRS)
+    fit = fit_clock_offset(pairs, bridges.RIG_CLOCK_LIMIT_S)
+    assert isinstance(fit, ClockOffset)
+    assert fit.offset_s == pytest.approx(35.0, abs=1e-6)
+    assert fit.n_pairs == 3
+
+
+def test_a_coded_control_on_the_later_clock_is_a_pair():
+    """Occurrences are counted across both clocks in order (R5): code 4131's
+    second row takes its second occurrence, on clock 1. Code 4133 has one row
+    and two occurrences, one per clock, so neither clock's is its pair, though
+    clock 1's alone would have matched it."""
+    from wl_preproc.timebase.bridges import task_pc_pairs
+
+    records = _rig_records(controls=[_rig_control(1, 4131, 3.0), _rig_control(2, 4131, 43.0),
+                                     _rig_control(3, 4133, 44.0)])
+    streams = [(0, _stream(*CLOCK_0, [(3.0, 4131)], [(4.0, 4133)])),
+               (1, _stream(*CLOCK_1, [(8.0, 4131)], [(9.0, 4133)]))]
+    pairs = task_pc_pairs(records, RUNS, streams, {0: 0.0}, 1)
+    assert pairs == _approx_pairs([*RUN_PAIRS, (8.0, 43.0)])
+
+
+def test_a_coded_change_on_the_later_clock_is_a_pair_and_one_that_breaks_the_fit_is_left_out_of_it():
+    """A change row its code times is a moment, as a coded control is. One on
+    session time's clock whose instant misses its code by 1 s would keep the
+    rig's clock from fitting, so the fit is made without the change rows, as
+    `time_records` makes it (spec §5.4: today's matching, unchanged)."""
+    from wl_preproc.timebase.bridges import task_pc_pairs
+
+    records = _rig_records(changes=[_rig_change(1, 4130, 4.0), _rig_change(2, 4130, 46.0)])
+    streams = [(0, _stream(*CLOCK_0, [(3.0, 4130)])), (1, _stream(*CLOCK_1, [(11.0, 4130)]))]
+    pairs = task_pc_pairs(records, RUNS, streams, {0: 0.0}, 1)
+    assert pairs == _approx_pairs([*RUN_PAIRS, (11.0, 46.0)])
+
+
+def test_without_two_moments_on_the_reference_the_rig_clock_does_not_fit():
+    from wl_preproc.timebase.bridges import task_pc_pairs
+
+    streams = [(0, _stream(_run_start(0.0, 1))), (1, _stream(*CLOCK_1))]
+    assert task_pc_pairs(_rig_records(), RUNS, streams, {0: 0.0}, 1) == NO_DEVICE_RIG_UNFITTED
+
+
+def test_a_run_start_lost_in_the_downtime_is_refused_not_misplaced():
+    """Run 1's `RUN_END` and run 2's `RUN_START` both fell in the downtime,
+    and run 2 began 3 s after run 1 ended. So clock 1's first `RUN_END`, run
+    2's, joins run 1, and pairs run 1's end row with it: 10 s off the rest.
+    The task PC's pairs disagree, and the clock is not placed (Review Focus 2)."""
+    from wl_preproc.timebase.bridges import task_pc_pairs
+
+    runs = (_rig_run(1, 0.0, 30.0), _rig_run(2, 33.0, 40.0), _rig_run(3, 40.0, 50.0))
+    records = _rig_records(controls=[_rig_control(1, 4131, 5.0)])
+    streams = [(0, _stream(_run_start(0.0, 1), [(5.0, 4131)])), (1, _stream(*CLOCK_1))]
+    pairs = task_pc_pairs(records, runs, streams, {0: 0.0}, 1)
+    assert pairs == _approx_pairs([(5.0, 30.0), *RUN_PAIRS[1:]])
+
+    placements = place_in_order(
+        clocks=[1],
+        timed=0,
+        reference={},
+        later={},
+        extents={0: (0.0, 5.0), 1: (5.0, 15.0)},
+        devices=(),
+        task_pc=lambda clock, offsets: task_pc_pairs(records, runs, streams, offsets, clock),
+    )
+    assert len(placements) == 1
+    assert not placements[0].placed
+    assert placements[0].through == NO_DEVICE_MISSES
+    assert placements[0].offset_s is None
