@@ -552,7 +552,8 @@ def _ni_recordings(session_dir: Path) -> _Ni | None:
     a fill reads them. A file whose barcodes, `.meta` or, the first file's,
     code words cannot be read is left out, with a WARNING: no bridge runs
     through it and no fill is read from it, and nothing raises (Review Focus
-    3). None where no file is left."""
+    3), whatever its reader raises, as `_scanned` leaves out a recording.
+    None where no file is left."""
     recordings, rates = [], []
     first_codes = None
     for position, path in enumerate(timebase_clock.nidq_files(session_dir)):
@@ -562,7 +563,7 @@ def _ni_recordings(session_dir: Path) -> _Ni | None:
             rate_hz = read_nidq_meta(path.with_suffix(".meta")).sample_rate_hz
             if position == 0:
                 first_codes = tuple(timebase_clock.nidq_codes(path))
-        except (ValueError, OSError) as error:
+        except Exception as error:  # noqa: BLE001 -- see the docstring
             logger.warning("the NI's %s is left out of the bridges, since it cannot be read: %s", path, error)
             continue
         recordings.append(tuple(Barcode(value=value, start_us=round(seconds * 1e6)) for value, seconds in read))

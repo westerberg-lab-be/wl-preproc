@@ -174,6 +174,30 @@ def test_an_unreadable_device_is_skipped_and_the_next_places_it(tmp_path, monkey
     assert not fill.filled and fill.why == FILL_NO_NI
 
 
+def test_an_ni_file_whose_reader_raises_any_error_is_left_out_and_no_stage_errors(tmp_path, monkeypatch, caplog):
+    """Review Focus 3: an NI reader's error need not be a ValueError or an
+    OSError; a header's missing key is a KeyError. The file is left out as
+    an unreadable one is, with a WARNING that names it, so the next device
+    places the clock and there is no NI record to fill from."""
+    session_dir, _truth = _generated(tmp_path, syncbox_restart=RESTART.syncbox_restart)
+    (ni_file,) = clock.nidq_files(session_dir)
+
+    def unreadable(path, size, mtime_ns):
+        raise KeyError("niSampRate")
+
+    monkeypatch.setattr(clock, "_ni_barcodes", unreadable)
+    with caplog.at_level(logging.WARNING, logger=bridges.__name__):
+        session = bridged_session(session_dir)
+        reference = segments.session_reference(session_dir)
+    (placement,) = session.placements
+    assert (placement.bridge, placement.through) == (BRIDGE_DEVICE, THROUGH_BCAM)
+    assert reference == session.reference()
+    (fill,) = session.fills
+    assert not fill.filled and fill.why == FILL_NO_NI
+    assert any(record.levelno == logging.WARNING and str(ni_file) in record.getMessage()
+               for record in caplog.records)
+
+
 def test_a_truncated_camera_sidecar_is_skipped_and_no_stage_errors(tmp_path, caplog):
     """Review Focus 3: a behaviour-camera sidecar cut off mid-write is not
     YAML, and yaml's error is not a ValueError. The camera is left out with
