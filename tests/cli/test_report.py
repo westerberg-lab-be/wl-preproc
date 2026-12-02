@@ -992,13 +992,13 @@ def test_a_placed_segment_that_logged_no_barcode_says_how_its_clock_was_placed()
     from wl_preproc.timebase.segments import SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC, SEGMENT_NO_BARCODE
 
     def row(role, through):
-        return {"session_dir": "/data/2024-01-01_02", "subject": "zz000001",
+        return {"session_dir": "/data/2024-01-01_02", "subject": "pico",
                 "session_datetime": datetime.datetime(2024, 1, 1, 10, 0), "file_path": "seg-003.log",
                 "follows": None, "first_barcode": None, "role": role, "bridge_through": through,
                 "bridge_pairs": 7, "bridge_residual_ms_rms": 0.01234, "bridge_residual_ms_max": 0.05678,
                 "fill": None, "restart_loss": None}
 
-    head = "- `2024-01-01_02` — `zz000001` @ 2024-01-01 10:00 — the sync box restarted: `seg-003.log` "
+    head = "- `2024-01-01_02` — `pico` @ 2024-01-01 10:00 — the sync box restarted: `seg-003.log` "
     assert _restart_line(row(SEGMENT_BRIDGED_DEVICE, "nidq")) == (
         head + "logged no barcode, on a clock of its own, placed on session time by the NI's barcodes over 7 "
         "pairs, to 0.012 ms RMS and 0.057 ms at most")
