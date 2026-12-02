@@ -1,9 +1,23 @@
 # Where this build actually is
 
-**Last updated 2026-12-01**, describing `main` at `34d94ed`: the merge of `feat/light-xyz`, each look's light as drawn
-read (`handoffs/2026-11-30-light-xyz-reader.md`). CI read off `34d94ed` is green on both interpreters, 3757 passed on
-each with 39 skipped and 1 xfailed (`gh run view 46621590991`).
-- **Each look's light as drawn:**
+**Last updated 2026-12-02**, describing `main` at `e5960b7`: the merge of `feat/syncbox-bridges`, part 2 of the
+2026-10-22 design, a sync box restart bridged (`handoffs/2026-12-01-syncbox-bridges.md`). CI read off `e5960b7` is
+green on both interpreters, 3871 passed on each with 39 skipped and 1 xfailed (`gh run view 46875000292`).
+- **A sync box restart bridged:**
+  - A later box clock is placed on session time by a device that recorded through the restart (the NI, an Intan, the
+    eye tracker, the behaviour camera, in that order, each to its own limit), else by the task PC's clock through the
+    coded moments both sides record, at rate 1 with at least two pairs; with neither it stays unbridged.
+  - The box's downtime is filled from the NI where it recorded through it and both records agree at each end; else it
+    is a loss, and a session whose loss overlaps a run is tier D. A bridged session earns its tier otherwise.
+  - Each segment records its bridge, offset, pairs and precision; each fill its stretch; each device recording the box
+    clock it rests on. The daily report and the NWB notes name each bridge and its precision.
+  - A session with no restart changes in nothing. An unreadable device file is left out with a WARNING.
+  - The full suite with every reference set passed 3906 (3.11) and 3904 (3.13) at `8fe4bab`, but for one test-only
+    identity fixed in `08cab63` and two pre-existing ingest tests whose `LATER` is fixed at import.
+- **Next:** the older minors (the requester chose the 35 re-checked text and behaviour items, 2026-12-02), with wl-xcon's
+  XC-565 ring and bar wording; wl-xcon's drawings revision when it merges; lab time once wl-xcon writes its words and
+  clock files. Automatic reclamation stays queued.
+- **Each look's light as drawn (`34d94ed`, CI green, run 46621590991, 3757 on each):**
   - wl-xcon's `light_xyz_cd_m2` (XC-562), the CIE 1931 XYZ in cd/m² the rig drew a look with, is a column of both
     stimulus tables, only where the record carries it. Its Y is CIE luminance, not the macaque luminance a colour set
     holds (`macaque_row` times the XYZ; they agree only at D65's chromaticity).
@@ -12,9 +26,6 @@ each with 39 skipped and 1 xfailed (`gh run view 46621590991`).
   - The protocol's `PUT /positions` refusals read as the code gives them: a schema `422` (`detail[].msg`) before
     the `404`.
   - The full suite with every reference set passed 3792 on each interpreter at `0cdaa98`.
-- **Next:** part 2, the bridges, building on `feat/syncbox-bridges` (spec
-  `superpowers/specs/2026-12-01-syncbox-bridges-design.md`, approved 2026-12-01); wl-xcon's drawings revision when it
-  merges. Automatic reclamation stays queued.
 - **wl-xcon's pop-out revision read (`d7b5224`, CI green, run 46281678748, 3749 on each):**
   - Each trial says its kind (`trial_kind`) and whether it stepped on its staircase (`stepped`); `rig_outcome` is the
     rig's own word for how it ended, beside the coded `outcome`, so a held catch reads `correct_reject` (the
