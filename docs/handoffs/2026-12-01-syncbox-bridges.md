@@ -15,7 +15,7 @@ places each later clock on session time and fills the box's downtime from the NI
 
 - **Spec:** `docs/superpowers/specs/2026-12-01-syncbox-bridges-design.md` (`91ad65d`).
 - **Plan:** `docs/superpowers/plans/2026-12-01-syncbox-bridges.md`, twelve tasks, rulings R1 to R22.
-- **Branch:** `feat/syncbox-bridges`, from main at `91ad65d`.
+- **Branch:** `feat/syncbox-bridges`, cut from `spec/syncbox-bridges` (the spec and plan, ending at `91ad65d`), itself from main at `34d94ed`.
 - **The ledger:** `.superpowers/sdd/2026-12-01-syncbox-bridges/progress.md`.
 
 ## What was built
@@ -44,7 +44,7 @@ By task, each with its commits.
 - **Task 10, the report** (`8d82454`, `d4b9765`). Each later clock's line says which bridge placed it and how well,
   or why none did, and its downtime on the clock's first segment.
 - **Task 11, the NWB notes** (`ff4215f`). The timing notes name each bridged clock, its precision and its downtime.
-- **Task 12, the records** (this commit): this handoff, a block in `docs/pending-wl-works-amendments.md` and a
+- **Task 12, the records** (`70b6674`): this handoff, a block in `docs/pending-wl-works-amendments.md` and a
   section in `HANDOVER-wl-sync.md`.
 
 ## Rulings and choices
@@ -94,6 +94,14 @@ Two further points, decided in the build and recorded here.
 - **Cost for the scaling budget:** every multi-clock session decodes the first NI file's code words once per timing,
   even with no fill. A one-clock session reads nothing. `nidq_codes` is not cached.
 
+- Task 12: Ruling: the handoff's "from main at 91ad65d" is corrected when the handoff is filled (the branch was cut from spec/syncbox-bridges, itself from main at 34d94ed; spec and plan end at 91ad65d) — cost: none.
+- Final: Ruling: fix wave = I1 (catch yaml.YAMLError too in _scanned — or Exception with the WARNING — plus a broken-sidecar test beside test_an_unreadable_device_is_skipped_and_the_next_places_it) + M2 (stored phrases made true: FILL_NO_NI "no readable NI recording", FILL_NO_LINE "the NI's first file has no line on session time", their tests and any quoted text in the records) + M3 (report.py:1856: a placed segment with no barcode gets its role's bridge clause, not "nothing in it is timed") + M4 (Loss comments: a restart loss's before_us is the earlier clock's tick, tick_us/after_us the later's; header and loss_number name restart losses) + M5 (assert no Bridge row above 255) + Task 11's _BRIDGE_SOURCES shared as one constant — why: I1 is the plan's own Review Focus; M2 and M3 are published text; the rest are cheap — cost if wrong: one wave.
+- Final: Ruling: the reviewer's declined-to-judge items stand (device precision excludes extrapolation per spec §5.3; header-less logs per part 1; a refused-then-refitted spanning recording; CHOICE_RULES digest change by R16; fill from the NI's first file only, in the handoff's Still open; SyncBoxSegment.make decodes the NI in its transaction, spec §5.5; a repeated barcode raises per Task 3's ruling; handoff header fixed at fill) — cost: none new.
+- Final: Ruling: _ni_recordings is widened in the same wave (it catches only ValueError/OSError; an NI reader's other exceptions would escape every stage — the same class as I1, Review Focus 3) — cost: one line and a test.
+- Final: Ruling: the handoff's deferred line on the duplicated _BRIDGE_SOURCES stays as the ledger's verbatim copy, and the handoff's final-review section says it was fixed in daac267 — cost: none.
+- Final: Ruling: the identities guard (tests/test_identities.py) caught add1c61's pure report test writing the reserved subject zz000001 by hand; fixed by the subject "pico" — test-only — test_identities + test_report 38 each — cost: none.
+- Final: Ruling: the two 3.13-only failures (tests/ingest/test_land_without.py, STALLED expected, INCOMPLETE got) are a pre-existing flaw — LATER = now + 3 h is fixed at import, and the 3.13 run took 3:53, so by the time the test ran "later" was past; the file passes 13/13 on both interpreters run alone; untouched by this branch — cost if wrong: none to this branch; filed as a minor.
+
 ### The requester's choices
 
 - **2026-11-29, both bridges are built now:** the device first, the task PC second, today's coded instants only.
@@ -105,7 +113,26 @@ Two further points, decided in the build and recorded here.
 
 ## The whole-branch review
 
-FINAL_REVIEW
+Opus, over `34d94ed..70b6674`: ready with fixes, 0 Critical, 1 Important, 4 Minor.
+- **What it found sound:**
+  - the design is carried through across the tasks;
+  - a session with no restart is value-identical;
+  - every consumer reads the view the spec assigns it;
+  - the tier inputs match the rulings;
+  - a device recording placed through a later clock says its precision;
+  - every ruling holds.
+- **Important:** a malformed camera sidecar raised yaml's `ScannerError` through `_scanned`, out of `bridged_session` and
+  `session_reference`. One bad camera file would then have stopped every stage of a restart session, against the
+  plan's Review Focus 3.
+- **The fix wave** (`70b6674..8fe4bab`, re-reviewed clean):
+  - `_scanned` and `_ni_recordings` catch any reader's failure, leave that file out, and say so in a WARNING;
+  - `FILL_NO_NI` reads "no readable NI recording" and `FILL_NO_LINE` reads "the NI's first file has no line on
+    session time", so each is true of every case it covers;
+  - a placed segment that logged no barcode gets its bridge clause in the report;
+  - the `Loss` comments name restart losses and say which clock each tick is on;
+  - no `Bridge` row is written above 255;
+  - one shared `BRIDGE_SOURCES` words both the report and the NWB notes. This fixes Task 11's deferred duplicate.
+- **The full suite then found one more** (below), fixed in `08cab63`.
 
 ## Deferred minors
 
@@ -122,9 +149,28 @@ FINAL_REVIEW
 - Task 10: minor (deferred): no fixture has a placed clock with more than one segment, so "no downtime clause on a non-first segment" is pinned only by the segment_index key and the data (Fill/Loss rows on first segments).
 - Task 11: minor (deferred): _BRIDGE_SOURCES duplicated in nwb/timebase.py and cli/report.py (notes and report could drift; share one constant); gather.py:150 indexes files[...] directly (bare KeyError if a first_segment had no row; same transaction writes both).
 
+- Final: minor (deferred): Task 5's eager decode of the whole first NI file in every multi-clock session, inside SyncBoxSegment.make's transaction (make it lazy when the scaling budget is next touched).
+- Final: minor (deferred): the two catch-all WARNINGs (bridges.py:567, :594) print str(error) only — add the exception's type or exc_info for a production log; _manifest_subject still catches a named tuple (OSError, ValueError, YAMLError), unverified against every manifest parser error.
+- Final: minor (deferred): tests/ingest/test_land_without.py's LATER is computed at import (now + 3 h), so a suite run past 3 h fails two of its tests; compute it per test.
+
 ## Suite
 
-SUITE_RESULTS
+At `8fe4bab`, with every reference set (NSLR, BMD and Boost, Andersson, the OpenIris recording), run one interpreter
+after the other:
+- **Python 3.11:** 1 failed, 3906 passed, 2 skipped, 1 deselected, 1 xfailed, in 1:37:35.
+- **Python 3.13:** 3 failed, 3904 passed, 3 skipped, 1 xfailed, in 3:53:55.
+
+The failures:
+- **On both, `tests/test_identities.py::test_no_test_writes_a_reserved_identity_by_hand`.** The fix wave's pure report
+  test wrote the reserved subject `zz000001` by hand. Fixed in `08cab63`, test-only: `test_identities` and
+  `test_report` gave 38 passed on each interpreter.
+- **On 3.13 only, two tests of `tests/ingest/test_land_without.py`, which this branch does not touch.** Their `LATER`
+  is fixed at import as now plus 3 h, and this 3.13 run took almost four hours, so "later" had passed by the time they
+  ran. The file passes 13 of 13 on both interpreters run alone. It is filed as a deferred minor.
+
+The skips:
+- **3.11:** U'n'Eye (numba cannot load OpenMP here) and the `.bhv2` sample (`WLPP_BHV2_SAMPLE` unset).
+- **3.13:** two Kilosort tests (not installed in the 3.13 venv) and the `.bhv2` sample.
 
 ## Deploy
 
