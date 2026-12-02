@@ -80,7 +80,8 @@ TABLES: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
          ("unresolved", "Why a field could not be given ('' when everything resolved)."),
          *_POSITION,
          ("target", "An array's target, its index among its objects (-1 if none: an array found by none has no "
-                    "target, and odd_place holds the place declared for one)."),
+                    "target, and odd_place holds the place declared for one); for a per-eye array, its index among "
+                    "each eye's objects, while n_objects counts both eyes'."),
          ("found_by", "What tells the animal which object is the target: look (the object whose look differs "
                       "from its distractors', the odd one out, as in a pop-out search), cue (something else the "
                       "trial shows names it: a cue, a remembered sample, a place), or none (an array with no "

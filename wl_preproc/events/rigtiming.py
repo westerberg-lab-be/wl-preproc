@@ -124,7 +124,9 @@ def fit_rig_clock(pairs: Sequence[tuple[float, float]]) -> RigClock | str:
     if variance <= 0.0:
         return "its instants matched codes at a single time"
     scale = sum((session - mean_session) * (rig - mean_rig) for rig, session in pairs) / variance
-    if scale <= 0.0:
+    # Instants that are all one float give a rate of ~1e-22, not 0, where their
+    # mean is not that float (wl-xcon's finding, the older minors' a5).
+    if scale <= 0.0 or max(rig for rig, _ in pairs) == min(rig for rig, _ in pairs):
         return "its instants do not advance with the recording's"
     rig_at_zero = mean_rig - scale * mean_session
     misses = [abs((rig - rig_at_zero) / scale - session) for rig, session in pairs]
@@ -202,6 +204,11 @@ def time_records(records: RigRecords, codes: Mapping[int, list[float]],
         # the one without them, which is the session's own where neither fits.
         fit_problems.append(f"{CHANGES_NAME}: with its rows the rig's clock would not fit "
                             f"({fit_rig_clock([*pairs, *changed])}), so it is fitted without them")
+    elif dropped:
+        # Neither fits: the reason given below is the session's own, so the
+        # change rows' miss is said here (the older minors' a2).
+        fit_problems.append(f"{CHANGES_NAME}: with its rows the rig's clock would not fit either "
+                            f"({fit_rig_clock([*pairs, *changed])})")
     clock = fitted if isinstance(fitted, RigClock) else None
     controls, unfitted = [], 0
     for control, time in zip(records.controls, coded_times, strict=True):

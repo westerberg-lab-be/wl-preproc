@@ -382,3 +382,19 @@ def test_an_unknown_kinds_actor_field_is_published_by_kind_only_in_a_control(tmp
                                           "ml": 0.1}
     assert "Ada" not in control.detail and "ada@lab" not in control.detail
     assert "Ada Staged" in control.row  # the database keeps the line whole, as for every actor
+
+
+def test_a_kind_that_is_null_or_empty_is_said_once():
+    """The older minors' a1: a change row whose `kind` is null or empty is
+    published as '' and counted nowhere, as the column's description says;
+    one note says how many, beside the unknown-kind one."""
+    import json
+
+    from wl_preproc.events.rigrecords import change_fields
+
+    rows = [{"name": "a", "kind": None, "change": 1}, {"name": "b", "kind": "", "change": 2},
+            {"name": "c", "kind": "set", "change": 3}]
+    fields, problems = change_fields([json.dumps(row) for row in rows])
+    assert [field.kind for field in fields] == ["", "", "set"]
+    assert problems == ["2 change rows: `kind` is null or empty, so it is published as '' and not counted as a "
+                        "person's act"]
