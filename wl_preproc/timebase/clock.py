@@ -4,10 +4,11 @@ section 4).
 
 A stage asks the session's clock three things: how a system carrying the sync
 box's barcode is placed on session time (`barcode_reference`), the session's
-codes in session seconds (`codes`), and the wall-clock time of t = 0
-(`wall_reference`). `timebase.SessionClock` records which clock that is, chosen
-once by `choose` when a stage first asks (`clock_for`), or by the daemon's
-first stage (`timebase.SessionClock.populate`).
+codes in session seconds (`codes`) and decoded (`decoded`), and the
+wall-clock time of t = 0 (`wall_reference`). `timebase.SessionClock` records
+which clock that is, chosen once by `choose` when a stage first asks
+(`clock_for`), or by the daemon's first stage
+(`timebase.SessionClock.populate`).
 
 **Part 3b-1: the sync box, else the NI** (amendments 41-48 and 50). The sync
 box keeps time unless its log ends before the session's last run does with no
@@ -32,7 +33,7 @@ from types import MappingProxyType
 # sync box's wall clock; read from here by `nwb/gather.py` too.
 from wl_sync.clock import BARCODE_EPOCH
 
-from wl_preproc.contracts.events import decode_stream
+from wl_preproc.contracts.events import DecodedEvent, decode_stream
 from wl_preproc.contracts.paths import XCON_DIRNAME
 from wl_preproc.events import rigruns, rigtrials
 from wl_preproc.events.rigruns import RigRuns, read_rig_runs
@@ -93,8 +94,8 @@ SYNC_BOX_HOLDS = "the sync box's codes hold every run the rig recorded"
 # sentence for what its codes lack (`reaching_reason`).
 SYNC_BOX_REACHES_LAST = "the sync box's codes reach the end of the rig's last run; {unheld}"
 SYNC_BOX_REACHES_END = "the sync box's codes decode SESSION_END, and there is no rig record; {unheld}"
-SYNC_BOX_RESTARTED = ("the sync box restarted within the session; it stays the clock, its restart bridged by wl-sync "
-                      "part 2")
+SYNC_BOX_RESTARTED = ("the sync box restarted within the session; it stays the clock, and timebase.SyncBoxSegment "
+                      "records how each later clock was placed")
 NI_HOLDS = "the NI's codes hold every run the rig recorded; the sync box {why}"
 # What a stage asking inside its own transaction is told when choosing would
 # decode the NI there (amendment 43): the daemon records every session's
@@ -107,7 +108,7 @@ REASON_WIDTH = 255
 # rather than reused (the final review's I2). Bump it whenever `choose`, or
 # anything it reads a session through (`timebase/holding.py`, the NI's
 # reader, the sync box's), changes which clock it chooses or why.
-CHOICE_RULES = "3b-3"
+CHOICE_RULES = "bridges"
 
 
 def clipped(reason: str, width: int = REASON_WIDTH) -> str:
@@ -169,6 +170,10 @@ def _sync_box_choice(session_dir: Path, landed_without: Mapping[str, str], rig_r
         return None, f"was landed without by {landed_without['syncbox']}"
     if not find_recordings("syncbox", session_dir / "syncbox"):
         return None, "recorded no log"
+    # Part 1's view, which places no later clock: the choice is made inside a
+    # stage's transaction, where amendment 43 forbids decoding the devices a
+    # bridge reads (design spec `2026-12-01-syncbox-bridges-design.md`
+    # section 5.5). The bridges are recorded at timing.
     session = segments.read_syncbox_session(session_dir)
     if session.timed is None:
         return None, "does not: its log holds no barcode, so it places nothing in session time"
@@ -181,8 +186,8 @@ def _sync_box_choice(session_dir: Path, landed_without: Mapping[str, str], rig_r
         has_rig_record = rig_runs is not None and bool(rig_runs.runs)
         return Choice(source="syncbox", reason=reaching_reason(lacking, has_rig_record=has_rig_record)), ""
     if segments.SEGMENT_AFTER_RESTART in session.roles():
-        # A restart is bridged by a device that recorded through it (wl-sync
-        # part 2).
+        # A restart is bridged at timing, by a device or the task PC
+        # (`timebase/bridges.py`), or its later clock is left unplaced.
         return Choice(source="syncbox", reason=SYNC_BOX_RESTARTED), ""
     return None, f"does not: {sentence}"
 
@@ -390,24 +395,38 @@ def stored_reference(row: dict, started_at: datetime.datetime) -> dict:
 
 
 def syncbox_codes(session_dir: Path) -> list[tuple[float, int]]:
-    """Every code word of session time's clock, in session seconds and in
+    """Every code word of the bridged session, in session seconds and in
     emission order (`timebase/segments.py::SyncBoxSession.codes`): every
-    segment of the process session time comes from, and no other, since a
-    later process is on another clock (design specs
-    `2026-10-22-syncbox-records-and-segments-design.md` section 4 and
-    `2026-11-04-syncbox-header-design.md` section 4).
+    segment of session time's clock, every segment of a later clock a bridge
+    placed, at its offset, and the NI's words filled into each downtime
+    (`timebase/bridges.py::bridged_session`; design spec
+    `2026-12-01-syncbox-bridges-design.md` sections 5.1 and 5.6). A later
+    clock no bridge placed is on another clock, and none of its words are
+    here (design specs `2026-10-22-syncbox-records-and-segments-design.md`
+    section 4 and `2026-11-04-syncbox-header-design.md` section 4).
 
     Identity rate: session time IS the sync box's own timeline (spec section
     4.5), the special case `SystemTimebase.make()` applies to this same system
     for the same reason. The sync box's codes are the session's codes while it
-    is the clock, and every stage reads them through `Clock.codes`."""
-    session = segments.read_syncbox_session(session_dir)
+    is the clock. The events and eye stages read them decoded, through
+    `Clock.decoded`, which decodes a restart left unfilled one clock at a
+    time; the timing stage holds the box's own words, with no fill, against
+    the NI's (`SyncBoxSession.own_codes`, ruling R10)."""
+    return _bridged_syncbox(session_dir).codes()
+
+
+def _bridged_syncbox(session_dir: Path) -> segments.SyncBoxSession:
+    """The session's bridged sync box, or `ValueError` where no barcode
+    places session time."""
+    from wl_preproc.timebase import bridges
+
+    session = bridges.bridged_session(session_dir)
     if session.timed is None:
         raise ValueError(
             f"{session_dir}: the sync box log decoded no barcodes, so session "
             "time cannot be established"
         )
-    return session.codes()
+    return session
 
 
 # Ruling R16: every eye stage and every barcode-placed coverage key asks for
@@ -483,6 +502,19 @@ class Clock:
                 raise NoClock(f"{self.session_dir}: the NI's clock has no NI recording")
             return nidq_codes(files[0])
         return syncbox_codes(self.session_dir)
+
+    def decoded(self) -> list[DecodedEvent]:
+        """The session's codes decoded, the stream the events stage and the
+        eye calibration stage read. Under the NI, its first file's codes as one
+        stream. Under the sync box, the bridged session's (ruling R9): a run
+        of placed clocks joined by filled downtimes is one stream, and the
+        runs' events are merged by session time, so a restart left unfilled
+        never gives a later clock's words to an earlier escape's payload
+        (design spec `2026-12-01-syncbox-bridges-design.md` section 5.6). A
+        session with one clock is its codes decoded as one stream."""
+        if self.source == "nidq":
+            return decode_stream(self.codes())
+        return _bridged_syncbox(self.session_dir).decoded()
 
     def wall_reference(self, started_at: datetime.datetime, rig_at_zero: float | None = None) -> dict:
         """The wall-clock time of session t = 0, and where it came from.

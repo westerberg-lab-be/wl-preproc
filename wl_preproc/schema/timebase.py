@@ -16,10 +16,14 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import datajoint as dj
 
 from wl_preproc.schema import DEFAULT_PREFIX, core, pipeline
+
+if TYPE_CHECKING:
+    from wl_preproc.timebase.segments import SyncBoxSession
 
 schema = dj.Schema()
 
@@ -98,7 +102,8 @@ _TIER_ENUM = "enum('A','B','C','D','N')"
 # distinguish "checked, could not fit" from "not reached yet".
 _FIT_STATUS_ENUM = "enum('fitted','no_recording','unfittable')"
 # `timebase/segments.py::SEGMENT_ROLES`, which a test holds this to.
-_SEGMENT_ROLE_ENUM = "enum('session_time','no_barcode','after_restart_unbridged')"
+_SEGMENT_ROLE_ENUM = ("enum('session_time','no_barcode','after_restart_unbridged','bridged_by_device',"
+                      "'bridged_by_task_pc')")
 
 # `TimingProvenance` once compared the measured block boundary with wl.works'
 # assertion of it (`block_agreement`), within a tolerance kept here and later
@@ -270,28 +275,61 @@ class SyncBoxSegment(dj.Computed):
     timebase=null      : varchar(64)  # the clocks its ticks count, its header's; null before 2026-10-30
     follows=null       : varchar(255)  # how it follows the segment before it on its clock; null for a clock's first
     last_code_tick_us=null : bigint unsigned  # its last code word's tick; null when it logged none
+    box_clock=null     : tinyint unsigned  # its clock, where not session time's and at most 255
+    bridge_through=null : varchar(64)  # the device or task_pc that placed its clock, or why none did
+    bridge_offset_s=null : double  # placed: a tick t is (t - origin_us) / 1e6 + this, in session seconds
+    bridge_pairs=null  : int unsigned  # the pairs that placed its clock
+    bridge_residual_ms_rms=null : double  # those pairs' residuals about the offset
+    bridge_residual_ms_max=null : double
     """
+
+    # The bridge's columns (design spec `2026-12-01-syncbox-bridges-design.md`
+    # section 5.5, rulings R13 and R21) are null on every segment of session
+    # time's own clock, and on every segment of a session whose box placed
+    # nothing in session time: a session with one clock changes in nothing
+    # (spec section 4). A later clock no bridge placed carries `box_clock`
+    # and, in `bridge_through`, why, and nothing else. `box_clock` is what a
+    # `core.Segment` row joins to its clock by, and is null above
+    # `bridges.MAX_CLOCK`, a clock never placed.
 
     class Loss(dj.Part):
         definition = """
         # A loss of the segment's records: an 'L' record as the box wrote it
-        # (wl-sync's Loss), or a gap before the segment, the box recording
+        # (wl-sync's Loss), a gap before the segment, the box recording
         # elsewhere on the same clock (design spec
-        # `2026-11-04-syncbox-header-design.md` section 6).
+        # `2026-11-04-syncbox-header-design.md` section 6), or a restart: the
+        # unfilled downtime before a placed clock's first segment (design spec
+        # `2026-12-01-syncbox-bridges-design.md` section 5.6). A restart spans
+        # two clocks: its before_us is the earlier clock's tick, and its
+        # tick_us and after_us are the later clock's.
         # Key: (subject, session_datetime, segment_index, loss_number).
         -> master
-        loss_number : int unsigned  # from 1, a gap first, then the log's order
+        loss_number : int unsigned  # from 1, a restart or a gap first, then the log's order
         ---
-        cause          : varchar(32)  # the record's, or gap
-        path           : char(1)  # W, code words, or E, edges; W for a gap
+        cause          : varchar(32)  # the record's, gap, or restart
+        path           : char(1)  # W, code words, or E, edges; W for a gap or a restart
         gpio=null      : tinyint unsigned  # the line, for an edge loss that names it
-        lost=null      : int unsigned  # how many, at least 1; null for a gap
-        bound=null     : varchar(16)  # exact or at_least; null for a gap
-        tick_us        : bigint unsigned  # where the record sits in its path; a gap's end
-        before_us=null : bigint unsigned  # the last record of its path known to precede it
-        after_us=null  : bigint unsigned  # the first known to follow it
+        lost=null      : int unsigned  # how many, at least 1; null for a gap or a restart
+        bound=null     : varchar(16)  # exact or at_least; null for a gap or a restart
+        tick_us        : bigint unsigned  # where the record sits in its path; a gap's or a restart's end
+        before_us=null : bigint unsigned  # the last of its path known to precede it; a restart's, the earlier clock's
+        after_us=null  : bigint unsigned  # the first known to follow it; a restart's, the later clock's
         start_s=null   : double  # before_us in session time, where the segment keeps it
         stop_s=null    : double  # after_us in session time, likewise; for a desync, the first code word after it
+        why=null       : varchar(255)  # why a restart's downtime was not filled; null for every other loss
+        """
+
+    class Fill(dj.Part):
+        definition = """
+        # A restart's downtime filled from the NI's code words (design spec
+        # `2026-12-01-syncbox-bridges-design.md` section 5.6), at the first segment of the clock after it.
+        # Key: (subject, session_datetime, segment_index).
+        -> master
+        ---
+        start_s : double  # the clock before's last record, session time
+        stop_s  : double  # this clock's first record, session time
+        n_words : int unsigned  # the NI's words strictly inside it
+        source  : enum('nidq')
         """
 
     @property
@@ -317,32 +355,63 @@ class SyncBoxSegment(dj.Computed):
         return super().populate(*args, **kwargs)
 
     def make(self, key: dict) -> None:
+        """The session's segments as the bridges placed them
+        (`timebase/bridges.py::bridged_session`). This stage so decodes the
+        NI inside its own transaction, which amendment 43 forbids for the
+        clock's choice alone."""
         from wl_preproc.schema import ingest
-        from wl_preproc.timebase import segments
+        from wl_preproc.timebase import bridges
 
         session_dir = Path((ingest.Ingestion & key).fetch1("session_dir"))
-        session = segments.read_syncbox_session(session_dir)
-        self.insert([
-            {**key, "segment_index": log.segment_index,
-             "file_path": str(log.path.relative_to(session_dir / "syncbox")), "boot_id": log.boot_id,
-             "n_barcodes": len(log.barcodes),
-             "first_barcode": log.barcodes[0][0] if log.barcodes else None,
-             "last_barcode": log.barcodes[-1][0] if log.barcodes else None,
-             "clock_trusted": log.clock_trusted, "clock_reason": log.clock_reason, "role": role,
-             "barcode_delay_us": log.barcode_delay_us, "process_uuid": log.process_uuid, "timebase": log.timebase,
-             "follows": follows, "last_code_tick_us": log.codes[-1][0] if log.codes else None}
-            for log, role, follows in zip(session.logs, session.roles(), session.follows, strict=True)
-        ])
-        numbers: dict[int, int] = {}
-        rows = []
-        for loss in session.losses():
-            numbers[loss.index] = numbers.get(loss.index, 0) + 1
-            rows.append({**key, "segment_index": session.logs[loss.index].segment_index,
-                         "loss_number": numbers[loss.index], "cause": loss.cause, "path": loss.path,
-                         "gpio": loss.gpio, "lost": loss.lost, "bound": loss.bound, "tick_us": loss.tick_us,
-                         "before_us": loss.before_us, "after_us": loss.after_us, "start_s": loss.start_s,
-                         "stop_s": loss.stop_s})
-        self.Loss.insert(rows)
+        rows, losses, fills = _segment_rows(key, session_dir, bridges.bridged_session(session_dir))
+        self.insert(rows)
+        self.Loss.insert(losses)
+        self.Fill.insert(fills)
+
+
+def _segment_rows(key: dict, session_dir: Path, session: SyncBoxSession) -> tuple[list[dict], list[dict], list[dict]]:
+    """The rows `SyncBoxSegment.make` inserts for `session`, a
+    `timebase/segments.py::SyncBoxSession` read from `session_dir`: one per
+    segment, one per loss (`Loss`), and one per filled downtime (`Fill`), at
+    the first segment of the clock after it. A downtime left unfilled is a
+    loss of cause `restart`, with why."""
+    from wl_preproc.timebase.bridges import MAX_CLOCK
+
+    rows = []
+    for index, (log, role, follows) in enumerate(zip(session.logs, session.roles(), session.follows, strict=True)):
+        clock = session.clocks[index]
+        placement = None if session.in_session_time(index) else session.placement(clock)
+        placed = placement is not None and placement.placed
+        rows.append({
+            **key, "segment_index": log.segment_index,
+            "file_path": str(log.path.relative_to(session_dir / "syncbox")), "boot_id": log.boot_id,
+            "n_barcodes": len(log.barcodes),
+            "first_barcode": log.barcodes[0][0] if log.barcodes else None,
+            "last_barcode": log.barcodes[-1][0] if log.barcodes else None,
+            "clock_trusted": log.clock_trusted, "clock_reason": log.clock_reason, "role": role,
+            "barcode_delay_us": log.barcode_delay_us, "process_uuid": log.process_uuid, "timebase": log.timebase,
+            "follows": follows, "last_code_tick_us": log.codes[-1][0] if log.codes else None,
+            "box_clock": clock if placement is not None and clock <= MAX_CLOCK else None,
+            "bridge_through": None if placement is None else placement.through,
+            "bridge_offset_s": placement.offset_s if placed else None,
+            "bridge_pairs": placement.n_pairs if placed else None,
+            "bridge_residual_ms_rms": placement.residual_ms_rms if placed else None,
+            "bridge_residual_ms_max": placement.residual_ms_max if placed else None,
+        })
+    numbers: dict[int, int] = {}
+    losses = []
+    for loss in session.losses():
+        numbers[loss.index] = numbers.get(loss.index, 0) + 1
+        losses.append({**key, "segment_index": session.logs[loss.index].segment_index,
+                       "loss_number": numbers[loss.index], "cause": loss.cause, "path": loss.path,
+                       "gpio": loss.gpio, "lost": loss.lost, "bound": loss.bound, "tick_us": loss.tick_us,
+                       "before_us": loss.before_us, "after_us": loss.after_us, "start_s": loss.start_s,
+                       "stop_s": loss.stop_s, "why": loss.why})
+    first = {downtime.clock: downtime.index for downtime in session.downtimes()}
+    fills = [{**key, "segment_index": session.logs[first[fill.clock]].segment_index, "start_s": fill.start_s,
+              "stop_s": fill.stop_s, "n_words": len(fill.words), "source": fill.source}
+             for fill in session.fills if fill.filled]
+    return rows, losses, fills
 
 
 #: `SyncBoxSegment`'s columns from the header of 2026-10-30, after
@@ -552,10 +621,11 @@ class SystemTimebase(dj.Computed):
         if keeps_time:
             # Session time IS this system's timeline, so its fit against itself
             # is exactly identity -- the truth, not a placeholder. Under the
-            # sync box, matched are the barcodes session time holds: a later
-            # process's are the box's too, but nothing places them until a
-            # bridge does (part 1's deferred finding; design spec
-            # `2026-11-04-syncbox-header-design.md` section 9). Under the NI's
+            # sync box, matched are the barcodes the reference holds: every
+            # placed clock's, a later process's once a bridge places it, and
+            # never one of a clock no bridge placed (part 1's deferred finding;
+            # design specs `2026-11-04-syncbox-header-design.md` section 9 and
+            # `2026-12-01-syncbox-bridges-design.md` section 5.1). Under the NI's
             # clock SpikeGLX's own barcodes ARE the reference (amendment 54),
             # so nothing is matched against it and none is counted.
             reference = clock.barcode_reference() if decoded and clock.source == "syncbox" else {}
@@ -898,6 +968,25 @@ class TimingProvenance(dj.Computed):
     covered_end_s=null   : double  # under the NI: its last barcode, session s; null where covered_start_s is
     """
 
+    class Bridge(dj.Part):
+        definition = """
+        # Each sync box clock other than session time's, as the session was timed through it (design spec
+        # `2026-12-01-syncbox-bridges-design.md` section 5.5): which bridge placed it and to what precision, or why
+        # none did, and its downtime, filled or lost. Key: (subject, session_datetime, box_clock).
+        -> master
+        box_clock : tinyint unsigned  # as timebase.SyncBoxSegment.box_clock
+        ---
+        first_segment          : int unsigned  # its first segment's segment_index
+        bridge                 : enum('device','task_pc','none')
+        bridge_through         : varchar(64)
+        bridge_pairs=null      : int unsigned
+        bridge_residual_ms_rms=null : double
+        bridge_residual_ms_max=null : double
+        downtime_start_s=null  : double  # null where it is not placed
+        downtime_stop_s=null   : double
+        filled_words=null      : int unsigned  # the NI's words filled into it; null where it was not filled
+        """
+
     @property
     def key_source(self):
         """Sessions that landed. Same reasoning as `SystemTimebase.key_source`."""
@@ -918,6 +1007,15 @@ class TimingProvenance(dj.Computed):
         SECOND, independent look at the raw files, which is exactly what
         `decode_errors`, `event_code_agreement`, the witness count, and
         `trial_count_agreement` are for.
+
+        **A session whose sync box restarted earns its tier** (design spec
+        `2026-12-01-syncbox-bridges-design.md` §0 decision 3, §5.5 and §5.6),
+        under the box's clock: the timing check reads the bridged session's
+        losses, a downtime the NI filled covered and one left unfilled a loss
+        like a gap; the decode is the clock's, in groups (ruling R9); and the
+        box's own words, with no fill, are held against the NI's outside
+        every filled stretch (ruling R10). `Bridge` names each later clock's
+        bridge, its precision and its downtime. Nothing changes under the NI.
 
         **The pre-1c-5 timing check still forces D on its own, unconditionally,
         checked BEFORE `resolve_tier` is consulted at all.** None of
@@ -949,7 +1047,7 @@ class TimingProvenance(dj.Computed):
         from wl_preproc.events.extract import extract_nidq_words, extract_rhs_witness
         from wl_preproc.events.taskfile import SyntheticTaskFileReader, UnsupportedTaskFile
         from wl_preproc.schema import core, ingest
-        from wl_preproc.timebase import segments
+        from wl_preproc.timebase import bridges, segments
         from wl_preproc.timebase.clock import _rig_record, clock_for
         from wl_preproc.timebase.fit import fit_offset
 
@@ -1009,12 +1107,23 @@ class TimingProvenance(dj.Computed):
         # Not under the NI's clock (amendment 60): there the NI's codes are
         # the session's record and the box's a cross-check only, so its
         # losses are not asked, and never fail the session.
+        #
+        # The bridged session's losses (design spec
+        # `2026-12-01-syncbox-bridges-design.md` section 5.6): every placed
+        # clock's, a restart's downtime no fill filled among them, read as a
+        # gap is. A downtime the NI filled is covered and loses nothing. So a
+        # bridged session earns its tier within this check (decision 3), and
+        # one whose box was down through a run with no NI to fill it is D.
+        bridged: SyncBoxSession | None = None
         if "syncbox" in system_names and not under_the_ni:
             runs = measured_runs(session_key)
             try:
-                failed = failed or segments.read_syncbox_session(session_dir).fails_the_timing_check(runs)
+                session = bridges.bridged_session(session_dir)
+                failed = failed or session.fails_the_timing_check(runs)
             except (FileNotFoundError, ValueError):
                 pass
+            else:
+                bridged = session
 
         # -- The Pi's own canonical code stream, and everything chained off
         # comparing against it. Gated behind `syncbox` actually having a
@@ -1044,10 +1153,11 @@ class TimingProvenance(dj.Computed):
         #
         # A second layer catches the reverse: `SystemTimebase.make()` marks
         # syncbox "fitted" even with zero decoded barcodes (a real log file
-        # that happens to be empty), so the clock's codes (`Clock.codes`,
-        # through `session_reference`) can still raise `ValueError`. Caught here rather
-        # than left to propagate, for the same reason a single trial's decode
-        # error does not lose the whole session in `assemble()`.
+        # that happens to be empty), so the clock's decode (`Clock.decoded`)
+        # and the box's own words (`SyncBoxSession.own_codes`) can still raise
+        # `ValueError`. Caught here rather than left to propagate, for the
+        # same reason a single trial's decode error does not lose the whole
+        # session in `assemble()`.
         #
         # **`failed` is deliberately NOT part of this gate -- fix round 2
         # correction.** The first draft of this method gated on
@@ -1076,7 +1186,14 @@ class TimingProvenance(dj.Computed):
         syncbox_fitted = bool(clocks) and clocks[0]["source"] == "syncbox" and any(
             fit["system"] == "syncbox" and fit["fit_status"] == "fitted" for fit in fits
         )
+        # The box's own words, every placed clock's with no fill, the
+        # stretches the NI filled, and how many words the session's codes
+        # hold, fills included (design spec
+        # `2026-12-01-syncbox-bridges-design.md` section 5.6).
         syncbox_pairs: list[tuple[float, int]] = []
+        syncbox_events = []
+        fills = []
+        n_session_words = 0
         decode_errors = 0
         n_full_code_records = 0
         event_code_agreement = None
@@ -1089,7 +1206,20 @@ class TimingProvenance(dj.Computed):
 
         if syncbox_fitted:
             try:
-                syncbox_pairs = clock_for(session_key, session_dir).codes()
+                # The clock's decode, the stream the events stage reads: a run
+                # of placed clocks joined by filled downtimes is one stream,
+                # and the runs' events are merged by session time (ruling
+                # R9). The words held against the NI's are the box's own
+                # (ruling R10): a filled word is the NI's, and checking it
+                # against the NI would prove nothing. The strobe witness
+                # counts the session's codes, fills included. A session with
+                # one clock has no fill, and its own words are its codes.
+                clock = clock_for(session_key, session_dir)
+                syncbox_events = clock.decoded()
+                n_session_words = len(clock.codes())
+                box = bridges.bridged_session(session_dir)
+                syncbox_pairs = box.own_codes()
+                fills = [fill for fill in box.fills if fill.filled]
                 syncbox_available = True
             except (FileNotFoundError, ValueError):
                 syncbox_available = False
@@ -1148,7 +1278,6 @@ class TimingProvenance(dj.Computed):
                 covered_span = None
 
         if syncbox_available:
-            syncbox_events = decode_stream(syncbox_pairs)
             decode_errors = sum(1 for event in syncbox_events if isinstance(event, DecodeError))
             n_full_code_records = 1
 
@@ -1181,11 +1310,11 @@ class TimingProvenance(dj.Computed):
                             word_stream = extract_nidq_words(scan.path)
                         except ValueError:
                             continue
-                        # A run sharing no barcode with session time began after a
-                        # sync box restart; `Segment.make` rejects it as
-                        # `no_shared_barcode`, and nothing places its codes until a
-                        # bridge does (design spec
-                        # `2026-10-22-syncbox-records-and-segments-design.md` section 4).
+                        # A run sharing no barcode with the reference, every placed
+                        # clock's (design spec `2026-12-01-syncbox-bridges-design.md`
+                        # section 5.1), began after a restart no bridge placed, or
+                        # never recorded the box's line: `Segment.make` rejects it,
+                        # and its codes are placed nowhere.
                         if not any(barcode.value in reference for barcode in scan.barcodes):
                             continue
                         offset = fit_offset(scan.barcodes, reference, rate)
@@ -1214,21 +1343,29 @@ class TimingProvenance(dj.Computed):
                 # bus carries at that instant, independent of either system's
                 # own clock rate, so the codes agree exactly regardless of
                 # drift.
+                # The box's own words against the NI's outside every filled
+                # stretch (ruling R10): the filled words are these very NI
+                # words. A downtime left unfilled is left in, as a gap is.
                 codes_pi = [code for _, code in syncbox_pairs]
-                codes_ni = [code for _, code in nidq_pairs]
+                codes_ni = [code for time_s, code in nidq_pairs if not any(fill.holds(time_s) for fill in fills)]
                 event_code_agreement = agreement.code_agreement(codes_pi, codes_ni)
 
             # -- The RHS strobe witness, where present. Design spec section 7's
             # own warning: "The strobe witness must assert a count, not merely
             # that edges exist" -- so an edge count that does not match the
             # Pi's own word count does not count as a witness, rather than
-            # being trusted on the strength of existing at all.
+            # being trusted on the strength of existing at all. Against the
+            # session's whole code stream, fills included (`Clock.codes`):
+            # Intan strobes every word, through the box's downtime too, and
+            # is independent of the box and the NI alike, so the stream it
+            # witnesses is the one the session decodes. A downtime left
+            # unfilled leaves the box's count short, and no witness.
             if "rhs" in system_names:
                 try:
                     witness = extract_rhs_witness(session_dir / "rhs")
                 except FileNotFoundError:
                     witness = None
-                if witness is not None and witness.n_edges == len(syncbox_pairs):
+                if witness is not None and witness.n_edges == n_session_words:
                     n_strobe_witnesses = 1
 
         # -- trial_count_agreement: codes (the already-populated canonical
@@ -1307,6 +1444,39 @@ class TimingProvenance(dj.Computed):
                 "covered_end_s": None if covered_span is None else covered_span[1],
             }
         )
+        if bridged is not None:
+            self.Bridge.insert(_bridge_rows(key, bridged))
+
+
+def _bridge_rows(key: dict, session: SyncBoxSession) -> list[dict]:
+    """`TimingProvenance.Bridge`'s rows for `session`, the bridged sync box
+    (`timebase/bridges.py::bridged_session`): one per clock other than
+    session time's, numbered at most `bridges.MAX_CLOCK` (ruling R21), with
+    its placement, or why there is none, its downtime where it is placed
+    (ruling R6), and the NI's words filled into it. None for a session with
+    one clock, or with none placed in session time: it holds no placement
+    (design spec `2026-12-01-syncbox-bridges-design.md` section 4)."""
+    from wl_preproc.timebase.bridges import MAX_CLOCK
+
+    downtimes = {downtime.clock: downtime for downtime in session.downtimes()}
+    fills = {fill.clock: fill for fill in session.fills}
+    rows = []
+    for placement in session.placements:
+        if placement.clock > MAX_CLOCK:
+            continue
+        downtime, fill = downtimes.get(placement.clock), fills.get(placement.clock)
+        rows.append({
+            **key, "box_clock": placement.clock,
+            "first_segment": session.logs[session.clocks.index(placement.clock)].segment_index,
+            "bridge": placement.bridge, "bridge_through": placement.through,
+            "bridge_pairs": placement.n_pairs if placement.placed else None,
+            "bridge_residual_ms_rms": placement.residual_ms_rms if placement.placed else None,
+            "bridge_residual_ms_max": placement.residual_ms_max if placement.placed else None,
+            "downtime_start_s": None if downtime is None else downtime.start_s,
+            "downtime_stop_s": None if downtime is None else downtime.stop_s,
+            "filled_words": len(fill.words) if fill is not None and fill.filled else None,
+        })
+    return rows
 
 
 #: How far past the box's span, in NI seconds, the NI's stream is kept for the
@@ -1352,6 +1522,12 @@ def _box_cross_check(session_dir: Path, reference: dict[int, float]
     from wl_preproc.timebase import segments
 
     try:
+        # Part 1's view, on purpose: this runs under the NI's clock alone,
+        # where the NI's codes are the session's record and the box's a
+        # cross-check of what it recorded (amendment 60), and the bridges
+        # change nothing there: they place the box's later clocks in the sync
+        # box's session time, not in the NI's (design spec
+        # `2026-12-01-syncbox-bridges-design.md` section 5.1).
         box = segments.read_syncbox_session(session_dir)
         own = box.reference()
         codes = box.codes()

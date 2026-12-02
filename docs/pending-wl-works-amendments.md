@@ -1,9 +1,42 @@
 # Amendments to wl-works
 
-**Eighteen are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30.** The earlier two
+**Nineteen are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30, one 2026-12-01.** The earlier two
 batches are closed; their records are kept below, because
 [`specs/2026-08-12-wl-preproc-design.md`](superpowers/specs/2026-08-12-wl-preproc-design.md)
 §14 items 10–11 point at it and a reference that dead-ends teaches nothing.
+
+---
+
+# OPEN — part 2's bridges: a sync box restart no longer makes a session tier D, and the NWB notes name each bridge
+
+**Added by part 2, the bridges (2026-12-01).** Opened with
+[`specs/2026-12-01-syncbox-bridges-design.md`](superpowers/specs/2026-12-01-syncbox-bridges-design.md).
+**Shipped at that merge**, not before. **Nothing is asked of wl-works' schemas.** `wlpp schemas export --out
+docs/schemas` gives no diff, so no schema file changed.
+
+**The listing's fields are unchanged.** What changes is the value a session can hold. A session whose sync box
+restarted could only be tier D before. Now each later clock is placed on session time by a recording device or the
+task PC, and the box's downtime is filled from the NI where the NI covers it, so the session earns its tier: A, B or
+C. A session whose box was down through a run, with no fill, is still D.
+
+**The NWB file's timing notes gain lines, only where the box restarted.** A file with no restart gains nothing. The
+lines are the text the code builds (`wl_preproc/nwb/timebase.py::bridge_notes`).
+- **One line per later clock,** in clock order. A clock a bridge placed:
+  - "the sync box restarted: its clock from `<file>` is placed on session time by `<source>` over `<n>` pairs, to
+    `<x>` ms RMS and `<y>` ms at most".
+  - `<source>` is "the NI's barcodes", "Intan's barcodes", "the eye tracker's barcodes", "the behaviour camera's
+    barcodes" or "the task PC's coded moments".
+- **A clock no bridge placed:** "the sync box restarted: its clock from `<file>` is not placed on session time:
+  `<reason>`".
+- **Each line ends with the downtime:**
+  - "; no downtime" where the clock has none.
+  - "; its downtime, `<a>` s to `<b>` s, is filled from the NI's `<n>` code words" where it was filled.
+  - "; its downtime, `<a>` s to `<b>` s, lost the box's code words" where it was not.
+- **One line per file placed through a placed clock:** "`<system>` file `<id>` is placed through the sync box's clock
+  from `<file>`, so its times are as good as that clock's bridge, `<y>` ms at most".
+
+**Beyond the file,** the tables behind the notes are new, and the listing does not read them: `SyncBoxSegment`'s
+bridge columns, its `Fill` part, `Loss.why`, `TimingProvenance.Bridge` and `core.Segment.box_clock`.
 
 ---
 

@@ -13,9 +13,11 @@ import pytest
 from wl_sync.log import SCHEMA_VERSION, BarcodeEmitted, CodeWord, Loss, SyncBoxLogHeader, write_log
 from wl_sync.pins import GPIO_MAP
 
+from wl_preproc.contracts.events import DecodeError, Escape, Marker, SimpleEvent, decode_stream
 from wl_preproc.synth.recipe import CI_RECIPE, SyncBoxRestartSpec
 from wl_preproc.synth.session import generate_session
 from wl_preproc.timebase import segments
+from wl_preproc.timebase.bridges import FILL_NO_NI, NO_DEVICE_NO_RIG, Fill, Placement
 from wl_preproc.timebase.clock import syncbox_codes
 
 RESTART = CI_RECIPE.model_copy(update={"syncbox_restart": SyncBoxRestartSpec(at_s=7.5, gap_s=1.2)})
@@ -59,21 +61,46 @@ def test_segments_are_ordered_by_their_index_not_their_names(tmp_path):
 
 
 def test_session_time_comes_from_the_first_segment_alone(tmp_path):
+    """Part 1's view, which places nothing: the later clock's barcodes are
+    not in it."""
     session_dir, truth = _restarted(tmp_path)
-    reference = segments.session_reference(session_dir)
+    reference = segments.read_syncbox_session(session_dir).reference()
     assert sorted(reference) == list(range(1_000_000, 1_000_008))
     for value, start_s in truth.barcodes:
         if value in reference:
             assert reference[value] == pytest.approx(start_s, abs=1e-6)
 
 
-def test_the_boxs_codes_after_a_restart_are_left_out_not_mixed_in(tmp_path):
+def test_session_reference_holds_the_bridged_clock_too(tmp_path):
+    """The session's reference is the bridged session's: the NI recorded
+    through the restart, so the later clock's barcodes, less its process's
+    first, are placed at their offset (design spec
+    `2026-12-01-syncbox-bridges-design.md` section 5.1)."""
     session_dir, truth = _restarted(tmp_path)
-    codes = syncbox_codes(session_dir)
+    reference = segments.session_reference(session_dir)
+    assert sorted(reference) == [*range(1_000_000, 1_000_008), *range(1_000_010, 1_000_015)]
+    assert reference == pytest.approx({value: start_s for value, start_s in truth.barcodes if value in reference},
+                                      abs=1e-4)
+
+
+def test_the_boxs_codes_after_a_restart_are_left_out_not_mixed_in(tmp_path):
+    """Part 1's view: the later clock's code words are on another clock, and
+    nothing in it places them."""
+    session_dir, truth = _restarted(tmp_path)
+    codes = segments.read_syncbox_session(session_dir).codes()
     before = [(time_s, word) for time_s, word in truth.code_words if time_s < RESTART.syncbox_restart.at_s]
     assert [word for _, word in codes] == [word for _, word in before]
     for (got_s, _), (want_s, _) in zip(codes, before, strict=True):
         assert got_s == pytest.approx(want_s, abs=1e-5)
+
+
+def test_the_sessions_codes_after_a_restart_are_the_bridged_clocks_in_session_time(tmp_path):
+    """The session's codes are the bridged session's: every word the rig
+    emitted, the later clock's placed by its bridge, in emission order."""
+    session_dir, truth = _restarted(tmp_path)
+    codes = syncbox_codes(session_dir)
+    assert [word for _, word in codes] == [word for _, word in truth.code_words]
+    assert [time_s for time_s, _ in codes] == pytest.approx([time_s for time_s, _ in truth.code_words], abs=1e-4)
 
 
 def test_a_first_segment_with_no_barcode_leaves_session_time_to_the_next(tmp_path):
@@ -458,3 +485,232 @@ def test_a_closed_desync_between_runs_passes_the_sessions_timing_check(tmp_path)
     session = segments.read_syncbox_session(tmp_path / "s")
     assert not session.fails_the_timing_check([(0.0, 0.4), (1.0, 2.0)])
     assert session.fails_the_timing_check([(0.0, 0.6)])
+
+
+# Part 2 (design spec `2026-12-01-syncbox-bridges-design.md` sections 5.1 and
+# 5.6): a later clock a bridge places joins session time at its offset, and the
+# stretch between it and the clock before is a downtime, filled or a loss.
+
+# The later process's first barcode (200) is dropped, and session time's origin
+# is 101's tick, 2.0 s: clock 1's ticks 0.4 s to 2.4 s are -1.6 to 0.4 in its
+# clock seconds, and 28.4 to 30.4 in session seconds at an offset of 30.0 s.
+DEVICE = Placement(1, "device", "nidq", 30.0, 2, 0.01, 0.02)
+
+
+def _later(tmp_path):
+    return _rolled(tmp_path, *_barcodes((0.4, 200), (1.4, 201), (2.4, 202)), *_codes((2.0, 0x8002)),
+                   process=LATER_PROCESS)
+
+
+def _approx_codes(codes):
+    return [(pytest.approx(time_s), word) for time_s, word in codes]
+
+
+def test_the_inputs_a_bridge_reads_are_each_clocks_own_in_clock_seconds(tmp_path):
+    session = _later(tmp_path)
+    assert session.later_barcodes() == {1: pytest.approx({201: -0.6, 202: 0.4})}
+    assert session.clock_extents() == {0: pytest.approx((-1.0, 1.0)), 1: pytest.approx((-1.6, 0.4))}
+    assert session.clock_codes(0) == _approx_codes([(0.5, 0x8001)])
+    assert session.clock_codes(1) == _approx_codes([(0.0, 0x8002)])
+    assert session.barcode_clocks() == {101: 0, 102: 0}
+    assert session.with_bridges((DEVICE,), ()).barcode_clocks() == {101: 0, 102: 0, 201: 1, 202: 1}
+
+
+def test_a_placed_clock_joins_the_reference_and_the_codes(tmp_path):
+    session = _later(tmp_path).with_bridges((DEVICE,), ())
+    assert session.reference() == pytest.approx({101: 0.0, 102: 1.0, 201: 29.4, 202: 30.4})
+    assert session.codes() == _approx_codes([(0.5, 0x8001), (30.0, 0x8002)])
+    assert session.roles() == ["session_time", "bridged_by_device"]
+    assert (session.placement(1), session.placement(0)) == (DEVICE, None)
+    assert session.placed(0) and session.placed(1) and not session.in_session_time(1)
+    assert (session.clock_offset_s(0), session.clock_offset_s(1)) == (0.0, 30.0)
+    assert (session.seconds(400_000, 1), session.seconds(3_000_000)) == pytest.approx((28.4, 1.0))
+    task_pc = session.with_bridges((Placement(1, "task_pc", "task_pc", 30.0, 3, 2.0, 4.0),), ())
+    assert task_pc.roles() == ["session_time", "bridged_by_task_pc"]
+
+
+def test_with_no_placement_the_view_is_part_ones(tmp_path):
+    session = _later(tmp_path)
+    assert (session.placements, session.fills) == ((), ())
+    assert session.with_bridges((), ()) == session
+    assert session.reference() == {101: 0.0, 102: 1.0}
+    assert session.codes() == session.own_codes() == [(0.5, 0x8001)]
+    assert session.decoded() == decode_stream(session.codes())
+    assert session.roles() == ["session_time", "after_restart_unbridged"]
+    assert (session.gaps(), session.losses(), session.downtimes()) == ([], [], [])
+    assert not session.fails_the_timing_check([(0.0, 40.0)])
+    assert session.seconds(3_000_000) == 1.0
+    assert session.placed(0) and not session.placed(1)
+
+
+def test_the_downtime_runs_from_the_last_record_to_the_first(tmp_path):
+    (downtime,) = _later(tmp_path).with_bridges((DEVICE,), ()).downtimes()
+    assert (downtime.index, downtime.clock, downtime.start_us, downtime.stop_us) == (1, 1, 3_000_000, 400_000)
+    assert (downtime.start_s, downtime.stop_s) == pytest.approx((1.0, 28.4))
+
+
+THIRD_PROCESS = "6fa459ea-ee8a-3ca4-894e-db77e160355e"
+
+
+THIRD = Placement(2, "device", "nidq", 60.0, 2, 0.01, 0.02)
+
+
+def _three(tmp_path):
+    """`_later`'s two clocks and a third process, 0.3 s to 2.3 s on its own."""
+    _later(tmp_path)
+    _segment(tmp_path / "s" / "syncbox", "seg-002.log", 2, _barcodes((0.3, 300), (1.3, 301), (2.3, 302)),
+             process_uuid=THIRD_PROCESS)
+    return segments.read_syncbox_session(tmp_path / "s")
+
+
+def test_a_downtime_lies_between_placed_clocks_consecutive_in_clock_order(tmp_path):
+    """R6: from the earlier placed clock's last record, not session time's;
+    and a clock left unplaced between two placed ones lies inside the
+    downtime, which runs from the clock before it to the clock after."""
+    session = _three(tmp_path)
+    second, = session.with_bridges((DEVICE, THIRD), ()).downtimes()[1:]
+    assert (second.index, second.clock, second.start_us, second.stop_us) == (2, 2, 2_400_000, 300_000)
+    assert (second.start_s, second.stop_s) == pytest.approx((30.4, 58.3))
+    unplaced = Placement(1, "none", NO_DEVICE_NO_RIG, None, 0, None, None)
+    (across,) = session.with_bridges((unplaced, THIRD), ()).downtimes()
+    assert (across.index, across.clock, across.start_us, across.stop_us) == (2, 2, 3_000_000, 300_000)
+    assert (across.start_s, across.stop_s) == pytest.approx((1.0, 58.3))
+
+
+def test_a_run_across_an_unplaced_clock_fails_the_timing_check(tmp_path):
+    """The unplaced clock's words are not in session time, so a run spanning
+    it lost them: the downtime around it is a restart loss."""
+    unplaced = Placement(1, "none", NO_DEVICE_NO_RIG, None, 0, None, None)
+    session = _three(tmp_path).with_bridges((unplaced, THIRD), ())
+    assert [(loss.index, loss.cause, loss.start_s, loss.stop_s) for loss in session.losses()] == [
+        (2, "restart", pytest.approx(1.0), pytest.approx(58.3))]
+    assert session.fails_the_timing_check([(0.0, 100.0)])
+    assert not session.fails_the_timing_check([(0.0, 0.9), (59.0, 61.0)])
+
+
+def test_one_barcode_value_on_two_placed_clocks_is_refused(tmp_path):
+    """Neither reading of it is safe, so neither wins (fix round 1, M1)."""
+    session = _rolled(tmp_path, *_barcodes((0.4, 200), (1.4, 102), (2.4, 202)), process=LATER_PROCESS)
+    assert session.reference() == {101: 0.0, 102: 1.0}
+    placed = session.with_bridges((DEVICE,), ())
+    for answer in (placed.reference, placed.barcode_clocks):
+        with pytest.raises(ValueError, match="barcode 102 is on sync box clocks 0 and 1"):
+            answer()
+
+
+def test_a_fill_must_be_of_a_downtime(tmp_path):
+    """`codes()` and `decoded()` read one set of fills (fix round 1, M2): a
+    fill of a clock with no downtime is refused."""
+    session = _later(tmp_path)
+    unplaced = Placement(1, "none", NO_DEVICE_NO_RIG, None, 0, None, None)
+    for placements in ((unplaced,), ()):
+        with pytest.raises(ValueError, match="sync box clock 1 has no downtime"):
+            session.with_bridges(placements, (Fill(1, 1.0, 28.4, ((10.0, 7),), None),))
+    with pytest.raises(ValueError, match="sync box clock 2 has no downtime"):
+        session.with_bridges((DEVICE,), (Fill(2, 1.0, 28.4, None, FILL_NO_NI),))
+
+
+def test_an_unfilled_downtime_is_a_loss_the_timing_check_reads(tmp_path):
+    session = _later(tmp_path).with_bridges((DEVICE,), ())
+    loss = session.losses()[0]
+    assert (loss.index, loss.cause, loss.path, loss.gpio, loss.lost, loss.bound, loss.tick_us, loss.before_us,
+            loss.after_us, loss.why) == (1, "restart", "W", None, None, None, 400_000, 3_000_000, 400_000, None)
+    assert (loss.start_s, loss.stop_s) == pytest.approx((1.0, 28.4))
+    assert session.fails_the_timing_check([(0.0, 40.0)])
+    assert not session.fails_the_timing_check([(0.0, 0.9), (29.0, 31.0)])
+    refused = session.with_bridges((DEVICE,), (Fill(1, 1.0, 28.4, None, FILL_NO_NI),))
+    assert [(loss.cause, loss.why) for loss in refused.losses()] == [("restart", FILL_NO_NI)]
+    filled = session.with_bridges((DEVICE,), (Fill(1, 1.0, 28.4, ((10.0, 7),), None),))
+    assert filled.losses() == []
+    assert not filled.fails_the_timing_check([(0.0, 40.0)])
+    assert (10.0, 7) in filled.codes() and (10.0, 7) not in filled.own_codes()
+    assert filled.codes() == _approx_codes([(0.5, 0x8001), (10.0, 7), (30.0, 0x8002)])
+
+
+def test_a_restart_loss_comes_first_in_its_segment(tmp_path):
+    """Its desync is placed at the clock's offset, closed by the next word."""
+    session = _rolled(tmp_path, *_barcodes((0.4, 200), (1.4, 201), (2.4, 202)), _desync(1.0), *_codes((2.0, 0x8002)),
+                      process=LATER_PROCESS).with_bridges((DEVICE,), ())
+    assert [(loss.index, loss.cause, loss.start_s, loss.stop_s) for loss in session.losses()] == [
+        (1, "restart", pytest.approx(1.0), pytest.approx(28.4)),
+        (1, "desync", pytest.approx(29.0), pytest.approx(30.0))]
+
+
+def test_a_payload_cut_by_an_unfilled_downtime_fails_on_its_own_clock(tmp_path):
+    """Review Focus 4: an escape whose payload the restart cut takes none of
+    the later clock's words, which decode on their own."""
+    syncbox_dir = tmp_path / "s" / "syncbox"
+    _segment(syncbox_dir, "seg-000.log", 0, _barcodes((1.0, 100), (2.0, 101), (3.0, 102))
+             + _codes((2.6, Escape.TRIAL_NUMBER), (2.7, 5)), process_uuid=PROCESS)
+    _segment(syncbox_dir, "seg-001.log", 1, _barcodes((0.4, 200), (1.4, 201), (2.4, 202))
+             + _codes((0.5, Marker.TRIAL_START)), process_uuid=LATER_PROCESS)
+    session = segments.read_syncbox_session(tmp_path / "s").with_bridges((DEVICE,), ())
+    cut, start = session.decoded()
+    assert isinstance(cut, DecodeError) and cut.time_s == pytest.approx(0.6) and cut.time_s < 1.0
+    assert isinstance(start, SimpleEvent) and (start.code, start.time_s) == (Marker.TRIAL_START, pytest.approx(28.5))
+    filled = session.with_bridges((DEVICE,), (Fill(1, 1.0, 28.4, (), None),))
+    assert filled.decoded() == decode_stream(filled.codes())
+    assert not any(isinstance(event, SimpleEvent) for event in filled.decoded())
+
+
+def test_the_clock_decodes_a_restart_left_unfilled_one_clock_at_a_time(tmp_path, monkeypatch):
+    """`Clock.decoded` is the bridged session's decode (ruling R9), never its
+    codes decoded as one stream, which would give the later clock's
+    TRIAL_START to the cut escape as its payload. The placement is given, as
+    `bridges.bridged_session` would give it."""
+    from wl_preproc.timebase import bridges
+    from wl_preproc.timebase.clock import Clock
+
+    syncbox_dir = tmp_path / "s" / "syncbox"
+    _segment(syncbox_dir, "seg-000.log", 0, _barcodes((1.0, 100), (2.0, 101), (3.0, 102))
+             + _codes((2.6, Escape.TRIAL_NUMBER), (2.7, 5)), process_uuid=PROCESS)
+    _segment(syncbox_dir, "seg-001.log", 1, _barcodes((0.4, 200), (1.4, 201), (2.4, 202))
+             + _codes((0.5, Marker.TRIAL_START)), process_uuid=LATER_PROCESS)
+    session = segments.read_syncbox_session(tmp_path / "s").with_bridges((DEVICE,), ())
+    monkeypatch.setattr(bridges, "bridged_session", lambda session_dir: session)
+    clock = Clock(source="syncbox", session_dir=tmp_path / "s")
+    assert clock.decoded() == session.decoded() != decode_stream(clock.codes())
+    assert any(isinstance(event, SimpleEvent) and event.code == Marker.TRIAL_START for event in clock.decoded())
+
+
+def test_a_placed_segment_that_no_barcode_places_is_not_scanned(tmp_path, monkeypatch):
+    """A later process's first segment, holding only its late first frame:
+    its clock is placed, so its records are placed by its clock, and it is
+    neither a segment nor a rejection, as on session time's clock."""
+    from wl_preproc.timebase import bridges
+
+    syncbox_dir = tmp_path / "s" / "syncbox"
+    _segment(syncbox_dir, "seg-000.log", 0, _barcodes((1.0, 100), (2.0, 101), (3.0, 102)), process_uuid=PROCESS)
+    _segment(syncbox_dir, "seg-001.log", 1, _barcodes((0.4, 200)) + _codes((0.5, 0x8001)),
+             process_uuid=LATER_PROCESS)
+    _segment(syncbox_dir, "seg-002.log", 2, _barcodes((1.4, 201), (2.4, 202)), process_uuid=LATER_PROCESS)
+    session = segments.read_syncbox_session(tmp_path / "s")
+    assert (session.clocks, session.kept[1]) == ((0, 1, 1), ())
+    assert [scan.path.name for scan in segments.syncbox_scans(tmp_path / "s")] == [
+        "seg-000.log", "seg-001.log", "seg-002.log"]
+    monkeypatch.setattr(bridges, "bridged_session", lambda session_dir: session.with_bridges((DEVICE,), ()))
+    assert [scan.path.name for scan in segments.syncbox_scans(tmp_path / "s")] == ["seg-000.log", "seg-002.log"]
+
+
+def test_an_unplaced_clock_stays_waiting_and_its_records_stay_out(tmp_path):
+    unplaced = Placement(1, "none", NO_DEVICE_NO_RIG, None, 0, None, None)
+    session = _later(tmp_path).with_bridges((unplaced,), ())
+    assert session.roles() == ["session_time", "after_restart_unbridged"]
+    assert session.reference() == {101: 0.0, 102: 1.0}
+    assert session.codes() == [(0.5, 0x8001)]
+    assert (session.downtimes(), session.losses()) == ([], [])
+    assert session.placement(1) == unplaced and not session.placed(1)
+    with pytest.raises(ValueError, match="not placed"):
+        session.clock_offset_s(1)
+
+
+def test_with_no_session_time_the_placed_view_has_none_either(tmp_path):
+    """As `codes()` raises where no barcode places session time, so does the
+    decoded stream."""
+    syncbox_dir = tmp_path / "s" / "syncbox"
+    _segment(syncbox_dir, "seg-000.log", 0, _codes((0.5, 0x8001)))
+    session = segments.read_syncbox_session(tmp_path / "s")
+    for answer in (session.codes, session.decoded, session.reference, session.barcode_clocks):
+        with pytest.raises(ValueError, match="no barcodes"):
+            answer()
+    assert (session.roles(), session.losses(), session.downtimes()) == (["no_barcode"], [], [])

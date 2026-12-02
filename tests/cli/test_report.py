@@ -980,3 +980,62 @@ def test_the_unusable_shares_name_the_lost_samples_beside_blink_and_invalid():
                                   {"label": "fixation", "samples": 2}])
 
     assert shares == {"blink": 0.25, "invalid": 0.0, "lost": 0.25}
+
+
+def test_a_placed_segment_that_logged_no_barcode_says_how_its_clock_was_placed():
+    """A segment of a placed clock that logged no barcode is timed through its
+    clock's bridge, so its line gives that bridge, not "nothing in it is
+    timed". A segment of no placed clock that logged none still says so."""
+    import datetime
+
+    from wl_preproc.cli.report import _restart_line
+    from wl_preproc.timebase.segments import SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC, SEGMENT_NO_BARCODE
+
+    def row(role, through):
+        return {"session_dir": "/data/2024-01-01_02", "subject": "pico",
+                "session_datetime": datetime.datetime(2024, 1, 1, 10, 0), "file_path": "seg-003.log",
+                "follows": None, "first_barcode": None, "role": role, "bridge_through": through,
+                "bridge_pairs": 7, "bridge_residual_ms_rms": 0.01234, "bridge_residual_ms_max": 0.05678,
+                "fill": None, "restart_loss": None}
+
+    head = "- `2024-01-01_02` — `pico` @ 2024-01-01 10:00 — the sync box restarted: `seg-003.log` "
+    assert _restart_line(row(SEGMENT_BRIDGED_DEVICE, "nidq")) == (
+        head + "logged no barcode, on a clock of its own, placed on session time by the NI's barcodes over 7 "
+        "pairs, to 0.012 ms RMS and 0.057 ms at most")
+    assert _restart_line(row(SEGMENT_BRIDGED_TASK_PC, "task_pc")) == (
+        head + "logged no barcode, on a clock of its own, placed on session time by the task PC's coded moments "
+        "over 7 pairs, to 0.012 ms RMS and 0.057 ms at most")
+    assert _restart_line(row(SEGMENT_NO_BARCODE, None)) == head + "logged no barcode, so nothing in it is timed"
+
+
+def test_a_later_clocks_bridge_clause_reads_as_the_brief_gives_it():
+    """`_bridge_clause` on dicts, no database (Task 10)."""
+    from wl_preproc.cli.report import _bridge_clause
+    from wl_preproc.timebase.segments import (
+        SEGMENT_AFTER_RESTART,
+        SEGMENT_BRIDGED_DEVICE,
+        SEGMENT_BRIDGED_TASK_PC,
+    )
+
+    def row(role, through, fill=None, loss=None):
+        return {"role": role, "bridge_through": through, "bridge_pairs": 7, "bridge_residual_ms_rms": 0.01234,
+                "bridge_residual_ms_max": 0.05678, "fill": fill, "restart_loss": loss}
+
+    tail = " over 7 pairs, to 0.012 ms RMS and 0.057 ms at most"
+    assert _bridge_clause(row(SEGMENT_BRIDGED_DEVICE, "intan")) == (
+        ", placed on session time by Intan's barcodes" + tail)
+    assert _bridge_clause(row(SEGMENT_BRIDGED_DEVICE, "ohdpi")) == (
+        ", placed on session time by the eye tracker's barcodes" + tail)
+    assert _bridge_clause(row(SEGMENT_BRIDGED_TASK_PC, "task_pc")) == (
+        ", placed on session time by the task PC's coded moments" + tail)
+    fill = {"start_s": 7.0, "stop_s": 8.9981, "n_words": 3}
+    assert _bridge_clause(row(SEGMENT_BRIDGED_DEVICE, "nidq", fill=fill)).endswith(
+        "; its downtime, 7.000 s to 8.998 s, filled from the NI with 3 code words")
+    loss = {"start_s": 7.0, "stop_s": 8.9981, "why": None}
+    assert _bridge_clause(row(SEGMENT_BRIDGED_DEVICE, "nidq", loss=loss)).endswith(
+        "; its downtime, 7.000 s to 8.998 s, lost its code words")
+    loss["why"] = "no readable NI recording"
+    assert _bridge_clause(row(SEGMENT_BRIDGED_DEVICE, "nidq", loss=loss)).endswith(
+        "lost its code words: no readable NI recording")
+    assert _bridge_clause(row(SEGMENT_AFTER_RESTART, None)) == ", and no bridge placed it"
+    assert _bridge_clause(row(SEGMENT_AFTER_RESTART, "why not")) == ", and no bridge placed it: why not"

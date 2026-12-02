@@ -63,21 +63,27 @@ def write_syncbox_log(
 
 def write_syncbox_segments(directory: Path, recipe: SessionRecipe, truth: GroundTruth) -> list[Path]:
     """The session's segments, named as the box names them (`seg-000.log`):
-    one; or, for `recipe.syncbox_restart`, the second written by a new process
-    on a clock that starts again, without what the box missed while down; or,
-    for `recipe.syncbox_roll`, the second written by the same process on the
+    one; or, for each of `recipe.syncbox_restarts`, one more written by a new
+    process on a clock that starts again, from its resume to the next
+    restart, without what the box missed while down; or, for
+    `recipe.syncbox_roll`, the second written by the same process on the
     same clock, from the end of its gap. Never drifted: session time is the
     box's own timeline."""
     first = directory / segment_name(0)
     second = directory / segment_name(1)
-    restart, roll = recipe.syncbox_restart, recipe.syncbox_roll
-    if restart is not None:
-        resumed_s = restart.at_s + restart.gap_s
-        _write_segment(first, recipe, truth, index=0, since_s=None, until_s=restart.at_s, origin_s=0.0,
+    restarts, roll = recipe.syncbox_restarts, recipe.syncbox_roll
+    if restarts:
+        _write_segment(first, recipe, truth, index=0, since_s=None, until_s=restarts[0].at_s, origin_s=0.0,
                        pre_roll_s=SYNCBOX_PRE_ROLL_S, drift_ppm=0.0, process=0)
-        _write_segment(second, recipe, truth, index=1, since_s=resumed_s, until_s=None, origin_s=resumed_s,
-                       pre_roll_s=SYNCBOX_RESTART_PRE_ROLL_S, drift_ppm=0.0, process=1)
-        return [first, second]
+        paths = [first]
+        for k, restart in enumerate(restarts, start=1):
+            resumed_s = restart.at_s + restart.gap_s
+            following = restarts[k].at_s if k < len(restarts) else None
+            path = directory / segment_name(k)
+            _write_segment(path, recipe, truth, index=k, since_s=resumed_s, until_s=following, origin_s=resumed_s,
+                           pre_roll_s=SYNCBOX_RESTART_PRE_ROLL_S, drift_ppm=0.0, process=k)
+            paths.append(path)
+        return paths
     if roll is not None:
         _write_segment(first, recipe, truth, index=0, since_s=None, until_s=roll.at_s, origin_s=0.0,
                        pre_roll_s=SYNCBOX_PRE_ROLL_S, drift_ppm=0.0, process=0)

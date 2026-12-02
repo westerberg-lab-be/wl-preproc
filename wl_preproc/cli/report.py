@@ -20,7 +20,19 @@ from wl_sync.clock import BARCODE_EPOCH
 from wl_preproc.cli.doctor import scratch_headroom
 from wl_preproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE, UNSTATED_GEOMETRY
 from wl_preproc.schema import DEFAULT_PREFIX
-from wl_preproc.timebase.segments import ONE_RATE_TIMEBASES, SPLIT_CLOCK_PPM
+from wl_preproc.timebase.bridges import BRIDGE_SOURCES
+from wl_preproc.timebase.segments import (
+    ONE_RATE_TIMEBASES,
+    SEGMENT_BRIDGED_DEVICE,
+    SEGMENT_BRIDGED_TASK_PC,
+    SEGMENT_SESSION_TIME,
+    SPLIT_CLOCK_PPM,
+)
+
+#: The roles of a sync box segment placed in session time: session time's
+#: own clock's, and a clock a bridge placed (design spec
+#: `2026-12-01-syncbox-bridges-design.md` section 5.1).
+_PLACED_ROLES = (SEGMENT_SESSION_TIME, SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC)
 
 # Ingested is windowed to 24 h because "what landed since yesterday's report"
 # is the question that section answers. Quarantine is not the same question and
@@ -1468,7 +1480,7 @@ def _syncbox_losses(ingested_keys: set, prefix: str = DEFAULT_PREFIX) -> list[di
     from the first one's start to the last one's end. Their counts are not
     added, as wl-sync's counts do not add across records."""
     from wl_preproc.schema import ingest, timebase
-    from wl_preproc.timebase.segments import SEGMENT_SESSION_TIME, timing_check_fails
+    from wl_preproc.timebase.segments import timing_check_fails
 
     timebase.activate(prefix=prefix)
     if not ingested_keys:
@@ -1485,7 +1497,7 @@ def _syncbox_losses(ingested_keys: set, prefix: str = DEFAULT_PREFIX) -> list[di
         if session not in runs:
             runs[session] = timebase.measured_runs({"subject": row["subject"],
                                                     "session_datetime": row["session_datetime"]})
-        fails = row["role"] == SEGMENT_SESSION_TIME and timing_check_fails(
+        fails = row["role"] in _PLACED_ROLES and timing_check_fails(
             row["path"], row["cause"], row["start_s"], row["stop_s"], runs[session])
         if row["path"] == "E":
             line = (session, row["segment_index"], row["gpio"], row["cause"])
@@ -1505,6 +1517,9 @@ def _loss_line(row: dict) -> str:
     in session time, and what it did to the session."""
     if row["cause"] == "gap":
         what = "the box recorded elsewhere, and the code words of that stretch are not in this folder"
+    elif row["cause"] == "restart":
+        what = ("the box was down, and its code words of that stretch are lost"
+                + (f" ({row['why']})" if row.get("why") else ""))
     elif row["records"] > 1:
         line = "" if row["gpio"] is None else f" on GPIO{row['gpio']}"
         what = f"{row['records']} records of edges lost{line} ({row['cause']})"
@@ -1513,7 +1528,7 @@ def _loss_line(row: dict) -> str:
         kind = "code word" if row["path"] == "W" else "edge"
         line = "" if row["gpio"] is None else f" on GPIO{row['gpio']}"
         what = f"{amount} {kind}{'' if row['lost'] == 1 else 's'} lost{line} ({row['cause']})"
-    if row["role"] != "session_time":
+    if row["role"] not in _PLACED_ROLES:
         when = "on a clock of its own"
     elif row["start_s"] is None and row["stop_s"] is None:
         when = "at no known time"
@@ -1543,19 +1558,20 @@ def _syncbox_header_statement(prefix: str = DEFAULT_PREFIX) -> str | None:
 
 def _split_clocks(ingested_keys: set, prefix: str = DEFAULT_PREFIX) -> list[dict]:
     """Each session ingested in the last 24 h whose code words came from a
-    clock not known to share one rate with its barcodes: session time's
-    segments naming a `timebase` other than `ONE_RATE_TIMEBASES`, or none.
+    clock not known to share one rate with its barcodes: its placed segments,
+    of session time's clock or of one a bridge placed (`_PLACED_ROLES`),
+    naming a `timebase` other than `ONE_RATE_TIMEBASES`, or none.
     With the most its code words can have drifted from its barcodes at
     `SPLIT_CLOCK_PPM`, its latest code word's tick being the time since its
     process's capture began (wl-sync's box clock reads 0 then). Recorded and
     reported, never corrected (design spec
     `2026-11-04-syncbox-header-design.md` section 7, decision 6)."""
     from wl_preproc.schema import ingest, timebase
-    from wl_preproc.timebase.segments import SEGMENT_SESSION_TIME
 
     timebase.activate(prefix=prefix)
     sessions: dict = {}
-    for row in ((timebase.SyncBoxSegment & {"role": SEGMENT_SESSION_TIME}) * ingest.Ingestion.proj("session_dir")
+    for row in ((timebase.SyncBoxSegment & [{"role": role} for role in _PLACED_ROLES])
+                * ingest.Ingestion.proj("session_dir")
                 ).to_dicts(order_by=["subject", "session_datetime", "segment_index"]):
         key = (row["subject"], row["session_datetime"])
         if key not in ingested_keys or row["timebase"] in ONE_RATE_TIMEBASES:
@@ -1675,18 +1691,73 @@ def _syncbox_restarts(prefix: str = DEFAULT_PREFIX) -> list[dict]:
     folder: each came from a restart of the box, or contradicted its process's
     one clock and is read as one (`timebase.SyncBoxSegment`; design specs
     `2026-10-22-syncbox-records-and-segments-design.md` sections 4 and 6 and
-    `2026-11-04-syncbox-header-design.md` section 4), whether it waits for a
-    bridge or logged no barcode, as a box that
-    crash-looped does. Live, as the reclamation list is: a segment part 2
-    bridges changes role and leaves it. Not part of `Readings`, for
+    `2026-11-04-syncbox-header-design.md` section 4), whether a bridge placed
+    its clock, none did, or it logged no barcode, as a box that crash-looped
+    does (design spec `2026-12-01-syncbox-bridges-design.md` section 5.5).
+    Live, as the reclamation list is. Not part of `Readings`, for
     `_eye_rows`' reason: only `wlpp report` pays for it."""
     from wl_preproc.schema import ingest, timebase
     from wl_preproc.timebase.segments import SEGMENT_AFTER_RESTART, SEGMENT_NO_BARCODE
 
     timebase.activate(prefix=prefix)
-    rows = (timebase.SyncBoxSegment & [{"role": SEGMENT_AFTER_RESTART}, {"role": SEGMENT_NO_BARCODE}]) * \
-        ingest.Ingestion.proj("session_dir")
-    return rows.to_dicts(order_by=["subject", "session_datetime", "segment_index"])
+    roles = (SEGMENT_AFTER_RESTART, SEGMENT_NO_BARCODE, SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC)
+    rows = (timebase.SyncBoxSegment & [{"role": role} for role in roles]) * ingest.Ingestion.proj("session_dir")
+    out = rows.to_dicts(order_by=["subject", "session_datetime", "segment_index"])
+    # A downtime belongs to its later clock's first segment (ruling R6), so
+    # its fill or restart loss joins that row alone (ruling R18).
+    sessions = [{"subject": row["subject"], "session_datetime": row["session_datetime"]} for row in out]
+    fills = {(row["subject"], row["session_datetime"], row["segment_index"]): row
+             for row in (timebase.SyncBoxSegment.Fill & sessions).to_dicts()} if sessions else {}
+    lost = {(row["subject"], row["session_datetime"], row["segment_index"]): row
+            for row in (timebase.SyncBoxSegment.Loss & sessions & {"cause": "restart"}).to_dicts()} if sessions else {}
+    for row in out:
+        at = (row["subject"], row["session_datetime"], row["segment_index"])
+        row["fill"], row["restart_loss"] = fills.get(at), lost.get(at)
+    return out
+
+
+def _bridge_clause(row: dict) -> str:
+    """What the daily report says of a later clock's placement, after its
+    head: which bridge placed it and how well, or why none did, then its
+    downtime where this segment is its clock's first (design spec
+    `2026-12-01-syncbox-bridges-design.md` section 5.5, rulings R6 and R18)."""
+    if row["role"] in (SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC):
+        clause = (f", placed on session time by {BRIDGE_SOURCES.get(row['bridge_through'], row['bridge_through'])} "
+                  f"over {row['bridge_pairs']} pairs, to {row['bridge_residual_ms_rms']:.3f} ms RMS and "
+                  f"{row['bridge_residual_ms_max']:.3f} ms at most")
+    else:
+        clause = ", and no bridge placed it" + (f": {row['bridge_through']}" if row.get("bridge_through") else "")
+    if row.get("fill") is not None:
+        fill = row["fill"]
+        clause += (f"; its downtime, {fill['start_s']:.3f} s to {fill['stop_s']:.3f} s, filled from the NI with "
+                   f"{fill['n_words']} code words")
+    elif row.get("restart_loss") is not None:
+        loss = row["restart_loss"]
+        clause += (f"; its downtime, {loss['start_s']:.3f} s to {loss['stop_s']:.3f} s, lost its code words"
+                   + (f": {loss['why']}" if loss["why"] else ""))
+    return clause
+
+
+def _restart_line(row: dict) -> str:
+    """The daily report's line for one segment after a sync box restart.
+
+    A segment of a placed clock is timed through its clock's bridge whether
+    or not it logged a barcode itself, so its line gives that bridge either
+    way. Only a segment of no placed clock that logged none is untimed."""
+    head = (
+        f"- `{Path(row['session_dir']).name}` — `{row['subject']}` @ {row['session_datetime']:%Y-%m-%d %H:%M} — "
+        + (f"the sync box's `{row['file_path']}` names the process of an earlier segment, but "
+           f"{row['follows'].split(': ', 1)[1]}, so it is read as after a restart: "
+           if (row.get("follows") or "").startswith("contradiction") else
+           f"the sync box restarted: `{row['file_path']}` ")
+    )
+    if row["first_barcode"] is not None:
+        return (head + f"resumed at barcode {row['first_barcode']} "
+                f"({BARCODE_EPOCH + datetime.timedelta(seconds=row['first_barcode']):%Y-%m-%d %H:%M:%S} UTC by "
+                "the box's clock), on a clock of its own" + _bridge_clause(row))
+    if row["role"] in (SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC):
+        return head + "logged no barcode, on a clock of its own" + _bridge_clause(row)
+    return head + "logged no barcode, so nothing in it is timed"
 
 
 def build_report(
@@ -1792,18 +1863,7 @@ def build_report(
 
     restarts = _syncbox_restarts(prefix)
     lines += ["", f"## Sync box restarts — {len(restarts)}", ""]
-    lines += [
-        f"- `{Path(row['session_dir']).name}` — `{row['subject']}` @ {row['session_datetime']:%Y-%m-%d %H:%M} — "
-        + (f"the sync box's `{row['file_path']}` names the process of an earlier segment, but "
-           f"{row['follows'].split(': ', 1)[1]}, so it is read as after a restart: "
-           if (row.get("follows") or "").startswith("contradiction") else
-           f"the sync box restarted: `{row['file_path']}` ")
-        + (f"resumed at barcode {row['first_barcode']} "
-           f"({BARCODE_EPOCH + datetime.timedelta(seconds=row['first_barcode']):%Y-%m-%d %H:%M:%S} UTC by the "
-           "box's clock), on a clock of its own, and its records wait for a bridge"
-           if row["first_barcode"] is not None else "logged no barcode, so nothing in it is timed")
-        for row in restarts
-    ] or ["- none"]
+    lines += [_restart_line(row) for row in restarts] or ["- none"]
 
     # Design spec `2026-11-04-syncbox-header-design.md` sections 6 and 7.
     recent = {(row["subject"], row["session_datetime"]) for row in readings.ingested}

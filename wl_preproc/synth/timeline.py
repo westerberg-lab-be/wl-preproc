@@ -98,13 +98,13 @@ def build_timeline(recipe: SessionRecipe) -> GroundTruth:
     barcodes: list[tuple[int, float]] = []
     time_s = 0.0
     value = 1_000_000
-    restart, roll = recipe.syncbox_restart, recipe.syncbox_roll
+    restarts, roll = recipe.syncbox_restarts, recipe.syncbox_roll
     # Without the sync box no device carries a barcode: the NI keeps time.
     while "syncbox" in recipe.systems and time_s < recipe.duration_s:
         # A box that is down emits nothing; its count of seconds runs on. A
         # roll in place places the frame grid again, and the first frame due
         # after it is never emitted (wl-sync's "+1 or +2").
-        down = restart is not None and restart.at_s <= time_s < restart.at_s + restart.gap_s
+        down = any(restart.at_s <= time_s < restart.at_s + restart.gap_s for restart in restarts)
         skipped = roll is not None and roll.gap_s == 0 and roll.at_s <= time_s < roll.at_s + BARCODE_INTERVAL_S
         stopped = recipe.syncbox_stop_s is not None and time_s >= recipe.syncbox_stop_s
         if not down and not skipped and not stopped:
