@@ -174,6 +174,17 @@ class SessionClock(dj.Imported):
             return choose_landed(Path(session_dir), key["subject"], landed_without, already_timed), None, inputs
         except NoClock as error:
             return None, refusal_reason(error, Path(session_dir)), inputs
+        except Exception as error:  # noqa: BLE001 -- the older minors' b13
+            # Any other error used to escape, park the job, and leave the
+            # events stage saying "not recorded yet" on every pass. It is a
+            # refusal for these inputs, said by its type, and its traceback is
+            # logged; the choice is made again when an input changes.
+            import logging
+
+            from wl_preproc.timebase.clock import clipped
+
+            logging.getLogger(__name__).warning("%s: choosing its clock failed", session_dir, exc_info=True)
+            return None, clipped(f"choosing its clock failed: {type(error).__name__}: {error}"), inputs
 
     def make_insert(self, key: dict, choice, reason: str | None, inputs: str) -> None:
         """The clock, its refusal cleared; or, where none can time it, its

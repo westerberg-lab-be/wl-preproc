@@ -130,15 +130,29 @@ def reaching_reason(unheld_sentence: str, *, has_rig_record: bool) -> str:
 _GATE_TRIGGER = re.compile(r"_g(\d+)_t(\d+)\.nidq\.bin$")
 
 
+def _created(path: Path) -> tuple:
+    """A file's `fileCreateTime`, as a sort key: by time where its `.meta`
+    says, after every one that does where it does not or cannot be read."""
+    try:
+        created = read_nidq_meta(path.with_suffix(".meta")).file_created
+    except (OSError, ValueError):
+        created = None
+    return (0, created) if created is not None else (1, datetime.datetime.min)
+
+
 def _gate_and_trigger(path: Path) -> tuple:
+    # Within one gate and trigger, two runs' files order by their creation
+    # time, then name (the older minors' b15): a name is no time order.
     found = _GATE_TRIGGER.search(path.name)
-    return (0, 0, 0, path.name) if found is None else (1, int(found[1]), int(found[2]), path.name)
+    if found is None:
+        return (0, 0, 0, *_created(path), path.name)
+    return (1, int(found[1]), int(found[2]), *_created(path), path.name)
 
 
 def nidq_files(session_dir: Path) -> list[Path]:
     """The session's NI recordings, in the order SpikeGLX wrote them: by gate,
     then trigger, as integers (text order puts `g10` before `g2`), a name
-    without them first, then by name. Never by `core.Segment`'s key, the
+    without them first, then by `fileCreateTime`, then by name. Never by `core.Segment`'s key, the
     file's path, which is no time order."""
     return sorted(find_recordings("spikeglx", session_dir / "spikeglx"), key=_gate_and_trigger)
 
@@ -364,7 +378,10 @@ def ni_reference_from(started_at: datetime.datetime, rig_at_zero: float | None,
     if rig_at_zero is not None:
         offered.append(("rig_clock", datetime.datetime.fromtimestamp(rig_at_zero, tz=datetime.timezone.utc)))
     if file_created is not None:
-        offered.append(("nidq_meta", file_created.astimezone(datetime.timezone.utc)))
+        # A local time in the hour a fall-back repeats reads two ways; take the
+        # one nearer the manifest (the older minors' b12), not always fold 0.
+        readings = {file_created.replace(fold=fold).astimezone(datetime.timezone.utc) for fold in (0, 1)}
+        offered.append(("nidq_meta", min(readings, key=lambda time: abs((started_at - time).total_seconds()))))
     for source, time in offered:
         difference = (started_at - time).total_seconds()
         if abs(difference) <= CLOCK_DISAGREEMENT_S:

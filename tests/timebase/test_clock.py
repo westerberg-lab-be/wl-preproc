@@ -639,3 +639,59 @@ def test_the_nis_covered_span_decodes_only_its_first_file(tmp_path, monkeypatch)
     assert span is not None
     assert extracted == [first]
     assert clock._ni_barcodes.cache_info().maxsize >= 256
+
+
+def test_an_ambiguous_creation_time_takes_the_fold_nearer_the_manifest():
+    """The older minors' b12: a `fileCreateTime` in the hour a fall-back
+    repeats reads two ways an hour apart; the one nearer the manifest's
+    `started_at` is the NI's, not always the first."""
+    import zoneinfo
+
+    from wl_preproc.timebase.clock import ni_reference_from
+
+    zone = zoneinfo.ZoneInfo("America/New_York")
+    created = datetime.datetime(2026, 11, 1, 1, 30, tzinfo=zone)  # fold 0: 05:30 UTC; fold 1: 06:30 UTC
+    started = datetime.datetime(2026, 11, 1, 6, 30, 20, tzinfo=datetime.UTC)
+    reference = ni_reference_from(started, None, created)
+    assert reference["source"] == "nidq_meta"
+    assert reference["reference_time"] == datetime.datetime(2026, 11, 1, 6, 30, tzinfo=datetime.UTC)
+    earlier = ni_reference_from(datetime.datetime(2026, 11, 1, 5, 30, 20, tzinfo=datetime.UTC), None, created)
+    assert earlier["reference_time"] == datetime.datetime(2026, 11, 1, 5, 30, tzinfo=datetime.UTC)
+
+
+def test_ni_files_of_one_gate_and_trigger_are_in_the_order_they_were_created(ni_session, tmp_path):
+    """The older minors' b15: two runs whose files both end `_g0_t0` sort by
+    name today, `a_` before `b_`, whatever order they were recorded in; their
+    `fileCreateTime` orders them, the name only where neither says."""
+    from wl_preproc.timebase.clock import nidq_files
+
+    template = nidq_files(ni_session)[0].with_suffix(".meta").read_text().splitlines()
+    folder = tmp_path / "s" / "spikeglx"
+    folder.mkdir(parents=True)
+    for name, created in (("a_g0_t0", "2027-03-14T10:05:00"), ("b_g0_t0", "2027-03-14T10:00:00")):
+        (folder / f"{name}.nidq.bin").write_bytes(b"")
+        (folder / f"{name}.nidq.meta").write_text("".join(
+            (f"fileCreateTime={created}" if line.startswith("fileCreateTime=") else line) + "\n" for line in template))
+    assert [path.name for path in nidq_files(tmp_path / "s")] == ["b_g0_t0.nidq.bin", "a_g0_t0.nidq.bin"]
+
+
+def test_an_error_choosing_a_clock_is_a_recorded_refusal(monkeypatch, caplog):
+    """The older minors' b13: an error other than NoClock while choosing the
+    clock used to escape, park the job, and leave the events stage saying
+    'not recorded yet' on every pass; it is a refusal naming the error, for
+    these inputs, and a WARNING with the traceback."""
+    import logging
+
+    from wl_preproc.schema import timebase
+    from wl_preproc.timebase import clock
+
+    def broken(*args, **kwargs):
+        raise KeyError("niSampRate")
+
+    monkeypatch.setattr(clock, "choose_landed", broken)
+    key = {"subject": "pico", "session_datetime": None}
+    with caplog.at_level(logging.WARNING):
+        choice, reason, inputs = timebase.SessionClock.make_compute(None, key, "/nowhere", {}, False, "digest", None)
+    assert choice is None and inputs == "digest"
+    assert reason.startswith("choosing its clock failed: KeyError")
+    assert any(record.exc_info for record in caplog.records if record.levelno == logging.WARNING)

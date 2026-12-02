@@ -452,3 +452,18 @@ def test_the_stored_stretches_are_cut_at_a_whole_stretch():
     assert all(part.endswith(" s") for part in shown.split(", "))
     assert int(more.split()[0]) + len(shown.split(", ")) == 40
     assert stretches_text(stretches[:2], limit=255) == "100.0-110.0 s, 120.0-130.0 s"
+
+
+def test_a_peak_at_the_bands_edge_is_kept_only_where_it_is_a_local_maximum():
+    """The older minors' b26: at the band's edge the highest correlation can
+    be the shoulder of a peak beyond the band, a pair up to 50 ms off that
+    spends the drop budget; it is no peak unless it tops its neighbour
+    outside the band too."""
+    from wl_preproc.timebase.analog_copy import _band_peak
+
+    rising = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.9])  # the true peak lies beyond the band's last index
+    assert _band_peak(rising, 1, 5) is None
+    inner = np.array([0.1, 0.2, 0.9, 0.4, 0.3, 0.2, 0.1])
+    assert _band_peak(inner, 1, 5) == 2
+    edge_top = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.9, 0.2])  # at the edge and above its outside neighbour
+    assert _band_peak(edge_top, 1, 5) == 5

@@ -427,6 +427,19 @@ class _Reference:
         return at_rail > _MAX_MISSING_FRACTION * self.n
 
 
+def _band_peak(correlation: np.ndarray, first: int, last: int) -> int | None:
+    """The highest correlation in `[first, last]`, or None where it sits at
+    the band's edge below its neighbour outside the band: the shoulder of a
+    peak beyond it, a pair up to 50 ms off (the older minors' b26).
+    `correlation` reaches past the band on both sides."""
+    peak = first + int(np.argmax(correlation[first : last + 1]))
+    if peak == first and peak > 0 and correlation[peak - 1] > correlation[peak]:
+        return None
+    if peak == last and peak + 1 < len(correlation) and correlation[peak + 1] > correlation[peak]:
+        return None
+    return peak
+
+
 class _Walk:
     """One family's search along one channel: the anchor, then the walk."""
 
@@ -476,8 +489,8 @@ class _Walk:
         if first > last:
             return None
         correlation = ref.local_correlations(window, lo, hi)
-        peak = first - lo + int(np.argmax(correlation[first - lo : last - lo + 1]))
-        if not _distinct(correlation, peak, ref.exclusion):
+        peak = _band_peak(correlation, first - lo, last - lo)
+        if peak is None or not _distinct(correlation, peak, ref.exclusion):
             return None
         return self._hit(window, correlation, lo, peak)
 
