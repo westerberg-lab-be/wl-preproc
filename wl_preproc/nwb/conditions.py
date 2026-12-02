@@ -55,6 +55,15 @@ def join(trials: list[dict], record: RigRecord | None) -> tuple[dict[int, RigTri
     unmatched = len(trials) - len(matched)
     if unmatched:
         notes.append(f"{unmatched} trial(s) have no single line in the rig record")
+    # A line no trial of the recording has is dropped; one that realized a
+    # luminance takes that `color_realized` with it (the older minors' b7).
+    ids = {trial["trial_id"] for trial in trials}
+    unjoined = [line for number, line in by_number.items() if number not in ids]
+    if unjoined:
+        realized = sum(line.color_realized is not None for line in unjoined)
+        notes.append(f"{len(unjoined)} line(s) of the rig record join no trial of the recording, so nothing they "
+                     "carry is published" + (f"; {realized} of them realized a color set's luminance "
+                     "(color_realized), which later trials at that luminance no longer show" if realized else ""))
     return matched, notes
 
 
