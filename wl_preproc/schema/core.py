@@ -577,7 +577,7 @@ class Segment(dj.Computed):
     start_s      : double
     end_s        : double
     n_samples    : bigint
-    first_sample : bigint  # this segment's first sample index in NATIVE time
+    first_sample : bigint  # this segment's first eye row (an eye sample index), as the NWB text says
     offset_s     : double  # session_s = native_s / timebase.scale + offset_s
     residual_us  : double  # RMS about this segment's own offset
     n_barcodes   : int unsigned

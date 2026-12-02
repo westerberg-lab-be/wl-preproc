@@ -152,7 +152,8 @@ def _built_with_nickname(activation, tmp_path_factory, nickname):
 def test_the_file_states_the_animals_nickname(activation, tmp_path_factory):
     nickname, text = _built_with_nickname(activation, tmp_path_factory, "Pico")
     assert text == ("Nickname Pico, as wl.works' record gives it. "
-                    "As wl.works' job request stated it (design spec section 9).")
+                    "Species, sex and date of birth as wl.works' job requests last stated them (design spec "
+                    "section 9); one no request stated is unknown here: sex U, no species, no date of birth.")
     assert nickname == "Pico"
 
 
@@ -160,7 +161,8 @@ def test_the_file_states_the_animals_nickname(activation, tmp_path_factory):
 def test_a_stub_nickname_is_not_stated(activation, tmp_path_factory, stored):
     """No nickname sent, or one equal to the subject id (the landing stub)."""
     nickname, text = _built_with_nickname(activation, tmp_path_factory, stored)
-    assert text == "As wl.works' job request stated it (design spec section 9)."
+    assert text == ("Species, sex and date of birth as wl.works' job requests last stated them (design spec "
+                    "section 9); one no request stated is unknown here: sex U, no species, no date of birth.")
     assert nickname is None
 
 

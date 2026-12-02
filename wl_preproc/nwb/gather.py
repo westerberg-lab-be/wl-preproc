@@ -637,8 +637,8 @@ def _copy_notes(session_key: dict) -> list[str]:
             f"'{copy['signal']}', {copy['n_pairs']} pairs: ")
     lag_ms = f"{copy['lag_s'] * 1e3:.2f} ms"
     if not copy["lag_measured"]:
-        note += ("lag 0 s, unmeasured, so its time may be off by the eye tracker's output latency, of the order of "
-                 "4-5 ms")
+        note += ("lag 0 s, unmeasured, so its time may be off by the eye tracker's output latency and the copy's "
+                 "filter, about 7 ms in all on the synthetic copy, until hardware check 17 measures it")
     elif copy["lag_source_datetime"] == session_key["session_datetime"]:
         note += f"lag {lag_ms}, measured in this session"
         if copy["n_barcodes_matched"]:
@@ -818,7 +818,7 @@ def _electrodes(config_hash: str, probe_type: str) -> list[dict]:
 
 
 def _probe(serial: str, probe_type: str | None, insertion_number: int | None, report: dict | None,
-           electrodes: list[dict], session_key: dict) -> dict:
+           electrodes: list[dict], session_key: dict, named_by: str = "meta") -> dict:
     """One probe's entry: what the recording says, the insertion its
     montage places it at, and what wl.works' report of that insertion adds.
     The label is the latest assignment, else the aim, else `unknown` (the
@@ -838,6 +838,9 @@ def _probe(serial: str, probe_type: str | None, insertion_number: int | None, re
     area_from = "assignment" if assignment else "target" if target else "unknown"
     return {
         "serial": serial,
+        # Who named the serial: a SpikeGLX file's `.meta`, or, for an Intan
+        # probe no header names, wl.works' report (the older minors' a27).
+        "named_by": named_by,
         "probe_type": probe_type,
         "insertion_number": insertion_number,
         "trajectory_id": None if report is None else report["trajectory_id"],
@@ -958,7 +961,8 @@ def _probes(key: dict, session_key: dict, run_rows: list[dict], stored) -> tuple
         if intan:
             notes.append(f"probe {serial} (insertion {number}) is listed from wl.works' report alone: no SpikeGLX "
                          "recording names it, and an Intan (RHS) header does not name its probe")
-            probes.append(_probe(serial, None, number, reports.get((serial, number)), [], session_key))
+            probes.append(_probe(serial, None, number, reports.get((serial, number)), [], session_key,
+                                 named_by="report"))
         else:
             notes.append(f"insertion {number} names probe {serial}, which no recording in this session names, so "
                          "the report is not joined")

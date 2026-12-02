@@ -603,6 +603,27 @@ def test_a_nickname_is_stored_and_kept_when_absent(landed_session, prefix):
     assert (pipeline.subject.Subject & {"subject": subject}).fetch1("subject_nickname") == "Pico"
 
 
+def test_a_known_sex_is_kept_when_a_later_request_does_not_state_one(landed_session, prefix):
+    """The older minors' b43: `sex` defaults to 'U' in the request, so a
+    request carrying other details but no sex used to write 'U' over a known
+    one. Only a sex the request states is written; an explicit 'U' still is."""
+    from wl_preproc.responder.jobs import accept
+    from wl_preproc.schema import pipeline
+
+    subject = "jbsex01"
+    naive_dt = datetime.datetime(2027, 5, 12, 9, 0)
+    landed_session(subject, naive_dt, montages=[_M0])
+    moment = naive_dt.replace(tzinfo=datetime.UTC)
+    accept(_request(subject=subject, session_datetime=moment, idempotency_key="jbsex01-k1",
+                    subject_details={"sex": "F"}), prefix=prefix)
+    accept(_request(subject=subject, session_datetime=moment, idempotency_key="jbsex01-k2",
+                    subject_details={"nickname": "Pico"}), prefix=prefix)
+    assert (pipeline.subject.Subject & {"subject": subject}).fetch1("sex") == "F"
+    accept(_request(subject=subject, session_datetime=moment, idempotency_key="jbsex01-k3",
+                    subject_details={"sex": "U"}), prefix=prefix)
+    assert (pipeline.subject.Subject & {"subject": subject}).fetch1("sex") == "U"
+
+
 def test_a_request_without_details_leaves_the_subject_alone(landed_session, prefix):
     """They are optional: a request that does not carry them changes nothing
     about the subject."""

@@ -638,12 +638,18 @@ def _record_subject_details(subject: str, details) -> None:
         return
     from wl_preproc.schema import pipeline
 
-    row = {"subject": subject, "sex": details.sex}
+    # `sex` defaults to 'U' in the request, so only one the request states is
+    # written: a request carrying other details must not erase a known sex
+    # (the older minors' b43). An explicit 'U' is written, as the ELN says it.
+    row = {"subject": subject}
+    if "sex" in details.model_fields_set:
+        row["sex"] = details.sex
     if details.date_of_birth is not None:
         row["subject_birth_date"] = details.date_of_birth
     if details.nickname is not None:
         row["subject_nickname"] = details.nickname
-    pipeline.subject.Subject.update1(row)
+    if len(row) > 1:
+        pipeline.subject.Subject.update1(row)
     if details.species is not None:
         pipeline.subject.Species.insert1({"species": details.species}, skip_duplicates=True)
         pipeline.subject.Subject.Species.insert1(

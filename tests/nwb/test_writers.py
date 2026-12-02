@@ -526,6 +526,37 @@ def test_a_probe_the_recording_does_not_name_has_no_model(tmp_path):
         assert nwb.electrodes is None  # no geometry, so no electrode table at all
 
 
+def test_each_probe_says_who_named_it_and_the_sites_positions_their_unit(tmp_path):
+    """The older minors' a27 and a28: a probe its .meta names without a part
+    number is the .meta's, not wl.works' report's, and rel_x and rel_y are
+    micrometres."""
+    from wl_preproc.nwb.probes import add_probes
+
+    site = {"x": 16.0, "y": 20.0, "shank": 0, "electrode": 0}
+    meta_only = _probe("18194824", probe_type=None, named_by="meta", electrodes=[site])
+    reported = _probe("R-7", probe_type=None, insertion_number=3, named_by="report")
+    _path, io, nwb = _write(tmp_path, lambda nwb: add_probes(nwb, [meta_only, reported]))
+    with io:
+        assert nwb.devices["probe-18194824"].description == (
+            "The probe the recording's .meta names, serial 18194824; the .meta names no part number, so its type "
+            "is unknown.")
+        assert nwb.devices["probe-R-7"].description.startswith("Probe R-7, as wl.works' report names it")
+        assert "micrometres" in nwb.electrodes["rel_x"].description
+        assert "micrometres" in nwb.electrodes["rel_y"].description
+
+
+def test_a_validity_stretch_says_a_lost_one_is_carried(tmp_path):
+    """The older minors' a7: `lost` is a validity label, carried, not withheld."""
+    from wl_preproc.nwb.eye import add_eye_tables
+
+    validity = {"left": [(3.0, 3.2, "lost")], "right": []}
+    _path, io, nwb = _write(tmp_path, lambda nwb: add_eye_tables(nwb, [], validity, {"left": [], "right": []}))
+    with io:
+        table = nwb.processing["behavior"]["eye_validity_left"]
+        assert "a lost one is carried, not withheld" in table.description
+        assert table["label"].description == "blink, invalid or lost."
+
+
 @pytest.mark.parametrize("source, words", [
     ("histology", "assigned by histology: V4v"), ("functional_mapping", "assigned by functional mapping: V4v"),
     ("waveform_depth", "assigned by waveform depth: V4v"), ("structural_imaging", "assigned by structural imaging: V4v"),
