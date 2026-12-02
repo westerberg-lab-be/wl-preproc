@@ -814,6 +814,25 @@ def test_lost_positions_are_filled_along_frame_time_and_a_dropped_frames_neighbo
 
 
 
+
+def test_a_dropped_frames_neighbour_whose_position_is_not_a_number_is_filled():
+    """The older minors' b1: `keep` keeps a measured position across a dropped
+    frame, but a neighbour whose position is NaN is no measurement, so it is
+    filled like any lost sample and every detector reads finite gaze."""
+    from wl_preproc.eye.detect.validity import fill_lost, frame_numbers, rows_across_gaps
+    from wl_preproc.eye.ohdpi import FrameGap
+
+    gaze = np.column_stack([np.arange(20, dtype=float), np.zeros(20)])
+    gaze[13] = np.nan
+    gaps = (FrameGap(row=13, n_missing=2),)
+    offered = np.full(20, None, dtype=object)
+    offered[[12, 13, 14, 15]] = Label.LOST
+
+    filled = fill_lost(gaze, offered, frame_numbers(20, gaps), rows_across_gaps(20, gaps))
+
+    assert np.isfinite(filled).all()
+    assert filled[12, 0] == 12.0 and filled[14, 0] == 14.0
+
 # Design spec `2026-11-06-eye-lost-data-and-region-design.md` section 7: the
 # screen region is each session's visible field plus a margin, on each axis;
 # a session that recorded no field keeps the placeholder.

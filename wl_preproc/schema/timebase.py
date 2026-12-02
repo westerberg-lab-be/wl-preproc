@@ -762,7 +762,7 @@ class SystemTimebase(dj.Computed):
         self.Copy.insert1({
             **copy, "outcome": "placed", "ni_channel": placement.match.channel, "signal": placement.match.signal,
             "n_pairs": len(pairs), "n_dropped": placement.match.n_dropped,
-            "dropped_stretches": clipped(stretches_text(placement.match.dropped_stretches)) or None, "lag_s": lag_s,
+            "dropped_stretches": stretches_text(placement.match.dropped_stretches, limit=255) or None, "lag_s": lag_s,
             "lag_measured": source_datetime is not None, "lag_source_datetime": source_datetime,
             "agreement_us": agreement_us, "offset_s": offset.offset_s, "residual_us": offset.residual_us,
             "first_sample": placement.first_sample, "search_unaimed": _unaimed(placement.search_unaimed),

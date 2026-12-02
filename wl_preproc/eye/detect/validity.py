@@ -416,7 +416,10 @@ def fill_lost(gaze_deg: np.ndarray, offered: np.ndarray, frames: np.ndarray, kee
     spans a dropped frame (`rows_across_gaps`). The mask carries only a loss with a
     measured sample on both sides, so every filled stretch has two."""
     out = gaze_deg.copy()
-    filled = np.array([entry is Label.LOST for entry in offered], dtype=bool) & ~keep
+    # A kept row's position must be a measurement: one that is not a number
+    # is filled like any lost sample (the older minors' b1).
+    measured = np.isfinite(gaze_deg).all(axis=1) if gaze_deg.ndim == 2 else np.isfinite(gaze_deg)
+    filled = np.array([entry is Label.LOST for entry in offered], dtype=bool) & ~(keep & measured)
     for start, stop in true_runs(filled):
         before, after = start - 1, stop
         share = (frames[start:stop] - frames[before]) / (frames[after] - frames[before])

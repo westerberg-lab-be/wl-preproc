@@ -425,3 +425,30 @@ def test_a_sample_missing_in_one_column_is_missing():
     assert np.all(np.isfinite(np.array(match.pairs)))
     assert not np.any((device > 100.0) & (device < 110.0))
     assert np.max(np.abs(_offsets(match, -3.0))) <= ON_THE_LINE_S
+
+
+def test_an_aimed_search_says_the_stretch_it_searched():
+    """The older minors' a13: windows started at `eye_from_s` are not the
+    first SEARCH_PREFIX_S of the eye's, so the refusal names the stretch."""
+    rng = np.random.default_rng(4)
+    eye_time = _eye_time(220.0)
+    trace = _gaze_xy(rng, eye_time.size).T
+    channels = [_noise_channel(rng, 225.0) for _ in range(3)]
+    with pytest.raises(NoCopy, match=r"from 30 s of the eye's, over 600 s"):
+        find_channel(eye_time, {"Left P1-P4 (X, Y)": trace}, channels, FS, eye_from_s=30.0)
+    with pytest.raises(NoCopy, match=r"in the first 600 s"):
+        find_channel(eye_time, {"Left P1-P4 (X, Y)": trace}, channels, FS)
+
+
+def test_the_stored_stretches_are_cut_at_a_whole_stretch():
+    """The older minors' a11: a stretch list past 255 characters is cut at
+    the last whole stretch, with how many more, never mid-number."""
+    from wl_preproc.timebase.analog_copy import stretches_text
+
+    stretches = [(100.0 + 20 * i, 110.0 + 20 * i) for i in range(40)]
+    text = stretches_text(stretches, limit=255)
+    assert len(text) <= 255 and text.endswith(" more")
+    shown, more = text.rsplit(", and ", 1)
+    assert all(part.endswith(" s") for part in shown.split(", "))
+    assert int(more.split()[0]) + len(shown.split(", ")) == 40
+    assert stretches_text(stretches[:2], limit=255) == "100.0-110.0 s, 120.0-130.0 s"

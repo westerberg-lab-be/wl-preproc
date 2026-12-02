@@ -96,6 +96,10 @@ def place_intan(session_dir: Path, recording_dir: Path) -> IntanPlacement:
     pairs = tuple(
         (float(n) / ni_fs, float(d) / intan_fs) for n, d in zip(ni_matched, intan_matched, strict=True)
     )
+    if not pairs:
+        # Unreachable today (`match_strobes` refuses below its minimum), so a
+        # plain refusal rather than an IndexError (the older minors' b21).
+        raise ValueError(f"{recording_dir}: no strobe of the Intan matched the NI's, so it places nothing")
     return IntanPlacement(
         pairs=pairs,
         first_sample=int(intan_matched[0]),

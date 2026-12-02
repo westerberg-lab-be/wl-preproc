@@ -564,7 +564,8 @@ def _ni_recordings(session_dir: Path) -> _Ni | None:
             if position == 0:
                 first_codes = tuple(timebase_clock.nidq_codes(path))
         except Exception as error:  # noqa: BLE001 -- see the docstring
-            logger.warning("the NI's %s is left out of the bridges, since it cannot be read: %s", path, error)
+            logger.warning("the NI's %s is left out of the bridges, since it cannot be read: %s: %s", path,
+                           type(error).__name__, error)
             continue
         recordings.append(tuple(Barcode(value=value, start_us=round(seconds * 1e6)) for value, seconds in read))
         rates.append(rate_hz)
@@ -591,7 +592,8 @@ def _scanned(session_dir: Path, system: str, through: str) -> Device | None:
         try:
             scans.append(segments.scan_recording(system, path))
         except Exception as error:  # noqa: BLE001 -- see the docstring
-            logger.warning("%s's %s is left out of the bridges, since it cannot be read: %s", through, path, error)
+            logger.warning("%s's %s is left out of the bridges, since it cannot be read: %s: %s", through, path,
+                           type(error).__name__, error)
     if not scans:
         return None
     fs_hz = scans[0].stream.fs_hz
