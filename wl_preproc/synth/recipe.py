@@ -328,6 +328,12 @@ class RigRecordSpec(BaseModel):
     # (design spec `2026-11-07-rig-record-fields-design.md` section 10). Off
     # by default, so every existing profile is byte-identical.
     fields: bool = False
+    # Write each run's start and end rows in wl-xcon's paradigm build's form
+    # (design spec `2026-12-03-paradigms-design.md` goal 8; wl-xcon's
+    # paradigm design section 5.9): run 1 from the `standard` config with a
+    # changed setting at each end, every other run from no config. Off by
+    # default, so every existing profile is byte-identical.
+    paradigms: bool = False
     # Add wl-xcon's console settings shapes to C3's (design spec
     # `2026-11-28-console-settings-reader-design.md`, decision D5): each trial
     # line's training switch and each look's size, window and drawn
