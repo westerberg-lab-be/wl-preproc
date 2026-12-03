@@ -1036,7 +1036,10 @@ def test_runs_not_yet_measured_are_not_yet_ingested(landed_session, prefix):
 
 @pytest.mark.parametrize("probe_runs, expect", [
     (None, "selection.probe_runs must give every probe's runs"),
-    ({}, "selection.probe_runs names [], and metadata.probes names ['19011110001']"),
+    # The older minors' b36: an empty mapping, or an empty list, gives no
+    # probe's runs, and says so, not that it names [] or is no mapping.
+    ({}, "selection.probe_runs must give every probe's runs"),
+    ([], "selection.probe_runs must give every probe's runs"),
     ({_SERIAL: [1], "19011110002": [1]}, "selection.probe_runs names ['19011110001', '19011110002']"),
     ({_SERIAL: [3]}, "probe 19011110001's runs [3] are not among the file's runs [1, 2]"),
     ({_SERIAL: ["1"]}, "selection.probe_runs['19011110001'] must be a list of run numbers"),

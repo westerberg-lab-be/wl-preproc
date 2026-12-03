@@ -480,7 +480,9 @@ def _check_probe_runs(probes: list[ProbeEntry], probe_runs, file_runs: list[int]
     decision D14). A derivative's runs are each of its probes', so it is
     checked here as a canonical stating them is: never narrowed."""
     serials = sorted({probe.serial for probe in probes})
-    if probe_runs is None:
+    # An empty mapping or list gives no probe's runs, as an absent one does
+    # (the older minors' b36).
+    if probe_runs is None or (isinstance(probe_runs, (dict, list)) and not probe_runs):
         if serials:
             raise ValueError(f"selection.probe_runs must give every probe's runs; metadata.probes names {serials}")
         return

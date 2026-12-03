@@ -35,8 +35,14 @@ def test_waits_must_name_every_trial():
 
 
 def test_a_wait_cannot_be_negative():
-    with pytest.raises(ValueError, match="trial_waits_s holds a negative wait"):
+    with pytest.raises(ValueError, match="trial_waits_s holds a negative wait or one that is not a number"):
         CI_RECIPE.model_copy(update={"trial_waits_s": (1.0, -0.1, 1.0, 1.0)})._coherent()
+
+
+def test_a_wait_cannot_be_not_a_number():
+    """The older minors' b20: `wait < 0` is false for NaN, so it passed."""
+    with pytest.raises(ValueError, match="trial_waits_s holds a negative wait or one that is not a number"):
+        CI_RECIPE.model_copy(update={"trial_waits_s": (1.0, float("nan"), 1.0, 1.0)})._coherent()
 
 
 def test_animal_paced_waits_are_irregular_and_repeatable():

@@ -42,6 +42,8 @@ def widen_for(t0_source: str | None) -> float:
 def window(at: datetime, t0: datetime, widen_s: float) -> tuple[float, float]:
     """`[lo, hi)` in session seconds for a time `at` (naive UTC). A whole minute stands for sixty seconds; a time with
     seconds stands for the wall-clock second it falls in."""
+    if not math.isfinite(widen_s):
+        raise ValueError(f"widen_s must be a finite number of seconds, got {widen_s}")
     if at.second == 0 and at.microsecond == 0:
         lo = (at - t0).total_seconds()
         hi = lo + 60.0
@@ -102,6 +104,8 @@ def place(
 
 
 def gap_name(gap: int, runs: Sequence[RunSpan]) -> str:
+    if not runs:
+        raise ValueError("a gap is named between runs, and there are no runs")
     if gap == 0:
         return f"before run {runs[0].run_number}"
     if gap == len(runs):
