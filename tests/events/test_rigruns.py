@@ -427,3 +427,16 @@ def test_a_new_form_row_that_omits_a_field_reads_it_as_null_and_says_so(tmp_path
     assert run.paradigm_also_in is None
     assert runs.problems == ("runs.jsonl: run 0's start row has no `paradigm_also_in`, so it is read as null",
                              "runs.jsonl: run 0's end row has no `config_changed`, so it is read as null")
+
+
+def test_task_code_notes():
+    """The design's section 2a item 5: a recorded task code is cross-checked
+    against the run's strobed `RUN_START` code, and a difference is a note."""
+    from wl_preproc.events.rigruns import RigRun, RigRuns, task_code_notes
+
+    runs = RigRuns(runs=(RigRun(1, "a", None, None, new_form=True, task_code=150),
+                         RigRun(2, "b", None, None, new_form=True, task_code=0),
+                         RigRun(3, "c", None, None, new_form=True, task_code=None)), problems=())
+    assert task_code_notes(runs, {1: 150, 2: 151, 3: 152}) == [
+        "run 2: the rig's record says task code 0, the stream strobed 151"]
+    assert task_code_notes(runs, {}) == []

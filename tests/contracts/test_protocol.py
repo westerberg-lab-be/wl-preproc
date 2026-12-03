@@ -719,3 +719,22 @@ def test_a_listed_file_may_be_superseded_by_a_correction():
     entry = NwbListingEntry(**base)
     assert entry.superseded_by_positions_seq is None
     assert NwbListingEntry(**base, superseded_by_positions_seq=2).superseded_by_positions_seq == 2
+
+
+def test_a_listed_run_takes_its_paradigm_and_config_and_nothing_else():
+    """The paradigms piece: `ListedRun` gains the run's paradigm and config,
+    each optional and null by default; an unknown field is still refused."""
+    from wl_preproc.contracts.protocol import ListedRun
+
+    base = {"run_number": 1, "task_code": 150, "task": "popout_search", "closed": True, "stopped_because": None,
+            "stop_kind": None, "calibration": None, "segments": [], "blocks": [], "start_s": 0.0, "end_s": 1.0}
+    old = ListedRun.model_validate(base)
+    assert old.task_file is None and old.config is None and old.config_changed_at_end is None
+    new = ListedRun.model_validate({**base, "task_file": "tasks/popout_search.py", "paradigm_home": "popout",
+                                    "paradigm_also_in": [], "config": None, "config_version": None,
+                                    "config_settings": None, "config_changed_at_start": None,
+                                    "config_changed_at_end": None, "paradigm_versions": {"popout": None},
+                                    "part_versions": {}})
+    assert new.task_file == "tasks/popout_search.py" and new.paradigm_also_in == []
+    with pytest.raises(ValidationError):
+        ListedRun.model_validate({**base, "config_changed": []})

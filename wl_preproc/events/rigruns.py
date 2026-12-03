@@ -242,6 +242,17 @@ PARADIGM_FIELDS = frozenset({"task_file", "task_code", "paradigm_home", "paradig
 _CHANGED_SAYS = "a list of objects each with a text `name`, `config` and `run`"
 
 
+def task_code_notes(rig_runs: RigRuns, strobed: dict[int, int]) -> list[str]:
+    """One note per run whose recorded `task_code` is present and differs
+    from the code its `RUN_START` strobed (`strobed`, by run number): a
+    disagreement is a note, never a refusal; the stream stays the measurement
+    (the paradigms design's section 2a item 5)."""
+    return [f"run {run.number}: the rig's record says task code {run.task_code}, the stream strobed "
+            f"{strobed[run.number]}"
+            for run in rig_runs.runs
+            if run.task_code is not None and run.number in strobed and run.task_code != strobed[run.number]]
+
+
 def _changed(value: object) -> tuple[list[dict] | None, bool]:
     """A `config_changed` list, kept only whole (the design's section 2a item
     4): every item an object with a text `name` and both `config` and `run`,

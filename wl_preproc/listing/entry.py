@@ -36,6 +36,25 @@ from wl_preproc.contracts.protocol import SessionEntry
 from wl_preproc.montage.stored import StoredMontages, read_stored
 
 
+# A listed run's paradigm and config (the paradigms piece), as `core.RunConfig`
+# holds them: text as stored, the rest JSON text parsed.
+_PARADIGM_TEXT = ("task_file", "paradigm_home", "config", "config_version")
+_PARADIGM_JSON = ("paradigm_also_in", "config_settings", "config_changed_at_start", "config_changed_at_end",
+                  "paradigm_versions", "part_versions")
+
+
+def _paradigm(row: dict | None) -> dict:
+    """A run's paradigm fields from its `core.RunConfig` row; every one null
+    for a run without a row, the old form, so "not recorded" is never filled
+    in (design spec `2026-12-03-paradigms-design.md` goal 6)."""
+    import json
+
+    if row is None:
+        return dict.fromkeys((*_PARADIGM_TEXT, *_PARADIGM_JSON))
+    return {**{name: row[name] for name in _PARADIGM_TEXT},
+            **{name: None if row[name] is None else json.loads(row[name]) for name in _PARADIGM_JSON}}
+
+
 @dataclasses.dataclass(frozen=True)
 class SessionFacts:
     """Everything an entry is built from, as the tables hold it."""
@@ -77,6 +96,8 @@ class SessionFacts:
     montages: StoredMontages | None = None
     # The session's `request.PositionSet.PositionReopen` rows, by positions_seq: {positions_seq, reason, received_at}.
     reopens: list[dict] = ()
+    # run_number -> its core.RunConfig row, for a run whose start row carried `task_file` (the paradigms piece).
+    run_configs: dict[int, dict] = dataclasses.field(default_factory=dict)
 
 
 def _repeats(numbers: list[int]) -> list[tuple[int, int]]:
@@ -181,6 +202,7 @@ def build_entry(facts: SessionFacts) -> dict:
             "stopped_because": record.get("stopped_because"), "stop_kind": record.get("stop_kind"),
             "calibration": facts.run_calibrations.get(run["run_number"]),
             "segments": [segment["segment_id"] for segment in spanned], "blocks": listed_blocks,
+            **_paradigm(facts.run_configs.get(run["run_number"])),
         })
         # A run whose blocks were all left out did not stop before its first
         # trial: its blocks' flags say what happened instead.
@@ -371,6 +393,7 @@ def gather_all(keys: list[dict]) -> dict[tuple[str, datetime.datetime], SessionF
     rejected = _by_session((core.RejectedSegment & keys).to_dicts())
     runs = _by_session((core.Run & keys).to_dicts())
     records = _by_session((core.RunRecord & keys).to_dicts())
+    run_configs = _by_session((core.RunConfig & keys).to_dicts())
     blocks = _by_session(core.measured_blocks(keys))
     segments = _by_session((core.Segment & keys & {"system": "spikeglx"}).to_dicts())
     strobed_runs, strobed_blocks = strobed("RUN_START", "run_number"), strobed("BLOCK_START", "block_id")
@@ -409,6 +432,7 @@ def gather_all(keys: list[dict]) -> dict[tuple[str, datetime.datetime], SessionF
                       for row in rejected.get(session, [])],
             runs=runs.get(session, []),
             records={row["run_number"]: row for row in records.get(session, [])},
+            run_configs={row["run_number"]: row for row in run_configs.get(session, [])},
             blocks=blocks.get(session, []),
             block_attributes=dict(attributes.get(session, {})),
             trial_counts=trials.get(session, {}),

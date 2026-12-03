@@ -575,3 +575,29 @@ def test_stored_flags_carry_their_position():
     own, stored = entry["flags"][0], entry["flags"][-1]
     assert (stored["serial"], stored["insertion_number"], stored["edge"]) == ("19011110001", 3, "start")
     assert (own["serial"], own["insertion_number"], own["edge"]) == (None, None, None)
+
+
+def test_a_listed_run_carries_its_paradigm_and_config():
+    """The paradigms piece (design spec `2026-12-03-paradigms-design.md` goal
+    6): a run with a `core.RunConfig` row lists its fields, the JSON text
+    parsed; a run without one, the old form, lists every one as null."""
+    import json
+
+    from wl_preproc.listing.entry import build_entry
+
+    changed = [{"name": "reward_ml", "config": 0.2, "run": 0.25}]
+    row = {"task_file": "tasks/popout_search.py", "paradigm_home": "popout",
+           "paradigm_also_in": json.dumps(["attention"]), "config": "standard", "config_version": "sha256:c",
+           "config_settings": json.dumps({"reward_ml": 0.2}), "config_changed_at_start": json.dumps(changed),
+           "config_changed_at_end": None, "paradigm_versions": json.dumps({"popout": "sha256:d"}),
+           "part_versions": json.dumps({})}
+    first, second = build_entry(_facts(run_configs={1: row}))["runs"]
+    assert (first["task_file"], first["paradigm_home"], first["paradigm_also_in"]) == (
+        "tasks/popout_search.py", "popout", ["attention"])
+    assert (first["config"], first["config_version"], first["config_settings"]) == (
+        "standard", "sha256:c", {"reward_ml": 0.2})
+    assert (first["config_changed_at_start"], first["config_changed_at_end"]) == (changed, None)
+    assert (first["paradigm_versions"], first["part_versions"]) == ({"popout": "sha256:d"}, {})
+    names = ("task_file", "paradigm_home", "paradigm_also_in", "config", "config_version", "config_settings",
+             "config_changed_at_start", "config_changed_at_end", "paradigm_versions", "part_versions")
+    assert all(second[name] is None for name in names)

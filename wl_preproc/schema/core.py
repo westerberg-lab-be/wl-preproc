@@ -337,6 +337,32 @@ class RunRecord(dj.Manual):
 
 
 @schema
+class RunConfig(dj.Manual):
+    definition = """
+    # A run's paradigm and config, from wl-xcon's `xcon/runs.jsonl`, read by
+    # `schema/events.py::populate_session` (design spec
+    # `2026-12-03-paradigms-design.md` goal 5; wl-xcon's paradigm design
+    # section 5.9). A row only for a measured run whose start row carries
+    # `task_file`: no row is the old form, not recorded. The lists and objects
+    # are JSON text; null where the record has none (a run started from no
+    # config, or one with no end row). Key: (subject, session_datetime,
+    # run_number).
+    -> Run
+    ---
+    task_file                      : varchar(1024)  # '' where the row's is not text
+    paradigm_home = null           : varchar(255)
+    paradigm_also_in = null        : mediumtext     # a list of names
+    config = null                  : varchar(255)   # null: started from no config
+    config_version = null          : varchar(255)
+    config_settings = null         : mediumtext
+    config_changed_at_start = null : mediumtext     # [{name, config, run}]
+    config_changed_at_end = null   : mediumtext     # [{name, config, run}]
+    paradigm_versions = null       : mediumtext     # {name: version or null}
+    part_versions = null           : mediumtext     # {name: version}
+    """
+
+
+@schema
 class RunRecordProblem(dj.Manual):
     definition = """
     # What reading wl-xcon's record could not use, kept by the event stage for
