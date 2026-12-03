@@ -738,3 +738,15 @@ def test_a_listed_run_takes_its_paradigm_and_config_and_nothing_else():
     assert new.task_file == "tasks/popout_search.py" and new.paradigm_also_in == []
     with pytest.raises(ValidationError):
         ListedRun.model_validate({**base, "config_changed": []})
+
+
+def test_a_bundle_takes_an_ethics_approval_and_an_nts_identifier():
+    """wl.works' ethics fields (design spec `2026-12-03-ethics-approval-design.md`
+    goal 1): each optional, 1 to 64 characters, and never only white space."""
+    bundle = MetadataBundle.model_validate(_bundle(ethics_approval="ECD-2026-114", nts_identifier="NTS-BE-123456"))
+    assert (bundle.ethics_approval, bundle.nts_identifier) == ("ECD-2026-114", "NTS-BE-123456")
+    assert MetadataBundle.model_validate(_bundle()).ethics_approval is None
+    for name in ("ethics_approval", "nts_identifier"):
+        for bad in ("", "  ", "x" * 65):
+            with pytest.raises(ValidationError):
+                MetadataBundle.model_validate(_bundle(**{name: bad}))

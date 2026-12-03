@@ -382,6 +382,18 @@
           "title": "Built At",
           "type": "string"
         },
+        "ethics_approval": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ethics Approval"
+        },
         "identifier": {
           "title": "Identifier",
           "type": "string"
@@ -393,6 +405,18 @@
         "n_critical": {
           "title": "N Critical",
           "type": "integer"
+        },
+        "nts_identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nts Identifier"
         },
         "pipeline": {
           "$ref": "#/$defs/Pipeline"

@@ -84,6 +84,8 @@ def describe(data, *, status: str, n_critical: int, checksums: list[dict], built
             "pipeline": {"name": "wl-preproc", "commit": _commit()},
             "status": status,
             "n_critical": n_critical,
+            "ethics_approval": session.get("ethics_approval"),
+            "nts_identifier": session.get("nts_identifier"),
         },
         "subject": {
             "species": subject["species"],

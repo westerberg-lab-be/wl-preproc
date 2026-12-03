@@ -859,3 +859,21 @@ def test_only_the_console_columns_are_optional_in_the_stimulus_tables(tmp_path):
     (tmp_path / "bad").mkdir()
     with pytest.raises(KeyError):
         _write(tmp_path / "bad", lambda nwb: add_rig_tables(nwb, {"stimuli": [broken]}))
+
+
+def test_protocol_text():
+    """The file's protocol (the ethics approval design's goal 2)."""
+    from wl_preproc.nwb.session import protocol_text
+
+    assert protocol_text("ECD-1", "NTS-BE-2") == "ECD ECD-1; NTS NTS-BE-2"
+    assert protocol_text("ECD-1", None) == "ECD ECD-1"
+    assert protocol_text(None, "NTS-BE-2") == "NTS NTS-BE-2"
+    assert protocol_text(None, None) is None
+
+
+def test_a_file_states_its_ethics_approval_and_none_without_one():
+    from wl_preproc.nwb.session import new_file
+
+    assert new_file({**SESSION, "ethics_approval": "ECD-1", "nts_identifier": "NTS-BE-2"}).protocol == (
+        "ECD ECD-1; NTS NTS-BE-2")
+    assert new_file(SESSION).protocol is None

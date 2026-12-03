@@ -315,3 +315,21 @@ def test_a_task_is_named_by_the_rig_else_by_its_code():
     assert task_name(2) == "2"
     assert task_name(0) == "0"
     assert task_name(150, "rf_map") == "rf_map"
+
+
+def test_the_description_echoes_the_ethics_approval():
+    """`GET /nwb` shows what the file states (the ethics approval design's goal 3)."""
+    from wl_preproc.contracts.nwb_description import NwbDescription
+    from wl_preproc.nwb import describe as describe_module
+
+    import dataclasses
+
+    gathered = dataclasses.replace(_gathered(), session={**SESSION, "ethics_approval": "ECD-1",
+                                                         "nts_identifier": "NTS-BE-2"})
+    out = describe_module.describe(gathered, status="written", n_critical=0, checksums=[CHECKSUM],
+                                   built_at=datetime.datetime(2026, 12, 3, tzinfo=datetime.UTC))
+    assert (out["identity"]["ethics_approval"], out["identity"]["nts_identifier"]) == ("ECD-1", "NTS-BE-2")
+    NwbDescription.model_validate(out)
+    plain = describe_module.describe(_gathered(), status="written", n_critical=0, checksums=[CHECKSUM],
+                                     built_at=datetime.datetime(2026, 12, 3, tzinfo=datetime.UTC))
+    assert (plain["identity"]["ethics_approval"], plain["identity"]["nts_identifier"]) == (None, None)

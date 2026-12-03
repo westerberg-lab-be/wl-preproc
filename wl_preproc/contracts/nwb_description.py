@@ -70,6 +70,10 @@ class Identity(_Frozen):
     pipeline: Pipeline
     status: Literal["written", "invalid"]
     n_critical: int
+    # What the file's `protocol` states, as the activation's request sent it
+    # (design spec `2026-12-03-ethics-approval-design.md`); null where not sent.
+    ethics_approval: str | None = None
+    nts_identifier: str | None = None
 
 
 class SubjectInfo(_Frozen):
