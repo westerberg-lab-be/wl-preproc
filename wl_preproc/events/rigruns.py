@@ -207,9 +207,109 @@ class RigRun:
     block_ends: tuple[BlockEnd, ...] = ()
     shortfalls: tuple[Shortfall, ...] = ()
     conditions: tuple[ConditionCount, ...] = ()
+    # The paradigms piece (design spec `2026-12-03-paradigms-design.md`;
+    # wl-xcon's paradigm design section 5.9). `new_form` is the start row's
+    # carrying `task_file`, which marks a run of a task that declares its
+    # name; every field below is None for any other run. `task_file` is ''
+    # where the key holds no non-empty text. The changed settings are
+    # `[{"name", "config", "run"}]`, at the run's start and at its end (None
+    # with no config, or at the end with no end row).
+    new_form: bool = False
+    task_file: str | None = None
+    task_code: int | None = None
+    paradigm_home: str | None = None
+    paradigm_also_in: tuple[str, ...] | None = None
+    config: str | None = None
+    config_settings: dict | None = None
+    config_changed_at_start: list[dict] | None = None
+    config_changed_at_end: list[dict] | None = None
+    config_version: str | None = None
+    paradigm_versions: dict | None = None
+    part_versions: dict | None = None
     # The optional fields its rows carry, by name; `stopped_because` and
     # `stop_kind` when it has an end row.
     carries: frozenset[str] = dataclasses.field(default=frozenset(), compare=False)
+
+
+# A new-form start row's fields beside `task_file`, and its `versions`' (the
+# paradigms piece). wl-xcon writes each of them on every such row.
+_PARADIGM_START = ("task_code", "paradigm_home", "paradigm_also_in", "config", "config_settings", "config_changed")
+_PARADIGM_VERSIONS = ("config", "paradigms", "parts")
+# The names a new-form run carries, as `RigRun` and the NWB runs table name them.
+PARADIGM_FIELDS = frozenset({"task_file", "task_code", "paradigm_home", "paradigm_also_in", "config",
+                             "config_settings", "config_changed_at_start", "config_changed_at_end", "config_version",
+                             "paradigm_versions", "part_versions"})
+_CHANGED_SAYS = "a list of objects each with a text `name`, `config` and `run`"
+
+
+def _changed(value: object) -> tuple[list[dict] | None, bool]:
+    """A `config_changed` list, kept only whole (the design's section 2a item
+    4): every item an object with a text `name` and both `config` and `run`,
+    each of any value. None reads as None."""
+    if value is None:
+        return None, True
+    if isinstance(value, list) and all(
+            isinstance(item, dict) and isinstance(item.get("name"), str) and "config" in item and "run" in item
+            for item in value):
+        return [dict(item) for item in value], True
+    return None, False
+
+
+def _names(names: list[str]) -> str:
+    quoted = [f"`{name}`" for name in names]
+    return quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + " and " + quoted[-1]
+
+
+def _paradigm_start(row: dict, versions: dict, index: int, optional: Fields, problems: list[str]) -> dict:
+    """A new-form start row's paradigm, config and versions."""
+    where = f"{RECORD_NAME}: run {index}'s start row"
+    task_file = row.get("task_file")
+    if not isinstance(task_file, str) or not task_file:
+        problems.append(f"{where} has a `task_file` that is not text, so it is read as ''")
+        task_file = ""
+    for name in _PARADIGM_START:
+        if name not in row:
+            problems.append(f"{where} has no `{name}`, so it is read as null")
+    for name in _PARADIGM_VERSIONS:
+        if name not in versions:
+            problems.append(f"{where} has no `versions.{name}`, so it is read as null")
+    task_code = optional.read(row, "task_code", WHOLE)
+    if task_code is not None and not 0 <= task_code <= 0xFFFF:
+        optional.wrong("task_code", "a whole number from 0 to 65535")
+        task_code = None
+    changed, readable = _changed(row.get("config_changed"))
+    if not readable:
+        problems.append(f"{where}'s `config_changed` is not {_CHANGED_SAYS}, so it is read as none")
+    also_in = optional.read(row, "paradigm_also_in", TEXTS) if row.get("paradigm_also_in") is not None else None
+    return {"new_form": True, "task_file": task_file, "task_code": task_code,
+            "paradigm_home": optional.read(row, "paradigm_home", TEXT), "paradigm_also_in": also_in,
+            "config": optional.read(row, "config", TEXT),
+            "config_settings": optional.read(row, "config_settings", MAPPING),
+            "config_changed_at_start": changed,
+            "config_version": optional.read(versions, "config", TEXT, field="versions.config"),
+            "paradigm_versions": optional.read(versions, "paradigms", MAPPING, field="versions.paradigms"),
+            "part_versions": optional.read(versions, "parts", MAPPING, field="versions.parts")}
+
+
+def _paradigm_end(run: dict, problems: list[str]) -> None:
+    """The end row's `config_changed`, for a run whose start row was read: a
+    new-form run's, else reported as not read."""
+    end = run.pop("end_changed", None)
+    if end is None:
+        return
+    present, value = end
+    where = f"{RECORD_NAME}: run {run['index']}'s end row"
+    if not run.get("new_form"):
+        if present:
+            problems.append(f"{where} has `config_changed` but its run no `task_file`, so it is not read")
+        return
+    if not present:
+        problems.append(f"{where} has no `config_changed`, so it is read as null")
+        return
+    changed, readable = _changed(value)
+    if not readable:
+        problems.append(f"{where}'s `config_changed` is not {_CHANGED_SAYS}, so it is read as none")
+    run["config_changed_at_end"] = changed
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -302,6 +402,15 @@ def read_rig_runs(session_dir: Path, subject: str) -> RigRuns | None:
                        specials=optional.read(row, "specials", MAPPING))
             run["carries"] |= {name for name in ("plan", "plan_form", "seed", "draws", "generated", "directions",
                                                  "start_block", "left", "color_sets", "specials") if name in row} | ({"task_hash"} if task_hash is not None else set())
+            if "task_file" in row:
+                run.update(_paradigm_start(row, versions, row["run"], optional, problems))
+                run["carries"] |= PARADIGM_FIELDS
+            else:
+                stray = [name for name in _PARADIGM_START if name in row] + [
+                    f"versions.{name}" for name in _PARADIGM_VERSIONS if name in versions]
+                if stray:
+                    problems.append(f"{RECORD_NAME}: run {row['run']}'s start row has {_names(stray)} but no "
+                                    "`task_file`, so it is not read")
         else:
             run["stopped_because"] = _text(row.get("stopped_because"))
             run["stop_kind"] = _text(row.get("stop_kind"))
@@ -310,10 +419,13 @@ def read_rig_runs(session_dir: Path, subject: str) -> RigRuns | None:
                        presentations=optional.read(row, "presentations", WHOLE),
                        end_reason=optional.read(row, "end_reason", TEXT), block_ends=_block_ends(row, optional),
                        shortfalls=_shortfalls(row, optional), conditions=_conditions(row, optional))
+            run["end_changed"] = ("config_changed" in row, row.get("config_changed"))
             run["carries"] |= {"stopped_because", "stop_kind"} | {
                 {"trials": "rig_trials"}.get(name, name)
                 for name in ("trials", "presentations", "end_reason", "block_ends", "shortfalls", "conditions")
                 if name in row}
+    for run in fields.values():
+        _paradigm_end(run, problems)
     runs = tuple(sorted((RigRun(**{"task": None, "stopped_because": None, "stop_kind": None,
                                    **{name: value for name, value in run.items() if name not in ("seen", "carries")}},
                                 carries=frozenset(run["carries"]))
