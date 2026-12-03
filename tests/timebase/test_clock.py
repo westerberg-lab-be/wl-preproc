@@ -98,13 +98,13 @@ def test_a_sync_box_with_a_gap_inside_the_last_run_stays_the_clock(tmp_path):
     resumes before its last trial reaches the run's end, so the box stays
     the clock. Its reason names the trial lost inside that run, not "a run
     before it" (the final review's M3)."""
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.synth.recipe import BlockSpec, SyncBoxRollSpec
     from wl_preproc.timebase.clock import Choice, choose
 
     session_dir = _session(tmp_path, runs=True, syncbox_roll=SyncBoxRollSpec(at_s=8.5, gap_s=1.5), blocks=(
-        BlockSpec(task_type=TaskTypeCode.RESTING_DARK, n_trials=1, trial_duration_s=6.0),
-        BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=3, trial_duration_s=3.0)))
+        BlockSpec(task_type=SyntheticTask.RESTING_DARK, n_trials=1, trial_duration_s=6.0),
+        BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=3, trial_duration_s=3.0)))
     assert choose(session_dir, "pico") == Choice(
         source="syncbox", reason="the sync box's codes reach the end of the rig's last run; run 2's trial 3 is not in "
                                  "its codes")

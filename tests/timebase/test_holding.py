@@ -5,7 +5,8 @@ case is a hand-built decoded stream against a hand-built rig record."""
 
 from __future__ import annotations
 
-from wl_preproc.contracts.events import Escape, Marker, TaskTypeCode, decode_stream, encode_payload
+from wl_preproc.contracts.events import Escape, Marker, decode_stream, encode_payload
+from wl_preproc.synth.recipe import SyntheticTask
 from wl_preproc.events.rigruns import RigRun, RigRuns
 from wl_preproc.events.rigtrials import RigRecord, RigTrial
 from wl_preproc.timebase.holding import unheld
@@ -24,7 +25,7 @@ def _trial(time_s: float, number: int, *, closed: bool = True) -> list[tuple[flo
 
 def _run(time_s: float, number: int, trials: list[int], *, ended: bool = True,
          open_last: bool = False) -> list[tuple[float, int]]:
-    codes = _payload(time_s, Escape.RUN_START, [number, TaskTypeCode.RF_MAP.value])
+    codes = _payload(time_s, Escape.RUN_START, [number, SyntheticTask.RF_MAP.value])
     for offset, trial in enumerate(trials, start=1):
         codes += _trial(time_s + offset, trial, closed=not (open_last and offset == len(trials)))
     return [*codes, (time_s + len(trials) + 1, Marker.RUN_END.value)] if ended else codes

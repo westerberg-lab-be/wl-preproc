@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from wl_preproc.contracts.events import TaskTypeCode
+from wl_preproc.synth.recipe import SyntheticTask
 from wl_preproc.synth.recipe import BENCHMARK_RECIPE, CI_RECIPE, BlockSpec, MontageSpec, SessionRecipe
 
 
@@ -12,8 +12,8 @@ def test_duration_is_derived_from_blocks():
         rig="rig-a",
         systems=("syncbox", "spikeglx"),
         blocks=(
-            BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=2, trial_duration_s=3.0),
-            BlockSpec(task_type=TaskTypeCode.RESTING_DARK, n_trials=1, trial_duration_s=4.0),
+            BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=2, trial_duration_s=3.0),
+            BlockSpec(task_type=SyntheticTask.RESTING_DARK, n_trials=1, trial_duration_s=4.0),
         ),
         montages=(MontageSpec(start_s=0.0, end_s=10.0),),
         n_ap_channels=4,
@@ -35,7 +35,7 @@ def test_montages_must_cover_the_session():
         SessionRecipe(
             session_id="2027-03-14_01", subject="pico", rig="rig-a",
             systems=("syncbox",),
-            blocks=(BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=2, trial_duration_s=3.0),),
+            blocks=(BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=2, trial_duration_s=3.0),),
             montages=(MontageSpec(start_s=0.0, end_s=3.0),),
             n_ap_channels=4, ap_sample_rate_hz=30_000.0, seed=1,
         )
@@ -58,7 +58,7 @@ def test_a_zero_trial_block_is_refused():
     can be described.
     """
     with pytest.raises(ValidationError) as exc:
-        BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=0, trial_duration_s=3.0)
+        BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=0, trial_duration_s=3.0)
     assert "greater than or equal to 1" in str(exc.value)
 
 
@@ -120,7 +120,7 @@ def test_channel_count_must_match_the_channel_number():
         MontageSpec,
         SessionRecipe,
     )
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
 
     with pytest.raises(ValidationError):
         SessionRecipe(
@@ -130,7 +130,7 @@ def test_channel_count_must_match_the_channel_number():
             systems=("syncbox", "rhs"),
             blocks=(
                 BlockSpec(
-                    task_type=TaskTypeCode.RF_MAP, n_trials=1, trial_duration_s=3.0
+                    task_type=SyntheticTask.RF_MAP, n_trials=1, trial_duration_s=3.0
                 ),
             ),
             montages=(MontageSpec(start_s=0.0, end_s=3.0),),

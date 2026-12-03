@@ -1,6 +1,7 @@
 import pytest
 
-from wl_preproc.contracts.events import DecodeError, Escape, Marker, TaskTypeCode, decode_stream
+from wl_preproc.contracts.events import DecodeError, Escape, Marker, decode_stream
+from wl_preproc.synth.recipe import SyntheticTask
 from wl_preproc.synth.recipe import CI_RECIPE
 from wl_preproc.synth.timeline import CODE_WORD_SPACING_S, apply_drift, build_timeline
 
@@ -46,7 +47,7 @@ def test_code_words_decode_back_to_the_planted_structure():
     events = decode_stream(list(truth.code_words))
     starts = [e for e in events if getattr(e, "escape", None) is Escape.BLOCK_START]
     assert len(starts) == len(truth.blocks)
-    assert TaskTypeCode(starts[0].words[1]) is TaskTypeCode.RF_MAP
+    assert SyntheticTask(starts[0].words[1]) is SyntheticTask.RF_MAP
 
     numbers = [e for e in events if getattr(e, "escape", None) is Escape.TRIAL_NUMBER]
     assert len(numbers) == len(truth.trials)
@@ -196,5 +197,5 @@ def test_runs_wrap_each_block_and_a_faulted_run_sends_no_end():
 
     runs = assemble(decode_stream(list(build_timeline(_recipe(runs=True, unclosed_blocks=[1])).code_words))).runs
     assert [(run.run_number, run.task_type, run.end_s is not None) for run in runs] == [
-        (1, int(TaskTypeCode.RF_MAP), False), (2, int(TaskTypeCode.RESTING_DARK), True)]
+        (1, int(SyntheticTask.RF_MAP), False), (2, int(SyntheticTask.RESTING_DARK), True)]
     assert not assemble(decode_stream(list(build_timeline(_recipe()).code_words))).runs, "off by default"

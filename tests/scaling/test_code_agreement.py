@@ -83,11 +83,11 @@ def test_empty_streams_still_agree():
 
 @pytest.fixture(scope="module")
 def long_stream():
-    from wl_preproc.synth.recipe import BENCHMARK_RECIPE, BlockSpec, TaskTypeCode
+    from wl_preproc.synth.recipe import BENCHMARK_RECIPE, BlockSpec, SyntheticTask
     from wl_preproc.synth.timeline import build_timeline
 
     recipe = BENCHMARK_RECIPE.model_copy(update={"runs": True, "blocks": (
-        BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=3000, trial_duration_s=3.0),)})
+        BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=3000, trial_duration_s=3.0),)})
     return [code for _, code in build_timeline(recipe).code_words]
 
 

@@ -73,10 +73,10 @@ def test_param_change_round_trips_with_a_valid_checksum():
 
 def test_block_start_carries_task_type():
     (event,) = decode_stream(
-        stream(encode_payload(Escape.BLOCK_START, [3, TaskTypeCode.RF_MAP.value]), 6.0)
+        stream(encode_payload(Escape.BLOCK_START, [3, 150]), 6.0)
     )
     assert event.escape is Escape.BLOCK_START
-    assert TaskTypeCode(event.words[1]) is TaskTypeCode.RF_MAP
+    assert event.words[1] == 150  # a task code from wl-xtasks' 100-255
 
 
 def test_wrong_word_count_rejected_at_encode():
@@ -89,11 +89,10 @@ def test_word_out_of_16_bit_range_rejected_at_encode():
         encode_payload(Escape.TRIAL_NUMBER, [0x0001, 0x1FFFF])
 
 
-def test_standing_mapping_tasks_have_reserved_codes():
-    """A block stays self-describing in the recording even if the ELN is wrong."""
-    assert TaskTypeCode.RESTING_DARK.value == 1
-    assert TaskTypeCode.RF_MAP.value == 2
-    assert TaskTypeCode.PASSIVE_FLASH.value == 3
+def test_no_standing_task_keeps_a_reserved_code():
+    """Codes 1-7 were retired on 2026-12-03 (the paradigms piece): a task's
+    code is wl-xtasks', 100-255, mirrored here only when allocated."""
+    assert list(TaskTypeCode) == []
 
 
 def test_markers_and_escapes_occupy_disjoint_ranges():
@@ -110,6 +109,6 @@ def test_a_run_start_carries_its_number_and_task_and_a_run_ends_with_a_marker():
     renumbered once a recording carries it."""
     assert (Escape.RUN_START.value, Marker.RUN_END.value) == (0x8006, 4)
     (start, end) = decode_stream(
-        stream([*encode_payload(Escape.RUN_START, [2, TaskTypeCode.RF_MAP.value]), Marker.RUN_END.value], 1.0))
-    assert (start.escape, start.words) == (Escape.RUN_START, (2, TaskTypeCode.RF_MAP.value))
+        stream([*encode_payload(Escape.RUN_START, [2, 150]), Marker.RUN_END.value], 1.0))
+    assert (start.escape, start.words) == (Escape.RUN_START, (2, 150))
     assert end.code == Marker.RUN_END.value

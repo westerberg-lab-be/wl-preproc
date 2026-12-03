@@ -60,7 +60,8 @@ def test_the_description_of_a_file_without_eye_data():
     assert out["data_types"]["ephys"] is None and out["probes"] == [] and out["processing"] == {}
     (run,) = out["runs"]
     assert (run["run_number"], run["works_run_id"], run["closed"]) == (1, "wr-1", True)
-    assert run["task"] == {"code": "2", "name": "rf_map"}
+    # No rig name: the code stands for it (codes 1-7 retired, the paradigms piece).
+    assert run["task"] == {"code": "2", "name": "2"}
     assert run["measured"] == {"start_s": 0.5, "stop_s": 29.5}
     assert run["coverage"] == {"ohdpi": {"coverage": "full", "covered_s": 29.0}}
     assert run["conditions"] == [{**CONDITION, "trials": {**CONDITION["trials"], "eased": 0}, "drawn": None,
@@ -304,3 +305,13 @@ def test_a_condition_says_its_drawn_and_person_held_values_and_its_eased_trials(
                             built_at=BUILT_AT)["runs"][0]["conditions"]
     assert (described["drawn"], described["live"], described["trials"]["eased"]) == (
         condition["drawn"], condition["live"], 1)
+
+
+def test_a_task_is_named_by_the_rig_else_by_its_code():
+    """The paradigms piece: codes 1-7 were retired, so no code has a name
+    here; a run's task is the rig's declared name, else its code."""
+    from wl_preproc.nwb.describe import task_name
+
+    assert task_name(2) == "2"
+    assert task_name(0) == "0"
+    assert task_name(150, "rf_map") == "rf_map"

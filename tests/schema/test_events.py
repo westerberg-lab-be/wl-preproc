@@ -282,15 +282,15 @@ def test_an_abandoned_trial_whose_block_closed_prefers_the_block_boundary():
     from wl_preproc.contracts.events import (
         Escape,
         Marker,
-        TaskTypeCode,
         decode_stream,
         encode_payload,
     )
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.events.assemble import assemble
     from wl_preproc.schema.events import _containing_block, _trial_stop_time
 
     words = []
-    words.extend(encode_payload(Escape.BLOCK_START, [1, int(TaskTypeCode.RF_MAP)]))
+    words.extend(encode_payload(Escape.BLOCK_START, [1, int(SyntheticTask.RF_MAP)]))
     words.append(Marker.TRIAL_START.value)  # trial 1 starts
     words.extend(encode_payload(Escape.TRIAL_NUMBER, [0, 1]))  # trial 1, id=1
     # Trial 1's outcome and TRIAL_END are BOTH dropped here -- the lossy case.
@@ -344,15 +344,15 @@ def test_an_abandoned_trial_whose_block_never_closed_falls_to_the_next_trial():
     from wl_preproc.contracts.events import (
         Escape,
         Marker,
-        TaskTypeCode,
         decode_stream,
         encode_payload,
     )
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.events.assemble import assemble
     from wl_preproc.schema.events import _containing_block, _trial_stop_time
 
     words = []
-    words.extend(encode_payload(Escape.BLOCK_START, [1, int(TaskTypeCode.RF_MAP)]))
+    words.extend(encode_payload(Escape.BLOCK_START, [1, int(SyntheticTask.RF_MAP)]))
     words.append(Marker.TRIAL_START.value)  # trial 1 starts
     words.extend(encode_payload(Escape.TRIAL_NUMBER, [0, 1]))  # trial 1, id=1
     # Trial 1's outcome and TRIAL_END are dropped, and block 1 never closes.
@@ -401,15 +401,15 @@ def test_a_trial_whose_real_end_arrives_after_its_block_closed():
     from wl_preproc.contracts.events import (
         Escape,
         Marker,
-        TaskTypeCode,
         decode_stream,
         encode_payload,
     )
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.events.assemble import assemble
     from wl_preproc.schema.events import _containing_block, _trial_stop_time
 
     words = []
-    words.extend(encode_payload(Escape.BLOCK_START, [1, int(TaskTypeCode.RF_MAP)]))
+    words.extend(encode_payload(Escape.BLOCK_START, [1, int(SyntheticTask.RF_MAP)]))
     words.append(Marker.TRIAL_START.value)  # trial 1 starts
     words.extend(encode_payload(Escape.TRIAL_NUMBER, [0, 1]))  # trial 1, id=1
     words.append(Marker.BLOCK_END.value)  # block 1 closes -- trial 1 stays open

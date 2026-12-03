@@ -25,18 +25,12 @@ def _commit() -> str | None:
 
 
 def task_name(code, rig_name: str | None = None) -> str:
-    """A run's task name: the rig's name for it when its record gives one,
-    else the code's name. Lab-defined codes (100 and up) have no name here;
-    their code stands for it. The file's session description names its runs'
-    tasks by this too (`gather.py`)."""
-    from wl_preproc.contracts.events import TaskTypeCode
-
-    if rig_name:
-        return rig_name
-    try:
-        return TaskTypeCode(int(code)).name.lower()
-    except (TypeError, ValueError):
-        return str(code)
+    """A run's task name: the rig's name for it when its record gives one (its
+    declared name since the paradigms piece), else its code as text. No code
+    has a name here: 1-7 were retired on 2026-12-03, and wl-xtasks' codes are
+    named by the rig. The file's session description names its runs' tasks by
+    this too (`gather.py`)."""
+    return rig_name if rig_name else str(code)
 
 
 def _task(value, rig_name: str | None = None) -> dict:

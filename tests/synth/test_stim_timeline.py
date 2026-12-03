@@ -2,7 +2,7 @@
 import pytest
 from pydantic import ValidationError
 
-from wl_preproc.contracts.events import TaskTypeCode
+from wl_preproc.synth.recipe import SyntheticTask
 from wl_preproc.synth.recipe import STIM_RECIPE, BlockSpec, MontageSpec, SessionRecipe
 from wl_preproc.synth.timeline import build_timeline
 
@@ -16,7 +16,7 @@ def test_no_stim_when_the_block_asks_for_none():
     recipe = STIM_RECIPE.model_copy(
         update={
             "blocks": (
-                BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=4, trial_duration_s=3.0),
+                BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=4, trial_duration_s=3.0),
             )
         }
     )
@@ -66,7 +66,7 @@ def test_trial_too_short_for_stim_guard_bands_is_rejected():
             systems=("syncbox", "rhs"),
             blocks=(
                 BlockSpec(
-                    task_type=TaskTypeCode.RF_MAP,
+                    task_type=SyntheticTask.RF_MAP,
                     n_trials=1,
                     trial_duration_s=0.05,
                     stim_per_trial=1,
@@ -91,7 +91,7 @@ def test_too_many_pulses_per_trial_is_rejected():
             systems=("syncbox", "rhs"),
             blocks=(
                 BlockSpec(
-                    task_type=TaskTypeCode.RF_MAP,
+                    task_type=SyntheticTask.RF_MAP,
                     n_trials=1,
                     trial_duration_s=3.0,
                     stim_per_trial=10_000,
@@ -113,7 +113,7 @@ def test_negative_stim_per_trial_is_rejected():
             systems=("syncbox", "rhs"),
             blocks=(
                 BlockSpec(
-                    task_type=TaskTypeCode.RF_MAP,
+                    task_type=SyntheticTask.RF_MAP,
                     n_trials=1,
                     trial_duration_s=3.0,
                     stim_per_trial=-1,

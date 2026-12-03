@@ -206,7 +206,7 @@ def test_nidq_carries_the_code_words_not_only_the_barcode(tmp_path):
     produce or test. That left NP+NI, the lab's main recording configuration,
     at the one tier nothing exercised.
     """
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
     from wl_preproc.synth.spikeglx import write_spikeglx
 
@@ -216,7 +216,7 @@ def test_nidq_carries_the_code_words_not_only_the_barcode(tmp_path):
         rig="rigA",
         systems=("syncbox", "spikeglx"),
         blocks=(
-            BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=3, trial_duration_s=3.0),
+            BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=3, trial_duration_s=3.0),
         ),
         montages=(MontageSpec(start_s=0.0, end_s=9.0),),
         n_ap_channels=4,

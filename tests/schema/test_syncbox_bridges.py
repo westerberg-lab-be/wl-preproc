@@ -17,10 +17,10 @@ from tests.identities import new_animal
 def _six_runs():
     """Six runs of one 3 s trial each, over an 18 s montage: Task 5's task-PC
     recipe (`tests/timebase/test_bridge_sessions.py::_task_pc_session`)."""
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.synth.recipe import BlockSpec, MontageSpec
 
-    return {"blocks": tuple(BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=1, trial_duration_s=3.0)
+    return {"blocks": tuple(BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=1, trial_duration_s=3.0)
                             for _ in range(6)),
             "montages": (MontageSpec(start_s=0.0, end_s=18.0),)}
 

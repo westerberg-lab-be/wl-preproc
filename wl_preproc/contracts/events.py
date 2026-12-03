@@ -84,39 +84,47 @@ class Marker(IntEnum):
 
 
 class TaskTypeCode(IntEnum):
-    """Standing mapping tasks get reserved codes; lab-defined tasks start at 100.
+    """A task's code, carried inside `RUN_START` and `BLOCK_START` payloads.
+    wl-xtasks allocates them, 100-255 (`TASK_CODES`); this class mirrors one
+    only once it is allocated, as `TaskEvent` mirrors its vocabulary. None is
+    yet. A recording names its run's task by the rig's declared name; a code
+    not mirrored here is read and listed as its number.
 
-    **`CALIBRATION` is one of two mechanisms, for two different situations**
-    (ruled 2026-08-31; second-order design spec section 7 open question 2).
-    This one marks a WHOLE BLOCK as a calibration block: it declares itself in
-    its own `BLOCK_START` payload and needs no extra channel, which is what
-    makes a dedicated block self-describing in the recording. For a
-    calibration epoch that sits INSIDE another task, see
-    `TaskEvent.CALIBRATION_START`/`CALIBRATION_END`.
+    **Codes 1-7 were retired on 2026-12-03** by the PI's ruling, "renumber in
+    place" (wl-xcon's paradigm design `2026-12-02-paradigms-design.md`
+    section 3.2, answer 5b). They were RESTING_DARK 1, RF_MAP 2,
+    PASSIVE_FLASH 3, SHAPE_MAP 4, COLOR_MAP 5, MEMORY_GUIDED_SACCADE 6 and
+    CALIBRATION 7. wl-xcon never strobed a code but 0, so no recording but
+    this repository's synthetic ones carried them, and the PI accepted those
+    as test data. Until then this class said its values were "frozen and
+    never renumbered"; the ruling is the one exception, made while nothing
+    real used them.
 
-    This is what `schema/eye.py` splits `n_from_calibration_block` from
-    `n_from_task_fixation` on. Before it existed, that split was a provisional
-    reading of `MEMORY_GUIDED_SACCADE` -- a task the design spec motivates the
-    `role` word with, and never characterises as a calibration block.
-
-    **Values are frozen and never renumbered.** A separate piece of software
-    is written against these numbers, and a renumbering silently relabels
-    every block in every recording made before it.
+    **A whole calibration block** declares itself by the gaze-calibration
+    task's code, `GAZE_CALIBRATION_TASK_CODE`, None until wl-xtasks allocates
+    it. A calibration epoch inside any task is `TaskEvent.CALIBRATION_START`
+    and `CALIBRATION_END`, unchanged.
     """
 
-    RESTING_DARK = 1
-    RF_MAP = 2
-    PASSIVE_FLASH = 3
-    SHAPE_MAP = 4
-    COLOR_MAP = 5
-    MEMORY_GUIDED_SACCADE = 6
-    CALIBRATION = 7
+
+NO_TASK_CODE = 0
+"""A task that declares no code strobes this, as wl-xcon did for every task
+before the paradigms build."""
+
+TASK_CODES = range(100, 256)
+"""wl-xtasks' range for task codes (wl-xcon's paradigm design section 3.2)."""
+
+GAZE_CALIBRATION_TASK_CODE: int | None = None
+"""The gaze-calibration task's code: a block whose `BLOCK_START` carries it
+is a calibration block (`schema/eye.py::is_calibration_block`). None until
+wl-xtasks allocates it, so until then no block is one by its code. Read at
+call time, through this module."""
 
 
 class TargetRole(IntEnum):
     """Which on-screen target a `TARGET_POSITION` payload describes.
 
-    `TaskTypeCode.MEMORY_GUIDED_SACCADE` puts a fixation point and a target on
+    A memory-guided saccade task puts a fixation point and a target on
     screen simultaneously; without a role two payloads are ambiguous. It also
     tells calibration which target the animal was demonstrably looking at.
     """
@@ -191,19 +199,20 @@ class TaskEvent(IntEnum):
     window calibration fits against.
 
     **`CALIBRATION_START`/`CALIBRATION_END` are the second of the two
-    calibration mechanisms** (ruled 2026-08-31; the first is
-    `TaskTypeCode.CALIBRATION`). They bound a calibration epoch WITHIN any
-    task, so gathering calibration points does not require giving them their
-    own block -- the case a `TaskTypeCode` alone cannot express, since a block
-    has exactly one type.
+    calibration mechanisms** (ruled 2026-08-31; the first is a block carrying
+    the gaze-calibration task's code, `GAZE_CALIBRATION_TASK_CODE`). They
+    bound a calibration epoch WITHIN any task, so gathering calibration points
+    does not require giving them their own block -- the case a task code
+    alone cannot express, since a block has exactly one task.
 
     The two are complementary, not alternatives: a dedicated block reliably
     supplies six well-spread targets, which is what decides whether a session
     reaches the second-order rung at all, while an in-task epoch is what makes
     the points a normal task already produces attributable.
 
-    **Values are frozen and never renumbered**, for the reason
-    `TaskTypeCode`'s own docstring gives.
+    **Values are frozen and never renumbered**: a separate piece of software
+    is written against these numbers, and a renumbering silently relabels
+    every event in every recording made before it.
     """
 
     FIXATION_ACQUIRED = 256

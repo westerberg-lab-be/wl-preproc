@@ -292,7 +292,7 @@ def _land_calibrated_session(tmp_path_factory, *, dirname, session_id, subject,
     calibration fixations `_expected_raw_points` fits. Moved out of
     `_build_glissade_session` unchanged when `_build_pursuit_session` became
     its second user. Returns `session_key`."""
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.schema import core, timebase
     from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
     from wl_preproc.synth.session import generate_session
@@ -306,7 +306,7 @@ def _land_calibrated_session(tmp_path_factory, *, dirname, session_id, subject,
         rig="rig-a",
         systems=("syncbox", "ohdpi"),
         blocks=(
-            BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=n_trials, trial_duration_s=TRIAL_DURATION_S),
+            BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=n_trials, trial_duration_s=TRIAL_DURATION_S),
         ),
         montages=(MontageSpec(start_s=0.0, end_s=n_trials * TRIAL_DURATION_S),),
         n_ap_channels=4,
@@ -601,7 +601,7 @@ def _build_stepped_session(
 
     Returns `(session_key, segment, onset_times)`.
     """
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.schema import core, timebase
     from wl_preproc.synth.recipe import BlockSpec, EyeFixationSpec, MontageSpec, SessionRecipe
     from wl_preproc.synth.session import generate_session
@@ -649,7 +649,7 @@ def _build_stepped_session(
         rig="rig-a",
         systems=("syncbox", "ohdpi"),
         blocks=(
-            BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=n_trials, trial_duration_s=TRIAL_DURATION_S),
+            BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=n_trials, trial_duration_s=TRIAL_DURATION_S),
         ),
         montages=(MontageSpec(start_s=0.0, end_s=n_trials * TRIAL_DURATION_S),),
         n_ap_channels=4,

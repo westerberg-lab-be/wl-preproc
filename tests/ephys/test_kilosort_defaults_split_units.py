@@ -105,7 +105,7 @@ from collections import Counter
 import numpy as np
 import pytest
 
-from wl_preproc.contracts.events import TaskTypeCode
+from wl_preproc.synth.recipe import SyntheticTask
 from wl_preproc.ephys.sorter_geometry import kilosort_spacing
 from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SPATIAL_RECIPE
 
@@ -177,7 +177,7 @@ def _long_recipe(seed):
         update={
             "seed": seed,
             "blocks": (
-                BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=20, trial_duration_s=3.0),
+                BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=20, trial_duration_s=3.0),
             ),
             "montages": (MontageSpec(start_s=0.0, end_s=60.0),),
         }

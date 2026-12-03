@@ -113,7 +113,7 @@ def _fixations(saccades, start_s: float, end_s: float) -> list:
 def _build_planted_session(tmp_path_factory, session, seed: int):
     """Generate, land and calibrate the planted session, stopping short of
     the daemon. Returns `(session_key, saccades)`."""
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.schema import core, timebase
     from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
     from wl_preproc.synth.session import generate_session
@@ -131,7 +131,7 @@ def _build_planted_session(tmp_path_factory, session, seed: int):
     first_dropped = int((hold_s + OHDPI_PRE_ROLL_S) * OHDPI_FPS) - _DROPPED_FRAMES // 2
     recipe = SessionRecipe(
         session_id=session.session_id, subject=session.subject, rig="rig-a", systems=("syncbox", "ohdpi"),
-        blocks=tuple(BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=n, trial_duration_s=TRIAL_DURATION_S)
+        blocks=tuple(BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=n, trial_duration_s=TRIAL_DURATION_S)
                      for n in (_CAL_TRIALS, _BLOCK_TRIALS, _BLOCK_TRIALS)),
         montages=(MontageSpec(start_s=0.0, end_s=end_s),),
         n_ap_channels=4, ap_sample_rate_hz=30_000.0, seed=seed,
