@@ -971,7 +971,27 @@ Authorization: Bearer <token>
     its digest, from its start row, or null where the rig named none or named a path), `start_s` and
     `end_s` on the recording's clock, `closed`, wl-xcon's `stopped_because` and `stop_kind`,
     `calibration` (the display calibration the run ran against, from its start row in wl-xcon's
-    record, or null), `segments` (the `segment_id`s of the SpikeGLX segments it spans), and `blocks`;
+    record, or null), `segments` (the `segment_id`s of the SpikeGLX segments it spans), and `blocks`.
+    **Since 2026-12-03, each run's paradigm and config** (design spec `2026-12-03-paradigms-design.md`;
+    wl-xcon's paradigm design §5.9), every one null by default:
+    - `task_file`, the task file the rig was given. **Null means not recorded**: a run recorded before
+      wl-xcon's paradigm build, and every field below is then null. `''` is a path the rig wrote as no
+      text, reported in the flags;
+    - `paradigm_home` and `paradigm_also_in`: the paradigm its task declared as home, and the others it
+      is in (`[]` for none), in the version that ran;
+    - `config`, `config_version` and `config_settings`: the config it started from, by name, its version,
+      and its settings as the rig read them. **`task_file` set and `config` null means no config**: the run
+      started from its task's own starting values. Neither is ever filled from the other;
+    - `config_changed_at_start` and `config_changed_at_end`, each a list of `{name, config, run}`: each
+      setting whose value differed from the config's at the run's start, and at its end. Both are null with
+      no config. The end list is also null for a run with no end row, or where the rig wrote either list
+      malformed or left it out, which the flags then say;
+    - `paradigm_versions` (`{name: version or null}`) and `part_versions` (`{name: version}`).
+
+    A start row's `task_code` that differs from the code its `RUN_START` strobed is a flag ("run N: the
+    rig's record says task code A, the stream strobed B"), never a refusal. **Task codes 1-7 are retired**
+    (the PI's ruling of 2026-12-03): `task_code` is wl-xtasks' (100-255), 0 for none, or any other value as
+    its number, and is never named here;
   - each block: `block_number` (in the session), `block_in_run`, `block_type`, `start_s`,
     `end_s`, `closed` (null when never recorded, for a session read before 2026-10-01),
     `n_trials`;
