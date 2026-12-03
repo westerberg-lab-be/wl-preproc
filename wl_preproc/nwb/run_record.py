@@ -61,6 +61,36 @@ RUN_COLUMNS: dict[str, tuple[str, str]] = {
                        "draw with equal ends is the whole turn ('' if none)."),
     "generated": ("generated", "The conditions each block type's factorial generated, as JSON text ('[]' if no "
                                "block type of the run makes any, '' if its row does not say)."),
+    # The run's paradigm and config, where its start row carries `task_file`
+    # (design spec `2026-12-03-paradigms-design.md` goal 7; wl-xcon's
+    # paradigm design section 5.9). "Not recorded" is a run whose task_file
+    # is '': its start row is from before tasks declared names.
+    "task_file": ("task_file", "The task file the rig was given, as its path ('' if not recorded: a run recorded "
+                               "before its task declared a name, when the task column holds that path)."),
+    "paradigm_home": ("paradigm_home", "The paradigm its task declared as its home, in the version that ran ('' "
+                                       "if none, or not recorded)."),
+    "paradigm_also_in": ("paradigm_also_in", "The other paradigms its task declared itself in, as JSON text ('[]' "
+                                             "if none, '' if not recorded)."),
+    "config": ("config", "The config the run started from, by name: '' for no config where task_file is set (the "
+                         "run started from its task's own starting values), and for not recorded where task_file "
+                         "is ''."),
+    "config_version": ("config_version", "That config's version ('' for no config, or not recorded)."),
+    "config_settings": ("config_settings", "That config's settings as the rig read them at the run's start, as "
+                                           "JSON text ('' for no config, or not recorded)."),
+    "config_changed_at_start": ("config_changed_at_start", "Each setting whose starting value differed from the "
+                                                           "config's (the config's own, else the task's start), as "
+                                                           "JSON text, a list of {name, config, run} sorted by name "
+                                                           "('[]' if none differed, '' for no config, or not "
+                                                           "recorded)."),
+    "config_changed_at_end": ("config_changed_at_end", "Each setting whose value at the run's end differed from "
+                                                       "the config's, as JSON text, a list of {name, config, run} "
+                                                       "sorted by name; every change in between is in the "
+                                                       "parameter_changes table ('[]' if none differed, '' for no "
+                                                       "config, for a run with no end row, or not recorded)."),
+    "paradigm_versions": ("paradigm_versions", "The version of its home paradigm and of each it is also in, as "
+                                               "JSON text, null where unread ('' if not recorded)."),
+    "part_versions": ("part_versions", "The version of every part its task loaded, as JSON text ('' if not "
+                                       "recorded)."),
     # Not the rig's: wl.works' request's, written for every run (`MARK_FIELDS`).
     "marked_bad": ("marked_bad", "Whether wl.works' record marks the run bad for behaviour, as the request "
                                  "stated it."),
@@ -96,8 +126,11 @@ def _flag(value: bool | None) -> int:
 
 def _run_value(field: str, rig: RigRun | None):
     value = None if rig is None else getattr(rig, field)
-    if field in ("plan_form", "draws", "generated", "left", "color_sets", "specials"):
+    if field in ("plan_form", "draws", "generated", "left", "color_sets", "specials", "config_settings",
+                 "config_changed_at_start", "config_changed_at_end", "paradigm_versions", "part_versions"):
         return _text(value)
+    if field == "paradigm_also_in":
+        return _text(None if value is None else list(value))
     if field in ("rig_trials", "presentations"):
         return _whole(value)
     if field == "seed":
