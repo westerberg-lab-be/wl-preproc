@@ -122,6 +122,17 @@ class BehaviorCameraSidecar(BaseModel):
 _SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
+def yaml_loader_line() -> str:
+    """The daily report's one line on which loader parses camera sidecars
+    (scaling design spec section 4.4, the older minors' b11), so a slow
+    machine is explainable: the pure-Python loader took 40-57 s for a
+    two-hour sidecar."""
+    if _SAFE_LOADER is yaml.SafeLoader:
+        return ("- Camera sidecars are parsed with PyYAML's pure-Python loader: this PyYAML has no libyaml, so a "
+                "two-hour sidecar takes about a minute to read")
+    return "- Camera sidecars are parsed with libyaml's loader (CSafeLoader)"
+
+
 def read_sidecar(path: Path) -> BehaviorCameraSidecar:
     """The sidecar at `path`, parsed once per process for as long as the file
     is unchanged (design spec section 4.7, amendment 2): keyed by its

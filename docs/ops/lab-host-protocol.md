@@ -500,10 +500,14 @@ than something one side can do quietly.
 - **`metadata.subject_details`**, optional, is wl.works' own record of the animal:
   `species` (1 to 64 characters), `sex` (`M`, `F` or `U`, default `U`), `date_of_birth`, and
   `nickname` (**1 to 64 characters, since 2026-11-24**; a longer or empty one is a `422`).
-  The latest request wins. A request without `nickname` leaves the stored one as it was.
+  The latest request wins. A request without `nickname` leaves the stored one as it was, and **since
+  2026-12-02 so does a request without `sex`**: the default `U` is no longer written over a known sex,
+  though a `sex` of `U` stated is.
   - **`nickname` is in the file's subject**, in `/general/subject/description`: "Nickname
-    <name>, as wl.works' record gives it. As wl.works' job request stated it (design spec
-    section 9)." A nickname that equals the subject's id (the stand-in the landing stub
+    <name>, as wl.works' record gives it. Species, sex and date of birth as wl.works' job requests
+    last stated them (design spec section 9); one no request stated is unknown here: sex U, no
+    species, no date of birth." (Since 2026-12-02; before it, the second sentence read "As
+    wl.works' job request stated it (design spec section 9).") A nickname that equals the subject's id (the stand-in the landing stub
     writes) is not stated, and the description's `subject.nickname` is then null.
   - **A changed nickname does not correct files already built**, unlike species, sex and date of
     birth: a file states the nickname stored when it was built. A file built after the change
@@ -1005,7 +1009,7 @@ Authorization: Bearer <token>
     creation time), each only within 60 s of the manifest's `started_at`, else `manifest` (`started_at`
     itself, which `session_datetime` is). Worked out once by the daemon, after the session's event codes
     are read, and the value every NWB file of the session built since it was stored starts at
-    (`timebase/clock_reference`'s `reference_datetime`); a file built before a session was re-timed keeps
+    (`timebase.ClockReference`'s `reference_time`, which the NWB file's timebase table calls `reference_datetime`); a file built before a session was re-timed keeps
     the value it was built with (see below). Both are null until it is stored. It is what places a
     time of day between runs: `session_datetime` may be up to 60 s from it, and a run's `start_s` counts
     from it;

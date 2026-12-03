@@ -266,7 +266,7 @@ def change_fields(rows: list[str]) -> tuple[list[ChangeFields], list[str]]:
     per field (`events/rigfields.py`'s rule), and each kind outside `KINDS`,
     once: published as written and counted nowhere (`acts`)."""
     fields = Fields(("change row", "change rows"))
-    out, unknown = [], collections.Counter()
+    out, unknown, unsaid = [], collections.Counter(), 0
     for text in rows:
         row = json.loads(text)
         meaning = row.get("meaning") if isinstance(row.get("meaning"), dict) else {}
@@ -275,6 +275,8 @@ def change_fields(rows: list[str]) -> tuple[list[ChangeFields], list[str]]:
         kind = "set" if "kind" not in row else fields.read(row, "kind", TEXT) or ""
         if kind and kind not in KINDS:
             unknown[kind] += 1
+        if "kind" in row and row["kind"] in (None, ""):
+            unsaid += 1
         staged_by = fields.read(row, "staged_by", MAPPING)
         out.append(ChangeFields(
             kind=kind, change=fields.read(row, "change", WHOLE), trial_number=fields.read(row, "trial_number", WHOLE),
@@ -286,6 +288,9 @@ def change_fields(rows: list[str]) -> tuple[list[ChangeFields], list[str]]:
             detail=_json({key: _no_names(value) for key, value in row.items() if key not in _CHANGE_FIELDS}),
             staged_by_kind=fields.read(staged_by or {}, "kind", TEXT, field="staged_by.kind")))
     return out, [*fields.problems(), *(
+        [f"{unsaid} change {'row' if unsaid == 1 else 'rows'}: `kind` is null or empty, so "
+         f"{'it is' if unsaid == 1 else 'they are'} published as '' and not counted as a person's act"]
+        if unsaid else []), *(
         f"{n} change {'row' if n == 1 else 'rows'}: `kind` is {kind!r}, which no build of wl-xcon this reader knows "
         "writes, so it is published as written and not counted as a person's act" for kind, n in sorted(unknown.items()))]
 

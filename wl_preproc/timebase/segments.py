@@ -862,3 +862,19 @@ def rate_fit_from_row(row: dict) -> RateFit:
         residual_us_rms=row["residual_us_rms"],
         residual_us_max=row["residual_us_max"],
     )
+
+
+def case_collisions(segment_ids: list[str]) -> list[tuple[str, str]]:
+    """Each pair of `segment_ids` that differ only in case, in the order met.
+    `core.Segment`'s key compares case-insensitively under MySQL's default
+    collation, and a DataJoint definition cannot declare a binary one, so
+    such a pair would collide on insert (the older minors' b14)."""
+    seen: dict[str, str] = {}
+    pairs = []
+    for segment_id in segment_ids:
+        folded = segment_id.casefold()
+        if folded in seen:
+            pairs.append((seen[folded], segment_id))
+        else:
+            seen[folded] = segment_id
+    return pairs

@@ -167,7 +167,8 @@ class Stimulus:
     eye_at: tuple[tuple[str, Place], ...] = ()
     # Console settings build: as drawn, on the entry and parallel to its
     # objects (`objects_as_drawn`, and `eye_objects_as_drawn` by eye);
-    # `carries` names the CONSOLE_KEYS the entry or any of its objects has.
+    # `carries` names the CONSOLE_KEYS the entry or any of its objects has,
+    # `light_xyz_cd_m2` (XC-562), and the pop-out revision's tokens below.
     as_drawn: AsDrawn = AsDrawn()
     objects_as_drawn: tuple[AsDrawn, ...] = ()
     eye_objects_as_drawn: tuple[tuple[str, tuple[AsDrawn, ...]], ...] = ()

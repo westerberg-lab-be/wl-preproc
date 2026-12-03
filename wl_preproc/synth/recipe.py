@@ -598,8 +598,10 @@ class SessionRecipe(BaseModel):
         n_waited = sum(block.n_trials for block in self.blocks)
         if self.trial_waits_s and len(self.trial_waits_s) != n_waited:
             raise ValueError(f"trial_waits_s names {len(self.trial_waits_s)} trials, and the session has {n_waited}")
-        if any(wait < 0 for wait in self.trial_waits_s):
-            raise ValueError("trial_waits_s holds a negative wait")
+        # `not wait >= 0` refuses a NaN too, which `wait < 0` let through (the
+        # older minors' b20).
+        if any(not wait >= 0 for wait in self.trial_waits_s):
+            raise ValueError("trial_waits_s holds a negative wait or one that is not a number")
         covered = sum(m.end_s - m.start_s for m in self.montages)
         if abs(covered - self.duration_s) > 1e-6:
             raise ValueError(

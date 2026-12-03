@@ -195,6 +195,7 @@ def test_an_ni_file_whose_reader_raises_any_error_is_left_out_and_no_stage_error
     (fill,) = session.fills
     assert not fill.filled and fill.why == FILL_NO_NI
     assert any(record.levelno == logging.WARNING and str(ni_file) in record.getMessage()
+               and "KeyError" in record.getMessage()
                for record in caplog.records)
 
 

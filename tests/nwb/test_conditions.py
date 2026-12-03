@@ -28,7 +28,9 @@ def test_trials_join_the_rig_record_by_trial_number_only():
     matched, notes = join(trials, record)
     assert list(matched) == [1]
     assert notes == ["line 5: not JSON", "1 trial number(s) appear more than once in the rig record",
-                     "2 trial(s) have no single line in the rig record"]
+                     "2 trial(s) have no single line in the rig record",
+                     "1 line(s) of the rig record join no trial of the recording, so nothing they carry is "
+                     "published"]
     assert join(trials, None) == ({}, ["no rig trial record (xcon/trials.jsonl)"])
 
 
@@ -257,3 +259,39 @@ def test_a_staircases_or_pools_value_is_drawn_never_the_conditions_own():
     (entry,) = block_conditions(trials, matched, {})
     assert entry["settings"] == {"contrast": 0.5} and entry["varying"] == {}
     assert (entry["drawn"]["set_size"]["sources"], entry["drawn"]["odd_color"]["sources"]) == (["staircase"], ["pool"])
+
+
+def test_a_rig_line_that_joins_no_trial_is_said_with_any_color_realized_it_carried():
+    """The older minors' b7: a line whose number no trial of the recording
+    has is dropped, and with it the only `color_realized` of every later
+    trial at that luminance; the notes count such lines and name that loss."""
+    from wl_preproc.events.rigtrials import RigRecord, RigTrial
+    from wl_preproc.nwb.conditions import join
+
+    lost = RigTrial(number=8, index=1, outcome="correct", block="main", condition="a", params={},
+                    color_realized={"isohue": [{"luminance_cd_m2": 12.0}]})
+    kept = RigTrial(number=7, index=0, outcome="correct", block="main", condition="a", params={})
+    matched, notes = join([_trial(7, 0.0)], RigRecord(trials=(kept, lost), problems=()))
+    assert matched == {7: kept}
+    assert notes == ["1 line(s) of the rig record join no trial of the recording, so nothing they carry is "
+                     "published; 1 of them realized a color set's luminance (color_realized), which later "
+                     "trials at that luminance no longer show"]
+
+
+def test_a_line_of_a_trial_in_another_file_of_the_session_is_not_said_to_join_nothing():
+    """The older minors' final review, C1: a file holds only its runs' trials,
+    and the rig record is the session's; a line whose trial is in another
+    file of the session joins a trial of the recording, so only a line no
+    trial of the session has is said."""
+    from wl_preproc.events.rigtrials import RigRecord, RigTrial
+    from wl_preproc.nwb.conditions import join
+
+    lines = tuple(RigTrial(number=n, index=n - 1, outcome="correct", block="main", condition="a", params={},
+                           color_realized={"isohue": [{"luminance_cd_m2": 12.0}]} if n == 1 else None)
+                  for n in (1, 2, 3, 4))
+    record = RigRecord(trials=lines, problems=())
+    matched, notes = join([_trial(3, 2.0), _trial(4, 3.0)], record, session_trial_ids={1, 2, 3, 4})
+    assert list(matched) == [3, 4] and notes == []
+    _matched, notes = join([_trial(3, 2.0)], record, session_trial_ids={1, 3})
+    assert notes == ["2 line(s) of the rig record join no trial of the recording, so nothing they carry is "
+                     "published"]

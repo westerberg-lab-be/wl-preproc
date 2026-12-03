@@ -116,10 +116,11 @@ def add_eye_tables(nwb: NWBFile, calibration: list[dict], validity: dict, repair
             runs = sorted(validity[eye])
             module.add(TimeIntervals(
                 name=f"eye_validity_{eye}",
-                description=f"Stretches of the {eye} eye the validity mask withheld, with the mask's label.",
+                description=(f"Stretches of the {eye} eye the validity mask marked, with the mask's label: a blink or "
+                             "an invalid stretch is withheld, a lost one is carried, not withheld."),
                 columns=[column("start_time", "Start, session seconds.", [r[0] for r in runs]),
                          column("stop_time", "Stop, session seconds.", [r[1] for r in runs]),
-                         column("label", "blink or invalid.", [r[2] for r in runs])],
+                         column("label", "blink, invalid or lost.", [r[2] for r in runs])],
             ))
         if eye in repairs:
             runs = sorted(repairs[eye])

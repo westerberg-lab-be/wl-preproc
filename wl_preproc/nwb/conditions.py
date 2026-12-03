@@ -40,9 +40,13 @@ def _text(value) -> str:
     return json.dumps(value, sort_keys=True)
 
 
-def join(trials: list[dict], record: RigRecord | None) -> tuple[dict[int, RigTrial], list[str]]:
+def join(trials: list[dict], record: RigRecord | None,
+         session_trial_ids: set[int] | None = None) -> tuple[dict[int, RigTrial], list[str]]:
     """`{trial_id: RigTrial}` for every trial the rig's record names exactly
-    once, and the notes on everything that did not join."""
+    once, and the notes on everything that did not join. A line is said to
+    join no trial only where no trial of the session (`session_trial_ids`;
+    the file's own where not given) has its number: a file holds its runs'
+    trials, the record the session's (the older minors' final review, C1)."""
     if record is None:
         return {}, ["no rig trial record (xcon/trials.jsonl)"]
     notes = list(record.problems)
@@ -55,6 +59,15 @@ def join(trials: list[dict], record: RigRecord | None) -> tuple[dict[int, RigTri
     unmatched = len(trials) - len(matched)
     if unmatched:
         notes.append(f"{unmatched} trial(s) have no single line in the rig record")
+    # A line no trial of the recording has is dropped; one that realized a
+    # luminance takes that `color_realized` with it (the older minors' b7).
+    ids = session_trial_ids if session_trial_ids is not None else {trial["trial_id"] for trial in trials}
+    unjoined = [line for number, line in by_number.items() if number not in ids]
+    if unjoined:
+        realized = sum(line.color_realized is not None for line in unjoined)
+        notes.append(f"{len(unjoined)} line(s) of the rig record join no trial of the recording, so nothing they "
+                     "carry is published" + (f"; {realized} of them realized a color set's luminance "
+                     "(color_realized), which later trials at that luminance no longer show" if realized else ""))
     return matched, notes
 
 

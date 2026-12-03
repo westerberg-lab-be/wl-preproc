@@ -104,3 +104,20 @@ def test_gaps_are_named_by_their_runs():
     assert gap_name(0, RUNS) == "before run 1"
     assert gap_name(1, RUNS) == "between runs 1 and 2"
     assert gap_name(3, RUNS) == "after run 3"
+
+
+def test_an_empty_run_list_and_a_widening_that_is_not_a_number_are_refused_plainly():
+    """The older minors' b34: `gap_name` over no runs raised IndexError, and
+    `window` took a NaN or infinite widening; each is a plain ValueError."""
+    import datetime
+
+    import pytest
+
+    from wl_preproc.montage.edges import gap_name, window
+
+    with pytest.raises(ValueError, match="no runs"):
+        gap_name(0, [])
+    at = datetime.datetime(2027, 1, 1, 10, 0)
+    for widen in (float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="widen_s"):
+            window(at, at, widen)

@@ -25,7 +25,8 @@ def new_file(session: dict) -> NWBFile:
     date_of_birth = subject.get("date_of_birth")
     if isinstance(date_of_birth, datetime.date) and not isinstance(date_of_birth, datetime.datetime):
         date_of_birth = datetime.datetime.combine(date_of_birth, datetime.time(), tzinfo=datetime.timezone.utc)
-    description = "As wl.works' job request stated it (design spec section 9)."
+    description = ("Species, sex and date of birth as wl.works' job requests last stated them (design spec "
+                   "section 9); one no request stated is unknown here: sex U, no species, no date of birth.")
     if subject.get("nickname"):
         description = f"Nickname {subject['nickname']}, as wl.works' record gives it. {description}"
     return NWBFile(

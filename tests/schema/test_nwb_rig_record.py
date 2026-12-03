@@ -146,3 +146,12 @@ def test_the_file_holds_the_training_records_of_its_runs_at_their_session_times(
         assert module["controls"].to_dataframe()["kind"].tolist() == ["pause", "note"]
     assert canonical.description["training_records"] == {"parameter_changes": 2, "controls": 3}
     assert derivative.description["training_records"] == {"parameter_changes": 1, "controls": 2}
+
+
+def test_a_file_of_some_runs_does_not_say_the_other_runs_lines_join_nothing(built):
+    """The older minors' final review, C1: the rig record is the session's and
+    the file holds run 1's trials, so run 2's lines join trials of the
+    recording, in another file, and no note says they join nothing."""
+    _canonical_built, derivative = built
+    assert derivative.status == "written", (derivative.reason, derivative.findings)
+    assert [note for note in derivative.description["notes"] if "join no trial" in note] == []

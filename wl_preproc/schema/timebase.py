@@ -174,6 +174,20 @@ class SessionClock(dj.Imported):
             return choose_landed(Path(session_dir), key["subject"], landed_without, already_timed), None, inputs
         except NoClock as error:
             return None, refusal_reason(error, Path(session_dir)), inputs
+        except Exception as error:  # noqa: BLE001 -- the older minors' b13
+            # Recorded for these inputs, so it is not retried until a file
+            # changes: after a fix in a reader, delete the session's
+            # `ClockRefusal` row (or bump `CHOICE_RULES`) to choose again.
+            # Any other error used to escape, park the job, and leave the
+            # events stage saying "not recorded yet" on every pass. It is a
+            # refusal for these inputs, said by its type, and its traceback is
+            # logged; the choice is made again when an input changes.
+            import logging
+
+            from wl_preproc.timebase.clock import clipped
+
+            logging.getLogger(__name__).warning("%s: choosing its clock failed", session_dir, exc_info=True)
+            return None, clipped(f"choosing its clock failed: {type(error).__name__}: {error}"), inputs
 
     def make_insert(self, key: dict, choice, reason: str | None, inputs: str) -> None:
         """The clock, its refusal cleared; or, where none can time it, its
@@ -201,7 +215,7 @@ class ClockRefusal(dj.Manual):
     # recorded. Key: (subject, session_datetime).
     -> pipeline.Session
     ---
-    reason : varchar(255)  # one sentence, as `NoClock` gave it
+    reason : varchar(255)  # one sentence, as `NoClock` or an unexpected error choosing the clock gave it
     inputs : char(64)      # sha256 hex of the choice's inputs
     """
 
@@ -762,7 +776,7 @@ class SystemTimebase(dj.Computed):
         self.Copy.insert1({
             **copy, "outcome": "placed", "ni_channel": placement.match.channel, "signal": placement.match.signal,
             "n_pairs": len(pairs), "n_dropped": placement.match.n_dropped,
-            "dropped_stretches": clipped(stretches_text(placement.match.dropped_stretches)) or None, "lag_s": lag_s,
+            "dropped_stretches": stretches_text(placement.match.dropped_stretches, limit=255) or None, "lag_s": lag_s,
             "lag_measured": source_datetime is not None, "lag_source_datetime": source_datetime,
             "agreement_us": agreement_us, "offset_s": offset.offset_s, "residual_us": offset.residual_us,
             "first_sample": placement.first_sample, "search_unaimed": _unaimed(placement.search_unaimed),

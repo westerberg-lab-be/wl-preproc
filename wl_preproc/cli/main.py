@@ -183,6 +183,32 @@ def _set_nidq_timezone(parser: argparse.ArgumentParser, args: argparse.Namespace
         parser.error(f"--nidq-timezone: {error}")
 
 
+def _add_with_detector(subparser: argparse.ArgumentParser) -> None:
+    """`--with-detector`, an opt-in detector run in this process (scaling
+    design spec section 5, amendment 6; BMD is off by default). Its name is
+    checked once parsed (`_request_detectors`), so a command that runs no
+    detector never imports the registry (the older minors' b9)."""
+    subparser.add_argument("--with-detector", action="append", default=[], metavar="NAME",
+                           help="also run this opt-in detector")
+
+
+def _request_detectors(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """The opt-in detectors asked for, requested for this process; one that is
+    not opt-in exits 2, naming it."""
+    from wl_preproc.eye.detect import registry
+
+    try:
+        registry.request(args.with_detector)
+    except ValueError as error:
+        parser.error(f"--with-detector: {error}")
+
+
+def absolute_path(text: str) -> Path:
+    """An NWB root, absolute: a file's recorded path must not depend on where
+    the command was run (the older minors' b42)."""
+    return Path(text).resolve()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wlpp")
     subparsers = parser.add_subparsers(dest="group", required=True)
@@ -206,7 +232,9 @@ def main(argv: list[str] | None = None) -> int:
 
     generate.add_argument("--profile", choices=sorted(RECIPES), default="ci")
 
-    subparsers.add_parser("doctor", help="check this host's readiness")
+    # The detector request is per process, so `doctor` and `nwb build` take
+    # it too (the older minors' b10).
+    _add_with_detector(subparsers.add_parser("doctor", help="check this host's readiness"))
 
     delete = subparsers.add_parser("delete", help="delete a session's rows from a stage down")
     delete.add_argument("--session", required=True)
@@ -234,32 +262,28 @@ def main(argv: list[str] | None = None) -> int:
     daemon_p.add_argument("--share", default=None)
     # Optional like `--nas-root`: absent, the NWB builder stage is skipped
     # and says so (design spec `2026-09-28-nwb-builder-design.md` section 2).
-    daemon_p.add_argument("--nwb-root", type=Path, default=None)
+    daemon_p.add_argument("--nwb-root", type=absolute_path, default=None)
     # Publishing (design spec `2026-09-29-nwb-publishing-design.md` section
     # 3): each share as where it is mounted here and its name, the NAS named
     # by `--host`. Without the slow share, publishing is skipped.
-    daemon_p.add_argument("--nwb-slow-root", type=Path, default=None)
+    daemon_p.add_argument("--nwb-slow-root", type=absolute_path, default=None)
     daemon_p.add_argument("--nwb-slow-share", default=None)
-    daemon_p.add_argument("--nwb-fast-root", type=Path, default=None)
+    daemon_p.add_argument("--nwb-fast-root", type=absolute_path, default=None)
     daemon_p.add_argument("--nwb-fast-share", default=None)
     # Free space moves to the fast share leave; unset, a tenth of the share.
     daemon_p.add_argument("--nwb-fast-headroom-gb", type=float, default=None)
-    # An opt-in detector, run for every session this pass handles (scaling
-    # design spec section 5, amendment 6). BMD is off by default.
-    from wl_preproc.eye.detect.registry import OPT_IN
-
-    daemon_p.add_argument("--with-detector", action="append", default=[], choices=sorted(OPT_IN),
-                          help="also run this opt-in detector")
+    _add_with_detector(daemon_p)
     _add_nidq_timezone(daemon_p)
 
     nwb_p = subparsers.add_parser("nwb", help="NWB export")
     nwb_sub = nwb_p.add_subparsers(dest="action", required=True)
     nwb_build = nwb_sub.add_parser("build", help="build one activation's NWB file and record it")
+    _add_with_detector(nwb_build)
     nwb_build.add_argument("--subject", required=True)
     nwb_build.add_argument("--session-datetime", required=True, type=datetime.datetime.fromisoformat)
     nwb_build.add_argument("--montage-id", required=True, type=int)
     nwb_build.add_argument("--activation-id", required=True, type=int)
-    nwb_build.add_argument("--nwb-root", required=True, type=Path)
+    nwb_build.add_argument("--nwb-root", required=True, type=absolute_path)
     nwb_build.add_argument("--prefix", default=DEFAULT_PREFIX)
 
     ingest_parser = subparsers.add_parser("ingest", help="scan a storage root once")
@@ -410,6 +434,13 @@ def main(argv: list[str] | None = None) -> int:
         # `raise SystemExit`) still means 2; argparse's own usage errors already
         # carry 2 themselves.
         return 2 if exc.code is None else int(exc.code)
+    # An opt-in detector asked for is requested once parsed, before anything
+    # runs, and a name that is not one is a usage error like any other: 2.
+    if hasattr(args, "with_detector"):
+        try:
+            _request_detectors(parser, args)
+        except SystemExit as exc:
+            return 2 if exc.code is None else int(exc.code)
 
     if args.group == "schemas" and args.action == "export":
         for path in export_schemas(args.out):
@@ -832,7 +863,6 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--nwb-fast-root needs --nwb-slow-root: the slow share is every file's long-term home")
         from wl_preproc.eye.detect import registry
 
-        registry.request(args.with_detector)
         # A registered detector without its libraries errors on every job,
         # quietly, and every NWB then waits on it for ever (the U'n'Eye
         # review's minor 3). A half-installed host is stopped before a pass,

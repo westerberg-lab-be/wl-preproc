@@ -25,6 +25,8 @@ _ASSIGNED_BY = {
 }
 
 _COLUMNS = (
+    ("rel_x", "The site's x position on its probe, in micrometres, as ephys.ProbeType.Electrode gives it."),
+    ("rel_y", "The site's y position on its probe, in micrometres, as ephys.ProbeType.Electrode gives it."),
     ("shank", "The site's shank on its probe."),
     ("electrode", "The site's number on its probe model, as ephys.ProbeType.Electrode numbers it."),
     ("target_area", "The insertion's aim, as wl.works' item_insertion.targetArea states it, or empty when none "
@@ -71,6 +73,8 @@ def add_probes(nwb: NWBFile, probes: list[dict]) -> None:
         device = nwb.create_device(
             name=_name(probe["serial"]), serial_number=probe["serial"], model=models.get(part),
             description=(f"The probe the recording's .meta names, serial {probe['serial']}." if part is not None
+                         else f"The probe the recording's .meta names, serial {probe['serial']}; the .meta "
+                              "names no part number, so its type is unknown." if probe.get("named_by") == "meta"
                          else f"Probe {probe['serial']}, as wl.works' report names it; the recording does not "
                               "name its type."))
         number = probe["insertion_number"]

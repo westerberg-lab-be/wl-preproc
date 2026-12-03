@@ -425,3 +425,45 @@ def test_a_sample_missing_in_one_column_is_missing():
     assert np.all(np.isfinite(np.array(match.pairs)))
     assert not np.any((device > 100.0) & (device < 110.0))
     assert np.max(np.abs(_offsets(match, -3.0))) <= ON_THE_LINE_S
+
+
+def test_an_aimed_search_says_the_stretch_it_searched():
+    """The older minors' a13: windows started at `eye_from_s` are not the
+    first SEARCH_PREFIX_S of the eye's, so the refusal names the stretch."""
+    rng = np.random.default_rng(4)
+    eye_time = _eye_time(220.0)
+    trace = _gaze_xy(rng, eye_time.size).T
+    channels = [_noise_channel(rng, 225.0) for _ in range(3)]
+    with pytest.raises(NoCopy, match=r"from 30 s of the eye's, over 600 s"):
+        find_channel(eye_time, {"Left P1-P4 (X, Y)": trace}, channels, FS, eye_from_s=30.0)
+    with pytest.raises(NoCopy, match=r"in the first 600 s"):
+        find_channel(eye_time, {"Left P1-P4 (X, Y)": trace}, channels, FS)
+
+
+def test_the_stored_stretches_are_cut_at_a_whole_stretch():
+    """The older minors' a11: a stretch list past 255 characters is cut at
+    the last whole stretch, with how many more, never mid-number."""
+    from wl_preproc.timebase.analog_copy import stretches_text
+
+    stretches = [(100.0 + 20 * i, 110.0 + 20 * i) for i in range(40)]
+    text = stretches_text(stretches, limit=255)
+    assert len(text) <= 255 and text.endswith(" more")
+    shown, more = text.rsplit(", and ", 1)
+    assert all(part.endswith(" s") for part in shown.split(", "))
+    assert int(more.split()[0]) + len(shown.split(", ")) == 40
+    assert stretches_text(stretches[:2], limit=255) == "100.0-110.0 s, 120.0-130.0 s"
+
+
+def test_a_peak_at_the_bands_edge_is_kept_only_where_it_is_a_local_maximum():
+    """The older minors' b26: at the band's edge the highest correlation can
+    be the shoulder of a peak beyond the band, a pair up to 50 ms off that
+    spends the drop budget; it is no peak unless it tops its neighbour
+    outside the band too."""
+    from wl_preproc.timebase.analog_copy import _band_peak
+
+    rising = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.9])  # the true peak lies beyond the band's last index
+    assert _band_peak(rising, 1, 5) is None
+    inner = np.array([0.1, 0.2, 0.9, 0.4, 0.3, 0.2, 0.1])
+    assert _band_peak(inner, 1, 5) == 2
+    edge_top = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.9, 0.2])  # at the edge and above its outside neighbour
+    assert _band_peak(edge_top, 1, 5) == 5

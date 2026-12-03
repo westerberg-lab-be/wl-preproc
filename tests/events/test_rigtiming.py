@@ -262,8 +262,14 @@ def test_when_neither_fit_holds_the_reason_given_is_the_sessions_own():
                _c3_change(4, code=None, at=_rig(65.0))]
     timing = time_records(_records(changes=changes), {4130: [50.0, 60.0, 70.0]}, [])
     assert timing.clock is None and timing.changes[3] is None
-    assert timing.problems == ("parameter_changes.jsonl: 1 row strobed nothing, and the rig's clock could not be "
-                               "fitted to the recording (none of its instants matched a code), so it is not timed",)
+    # The older minors' a2: the change rows' own miss, which can show a step in
+    # the rig's clock, is said too, not only the session's reason.
+    with_rows, unfitted = timing.problems
+    assert with_rows.startswith("parameter_changes.jsonl: with its rows the rig's clock would not fit (its "
+                                "instants ")
+    assert with_rows.endswith(", nor without them (none of its instants matched a code)")
+    assert unfitted == ("parameter_changes.jsonl: 1 row strobed nothing, and the rig's clock could not be "
+                        "fitted to the recording (none of its instants matched a code), so it is not timed")
 
 
 def test_a_form_is_timed_by_its_code_and_a_shaping_or_withdrawn_row_by_the_rigs_clock():
@@ -278,3 +284,15 @@ def test_a_form_is_timed_by_its_code_and_a_shaping_or_withdrawn_row_by_the_rigs_
     assert timing.changes[0] == 50.0
     assert timing.changes[1] == pytest.approx(40.0, abs=1e-6) and timing.changes[2] == pytest.approx(60.0, abs=1e-6)
     assert timing.problems == ()
+
+
+def test_instants_that_are_all_one_time_do_not_advance():
+    """The older minors' a5 (wl-xcon's finding): rig instants that are all one
+    float give a rate of about 1e-22, not 0, so the fit used to report a miss
+    of about 1e15 s; they do not advance, and the reason says so."""
+    from wl_preproc.events.rigtiming import fit_rig_clock
+
+    # Found by search: the mean of these three floats is not the float itself.
+    at = 1738120423.7688212
+    pairs = [(at, 1899.4658917046336), (at, 2613.0693652074547), (at, 3488.546341058758)]
+    assert fit_rig_clock(pairs) == "its instants do not advance with the recording's"

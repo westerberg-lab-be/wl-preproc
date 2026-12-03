@@ -1039,3 +1039,20 @@ def test_a_later_clocks_bridge_clause_reads_as_the_brief_gives_it():
         "lost its code words: no readable NI recording")
     assert _bridge_clause(row(SEGMENT_AFTER_RESTART, None)) == ", and no bridge placed it"
     assert _bridge_clause(row(SEGMENT_AFTER_RESTART, "why not")) == ", and no bridge placed it: why not"
+
+
+def test_the_report_says_which_yaml_loader_parses_camera_sidecars(scanned, monkeypatch):
+    """The older minors' b11 (scaling design spec section 4.4): libyaml's
+    loader where PyYAML has it, the pure-Python one otherwise, said once, so
+    a slow machine is explainable."""
+    import yaml
+
+    from wl_preproc.contracts import sidecar
+
+    assert sidecar.yaml_loader_line().startswith("- Camera sidecars are parsed with ")
+    monkeypatch.setattr(sidecar, "_SAFE_LOADER", yaml.SafeLoader)
+    assert "pure-Python" in sidecar.yaml_loader_line()
+    monkeypatch.undo()
+    root, prefix = scanned("yaml1")
+    section = _section(build_report(root, prefix=prefix), "Disk")
+    assert section.count("Camera sidecars are parsed with ") == 1

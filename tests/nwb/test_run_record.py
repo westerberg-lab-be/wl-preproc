@@ -235,3 +235,17 @@ def test_the_runs_table_says_each_runs_special_trials():
     runs, blocks = _file(1)
     run_record(runs, blocks, RigRuns(runs=(_run(1, 0),), problems=()), {})
     assert "specials" not in runs[0]["record"]
+
+
+def test_a_block_ended_three_times_is_said_once_with_its_count():
+    """The older minors' a4: three ends of one block are one note that says
+    three times, not two notes that each say twice."""
+    from wl_preproc.nwb.run_record import run_record
+
+    runs, blocks = _file(1)
+    rig = _run(block_ends=(BlockEnd("easy", "rule", None, 0, 11, 0, None),
+                           BlockEnd("easy", "time", None, 0, 11, 1, None),
+                           BlockEnd("easy", "next", None, 0, 11, 2, None)))
+    _tables, notes = run_record(runs, blocks, RigRuns(runs=(rig,), problems=()), {(0, 0): 101})
+    assert blocks[0]["ended"] == "rule"
+    assert notes == ["run 1: the rig's record ends block 11 3 times; the first end is kept"]

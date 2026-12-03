@@ -213,7 +213,14 @@ def test_the_colour_texts_name_the_light_as_drawn():
     # named with where it holds (the final review's minor 3, re-graded).
     assert not any("a look's light is its color's xyz times its fraction" in text for text in texts)
     assert "light_xyz_cd_m2" in COLUMNS["color_realized"] and "light_xyz_cd_m2" in RUN_COLUMNS["color_sets"][1]
-    assert "a ring drawn in a color set's light" in dict(TABLES["stimuli"][1])["light_xyz_cd_m2"]
+    # wl-xcon's XC-565 (its main 02ad4b34): since 2026-12-01 a ring or a bar in a color set's light writes its
+    # light, so the null case holds only for a recording made before it.
+    texts = [text for table in ("stimuli", "stimulus_objects") for name, text in TABLES[table][1]
+             if name in ("light_xy", "light_xyz_cd_m2")]
+    assert len(texts) == 4
+    assert all("a ring or a bar drawn in a color set's light before wl-xcon's XC-565 (2026-12-01)" in text
+               for text in texts)
+    assert not any("does not record yet" in text for text in texts)
 
 
 def test_the_light_texts_say_what_wl_xcon_means():

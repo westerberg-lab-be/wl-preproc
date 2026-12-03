@@ -1967,6 +1967,9 @@ def build_report(
 
     lines += ["", "## Disk", ""]
     lines += [disk]
+    from wl_preproc.contracts.sidecar import yaml_loader_line
+
+    lines += [yaml_loader_line()]
     if orphaned_archiving:
         # Named, not silently absent -- the same "a missing section and an
         # empty one must never render identically" principle this module's

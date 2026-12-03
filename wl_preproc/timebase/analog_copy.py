@@ -291,7 +291,9 @@ def find_channel(
         named = "none" if choice is None else f"channel {choice[0]}'s {choice[1]!r}"
         raise NoCopy(
             f"the best match ({named}) gave {max(best[0], 0)} distinct windows of {len(starts)} "
-            f"in the first {SEARCH_PREFIX_S:g} s, and a copy needs {MIN_PAIRS}"
+            + (f"from {eye_from_s:g} s of the eye's, over {SEARCH_PREFIX_S:g} s" if eye_from_s > 0
+               else f"in the first {SEARCH_PREFIX_S:g} s")
+            + f", and a copy needs {MIN_PAIRS}"
         )
     return choice
 
@@ -425,6 +427,19 @@ class _Reference:
         return at_rail > _MAX_MISSING_FRACTION * self.n
 
 
+def _band_peak(correlation: np.ndarray, first: int, last: int) -> int | None:
+    """The highest correlation in `[first, last]`, or None where it sits at
+    the band's edge below its neighbour outside the band: the shoulder of a
+    peak beyond it, a pair up to 50 ms off (the older minors' b26).
+    `correlation` reaches past the band on both sides."""
+    peak = first + int(np.argmax(correlation[first : last + 1]))
+    if peak == first and peak > 0 and correlation[peak - 1] > correlation[peak]:
+        return None
+    if peak == last and peak + 1 < len(correlation) and correlation[peak + 1] > correlation[peak]:
+        return None
+    return peak
+
+
 class _Walk:
     """One family's search along one channel: the anchor, then the walk."""
 
@@ -474,8 +489,8 @@ class _Walk:
         if first > last:
             return None
         correlation = ref.local_correlations(window, lo, hi)
-        peak = first - lo + int(np.argmax(correlation[first - lo : last - lo + 1]))
-        if not _distinct(correlation, peak, ref.exclusion):
+        peak = _band_peak(correlation, first - lo, last - lo)
+        if peak is None or not _distinct(correlation, peak, ref.exclusion):
             return None
         return self._hit(window, correlation, lo, peak)
 
@@ -600,11 +615,20 @@ def _named(stretches: Sequence[tuple[float, float]], most: int = 3) -> str:
     return f"the eye's {named}" + (f" and {more} more" if more > 0 else "")
 
 
-def stretches_text(stretches: Sequence[tuple[float, float]]) -> str:
+def stretches_text(stretches: Sequence[tuple[float, float]], limit: int | None = None) -> str:
     """Every stretch of the eye's own seconds, `100.0-110.0 s, 130.0-140.0 s`,
     as `SystemTimebase.Copy.dropped_stretches` keeps them and the file's notes
-    name them; '' for none."""
-    return ", ".join(f"{start:.1f}-{stop:.1f} s" for start, stop in stretches)
+    name them; '' for none. With `limit`, cut at the last whole stretch that
+    fits, with how many more (the older minors' a11: never mid-number)."""
+    parts = [f"{start:.1f}-{stop:.1f} s" for start, stop in stretches]
+    text = ", ".join(parts)
+    if limit is None or len(text) <= limit:
+        return text
+    for shown in range(len(parts) - 1, -1, -1):
+        cut = ", ".join(parts[:shown]) + f", and {len(parts) - shown} more"
+        if len(cut) <= limit:
+            return cut
+    return f"{len(parts)} stretches"
 
 
 def _residuals_us(pairs: Sequence[tuple[float, float]], scale: float) -> np.ndarray:

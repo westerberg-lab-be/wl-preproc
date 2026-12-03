@@ -650,3 +650,18 @@ Read on `feat/light-xyz`, not merged, as written at your main `d05b736e`.
   - a light whose fraction cannot be read writes both keys null;
   - a ring (`Annulus`) drawn in a colour set's light writes neither yet (your XC-565). Tell us before that changes,
     since the texts name it.
+
+# 2026-12-02: XC-565 read, and the rig record's older minors
+
+On `feat/older-minors`, not merged.
+- **XC-565 (your main `02ad4b34`):** the `light_xy` and `light_xyz_cd_m2` descriptions say that a ring or a bar drawn in
+  a color set's light writes neither only before 2026-12-01. A ring or a bar in a fixed color is a look in no color
+  set's light, as before.
+- **The rig record's notes now say:**
+  - how many change rows have a null or empty `kind`;
+  - the change rows' own miss where neither clock fit holds;
+  - a block your end row ends N times, as one note saying N;
+  - every line of `trials.jsonl` that joins no trial of the recording, with any `color_realized` it took.
+- **Rig instants that are all one float** now give "its instants do not advance", not a miss of ~1e15 s. That was
+  your finding.
+- **XC-502's demo marking** is still to come, as its own piece.

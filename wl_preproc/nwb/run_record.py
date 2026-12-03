@@ -144,7 +144,7 @@ def run_record(runs: list[dict], blocks: list[dict], rig_runs: RigRuns | None,
         if rig is None:
             continue
         number = run["run_number"]
-        named = set()
+        named, ends = set(), {}
         for end in rig.block_ends:
             fields = {"ended": end.ended or "", "ended_by": end.by_kind or "",
                       "after_trial": trial_id(rig, end.after_trial), "position": _whole(end.position)}
@@ -158,14 +158,19 @@ def run_record(runs: list[dict], blocks: list[dict], rig_runs: RigRuns | None,
                 continue
             if end.block_in_session in named:
                 # The first is kept, as everywhere a number repeats here (the
-                # final review's M6).
-                notes.append(f"run {number}: the rig's record ends block {end.block_in_session} twice; the first "
-                             "end is kept")
+                # final review's M6), and one note per block counts its ends
+                # (the older minors' a4).
+                ends[end.block_in_session] += 1
                 continue
             named.add(end.block_in_session)
+            ends[end.block_in_session] = 1
             block["ended"] = end.ended
             block["record"] = {**fields, "passed_at": trial_id(rig, end.passed_at), "varied": _text(end.varied),
                                "planned": _text(end.planned), "counts": _text(end.counts)}
+        for block_number, count in ends.items():
+            if count > 1:
+                notes.append(f"run {number}: the rig's record ends block {block_number} "
+                             f"{'twice' if count == 2 else f'{count} times'}; the first end is kept")
         if "block_ends" in rig.carries:
             for block in blocks:
                 if block["run_number"] == number and block["block_number"] not in named:

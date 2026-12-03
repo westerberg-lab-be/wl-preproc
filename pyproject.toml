@@ -170,8 +170,15 @@ dependencies = [
     # NWB export (design spec 2026-09-28-nwb-builder-design.md). pynwb arrived
     # until now only because element-animal requires it; wl_preproc/nwb/
     # imports it directly, so it is this package's own. 4.x is the floor:
-    # the builder writes NWB schema 2.10 files, and CI resolves 4.2.
+    # the builder writes NWB schema 2.10 or later (pynwb 4.2 writes 2.11), and
+    # CI resolves 4.2.
     "pynwb>=4.1,<5",
+    # Imported directly by wl_preproc/nwb/ (checksums.py and correct.py read
+    # and rewrite files with h5py; columns.py builds columns from hdmf), so
+    # declared as this package's own rather than left to arrive through
+    # pynwb. Floors: the versions the suite runs on (the older minors' b44).
+    "h5py>=3.16",
+    "hdmf>=6.1",
     # Validates every file before piece 2 may publish it (parent spec
     # section 8.1). 0.7 is the version whose critical checks were measured
     # on 2026-09-28 (a missing date of birth; a future session start).

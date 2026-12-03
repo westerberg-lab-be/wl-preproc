@@ -984,8 +984,9 @@ def test_the_nwb_file_says_the_eye_was_placed_by_its_copy(landed, nwb_files):
     assert placed_by("copy_carried").endswith(
         f"lag {carried['lag_s'] * 1e3:.2f} ms, measured in session {partial['session_datetime'].isoformat()}")
     assert _fit(landed.key("copy_short_stall"))["n_barcodes_matched"] == 0
-    assert ("lag 0 s, unmeasured, so its time may be off by the eye tracker's output latency, of the order of "
-            "4-5 ms") in placed_by("copy_short_stall")
+    assert ("lag 0 s, unmeasured, so its time may be off by the eye tracker's output latency and the copy's "
+            "filter, about 7 ms in all on the synthetic copy, until hardware check 17 measures it") in placed_by(
+        "copy_short_stall")
     for name in ("copy_partial", "copy_carried", "copy_short_stall"):
         assert not any(note.startswith("eye data outside") for note in nwb_files[name]["description"]["notes"]), name
     assert not _copy_notes(nwb_files, "copy_absent")

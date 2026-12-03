@@ -33,3 +33,45 @@ def test_a_negative_fast_share_margin_is_refused(tmp_path, capsys):
               "--nwb-fast-root", str(tmp_path), "--nwb-fast-share", "nvme", "--nwb-fast-headroom-gb", "-1"])
     assert raised.value.code == 2
     assert "--nwb-fast-headroom-gb" in capsys.readouterr().err
+
+
+def test_a_relative_nwb_root_is_stored_absolute(tmp_path, monkeypatch):
+    """The older minors' b42: a relative `--nwb-root` was stored relative, so
+    a file's recorded path depended on where the command was run."""
+    from wl_preproc.cli.main import absolute_path
+
+    monkeypatch.chdir(tmp_path)
+    assert absolute_path("nwb") == tmp_path.resolve() / "nwb"
+    assert absolute_path(str(tmp_path / "x")) == (tmp_path / "x").resolve()
+
+
+def test_a_command_that_runs_no_detector_does_not_import_the_registry():
+    """The older minors' b9: `--with-detector`'s choices imported every
+    detector (about 0.8 s) for every `wlpp` command; the name is checked once
+    parsed, by the commands that run detectors."""
+    import subprocess
+    import sys
+
+    code = ("import sys\n"
+            "from wl_preproc.cli.main import main\n"
+            "try:\n    main(['schemas', '--help'])\nexcept SystemExit:\n    pass\n"
+            "print('wl_preproc.eye.detect.registry' in sys.modules)")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+    assert out.strip().splitlines()[-1] == "False"
+
+
+@pytest.mark.parametrize("command", [
+    ["daemon"], ["doctor"],
+    ["nwb", "build", "--subject", "s", "--session-datetime", "2027-01-01T00:00:00", "--montage-id", "1",
+     "--activation-id", "0", "--nwb-root", "/tmp/x"],
+])
+def test_an_unknown_detector_is_refused_by_every_command_that_takes_one(command, capsys):
+    """The older minors' b9 and b10: `wlpp nwb build` and `wlpp doctor` take
+    `--with-detector` too, since the request is per process, and a name that
+    is not opt-in exits 2 naming it."""
+    from wl_preproc.cli.main import main
+
+    # `main` returns 2, as for every other usage error, never raising
+    # (the older minors' full suite, test_daemon_takes_with_detector).
+    assert main([*command, "--with-detector", "no-such-detector"]) == 2
+    assert "no-such-detector" in capsys.readouterr().err
