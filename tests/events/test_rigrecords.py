@@ -396,5 +396,5 @@ def test_a_kind_that_is_null_or_empty_is_said_once():
             {"name": "c", "kind": "set", "change": 3}]
     fields, problems = change_fields([json.dumps(row) for row in rows])
     assert [field.kind for field in fields] == ["", "", "set"]
-    assert problems == ["2 change rows: `kind` is null or empty, so it is published as '' and not counted as a "
-                        "person's act"]
+    assert problems == ["2 change rows: `kind` is null or empty, so they are published as '' and not counted as "
+                        "a person's act"]

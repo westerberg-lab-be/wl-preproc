@@ -19,7 +19,7 @@ row whose premise proved false or partial is fixed where its defect really was, 
 | a3 | Fixed: a per-eye array's `target` indexes each eye's objects | `4981292` |
 | a4 | Fixed: a block ended N times is one note saying N | `4981292` |
 | a5 | Fixed: rig instants that are all one float do not advance (a case found by search) | `4981292` |
-| b7 | Fixed: a rig line joining no trial is said, with any `color_realized` it took | `e99df51` |
+| b7 | Fixed: a rig line joining no trial of the session is said, with any `color_realized` it took (the final review's C1: first written against the file's trials) | `e99df51`, fix pass |
 | b8 | **Left:** XC-502's demo marking changes the session listing wl.works pins; wl-xcon's backlog records it ships in a branch of its own. Queued as its own piece | — |
 | a7 | Fixed: the validity table says a lost stretch is a label, carried | `bd307c1` |
 | a10 | Fixed: the unmeasured lag is about 7 ms with the copy's filter, until hardware check 17 | `bd307c1` |
@@ -83,7 +83,8 @@ SUITE_RESULTS
 ## Deploy
 
 - **Dependencies:** `h5py>=3.16` and `hdmf>=6.1` are now declared; both were already installed through pynwb.
-- **No table or column changes.** No schema file changes.
+- **No table or key changes.** Two column comments changed (`core.Segment`'s `first_sample`, a12;
+  `timebase.ClockRefusal`'s `reason`, the final review). No schema file under `docs/schemas` changed.
 
 ## Still open
 
@@ -96,4 +97,5 @@ SUITE_RESULTS
 
 Nobody yet. At the merge:
 - **wl-xcon:** the XC-565 wording (a6) and the rig-record texts.
-- **wl.works:** the protocol's column name (a22). No pinned shape changed.
+- **wl.works:** the amendments block "the older minors" — a known sex is kept (b43), the subject's new description
+  (a26), the protocol's column name (a22). No pinned shape changed.

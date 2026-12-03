@@ -477,6 +477,7 @@ def _order_notes(key: dict, session_key: dict, role: str, run_rows: list[dict]) 
 
 def _conditions(trials: list[dict], events: list[dict], runs: list[dict], record,
                 directions: frozenset[str] = frozenset(), run_directions: dict[int, frozenset[str]] | None = None,
+                session_trial_ids: set[int] | None = None,
                 ) -> tuple[list[dict], list[str], dict[str, list[dict]]]:
     """Each trial's condition and the settings that varied, and each run's
     conditions and trial counts, from the rig's own record joined by trial
@@ -497,7 +498,7 @@ def _conditions(trials: list[dict], events: list[dict], runs: list[dict], record
     from wl_preproc.nwb.trial_record import places, record_columns
 
     trials.sort(key=lambda trial: trial["start_s"])
-    matched, notes = join(trials, record)
+    matched, notes = join(trials, record, session_trial_ids)
     codes = stream_codes(trials, events)
     names, settings = trial_columns(trials, matched, codes)
     columns, record_notes = record_columns(trials, matched, places(record))
@@ -818,7 +819,7 @@ def _electrodes(config_hash: str, probe_type: str) -> list[dict]:
 
 
 def _probe(serial: str, probe_type: str | None, insertion_number: int | None, report: dict | None,
-           electrodes: list[dict], session_key: dict, named_by: str = "meta") -> dict:
+           electrodes: list[dict], session_key: dict, named_by: str) -> dict:
     """One probe's entry: what the recording says, the insertion its
     montage places it at, and what wl.works' report of that insertion adds.
     The label is the latest assignment, else the aim, else `unknown` (the
@@ -948,7 +949,7 @@ def _probes(key: dict, session_key: dict, run_rows: list[dict], stored) -> tuple
                 notes.append(f"probe {serial} (insertion {listed['insertion_number']}) has no report from wl.works, "
                              "so its area is unknown")
         probes.append(_probe(serial, recorded[0]["part_number"], None if listed is None else listed["insertion_number"],
-                             report, electrodes, session_key))
+                             report, electrodes, session_key, named_by="meta"))
     intan = bool(core.AcquisitionSystem & session_key & {"system": "rhs"})
     for serial, listed in in_montage.items():
         if serial in by_serial:
@@ -1071,7 +1072,13 @@ def gather(activation_key: dict) -> Gathered:
     rig_runs = read_rig_runs(session_dir, key["subject"])
     run_directions = {} if rig_runs is None else {rig.number: frozenset(rig.directions) for rig in rig_runs.runs}
     directions = frozenset().union(*run_directions.values())
-    conditions, condition_notes, rig_tables = _conditions(trials, events, run_out, record, directions, run_directions)
+    # Every trial of the session, so a rig line is said to join nothing only
+    # where none of them has its number (the older minors' final review, C1).
+    from wl_preproc.schema import core
+
+    session_trial_ids = {int(row["trial_id"]) for row in core.measured_trials(session_key)}
+    conditions, condition_notes, rig_tables = _conditions(trials, events, run_out, record, directions, run_directions,
+                                                          session_trial_ids)
     run_tables, run_notes = run_record(run_out, blocks, rig_runs, places(record))
     rig_tables.update(run_tables)
     condition_notes += run_notes

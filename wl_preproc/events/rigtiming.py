@@ -207,8 +207,8 @@ def time_records(records: RigRecords, codes: Mapping[int, list[float]],
     elif dropped:
         # Neither fits: the reason given below is the session's own, so the
         # change rows' miss is said here (the older minors' a2).
-        fit_problems.append(f"{CHANGES_NAME}: with its rows the rig's clock would not fit either "
-                            f"({fit_rig_clock([*pairs, *changed])})")
+        fit_problems.append(f"{CHANGES_NAME}: with its rows the rig's clock would not fit "
+                            f"({fit_rig_clock([*pairs, *changed])}), nor without them ({fitted})")
     clock = fitted if isinstance(fitted, RigClock) else None
     controls, unfitted = [], 0
     for control, time in zip(records.controls, coded_times, strict=True):

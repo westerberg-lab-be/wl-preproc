@@ -288,8 +288,9 @@ def change_fields(rows: list[str]) -> tuple[list[ChangeFields], list[str]]:
             detail=_json({key: _no_names(value) for key, value in row.items() if key not in _CHANGE_FIELDS}),
             staged_by_kind=fields.read(staged_by or {}, "kind", TEXT, field="staged_by.kind")))
     return out, [*fields.problems(), *(
-        [f"{unsaid} change {'row' if unsaid == 1 else 'rows'}: `kind` is null or empty, so it is published as '' "
-         "and not counted as a person's act"] if unsaid else []), *(
+        [f"{unsaid} change {'row' if unsaid == 1 else 'rows'}: `kind` is null or empty, so "
+         f"{'it is' if unsaid == 1 else 'they are'} published as '' and not counted as a person's act"]
+        if unsaid else []), *(
         f"{n} change {'row' if n == 1 else 'rows'}: `kind` is {kind!r}, which no build of wl-xcon this reader knows "
         "writes, so it is published as written and not counted as a person's act" for kind, n in sorted(unknown.items()))]
 

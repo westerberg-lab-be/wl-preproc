@@ -380,7 +380,9 @@ def ni_reference_from(started_at: datetime.datetime, rig_at_zero: float | None,
     if file_created is not None:
         # A local time in the hour a fall-back repeats reads two ways; take the
         # one nearer the manifest (the older minors' b12), not always fold 0.
-        readings = {file_created.replace(fold=fold).astimezone(datetime.timezone.utc) for fold in (0, 1)}
+        # A tuple, not a set: on an exact tie the first reading wins, every
+        # run (the older minors' final review, M4).
+        readings = tuple(file_created.replace(fold=fold).astimezone(datetime.timezone.utc) for fold in (0, 1))
         offered.append(("nidq_meta", min(readings, key=lambda time: abs((started_at - time).total_seconds()))))
     for source, time in offered:
         difference = (started_at - time).total_seconds()

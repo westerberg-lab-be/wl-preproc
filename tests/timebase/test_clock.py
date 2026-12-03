@@ -657,6 +657,10 @@ def test_an_ambiguous_creation_time_takes_the_fold_nearer_the_manifest():
     assert reference["reference_time"] == datetime.datetime(2026, 11, 1, 6, 30, tzinfo=datetime.UTC)
     earlier = ni_reference_from(datetime.datetime(2026, 11, 1, 5, 30, 20, tzinfo=datetime.UTC), None, created)
     assert earlier["reference_time"] == datetime.datetime(2026, 11, 1, 5, 30, tzinfo=datetime.UTC)
+    # An exact tie, both readings 1800 s from the manifest: the first reading,
+    # every time, not whichever a set iterates first (the final review's M4).
+    tie = ni_reference_from(datetime.datetime(2026, 11, 1, 6, 0, tzinfo=datetime.UTC), None, created)
+    assert tie["source"] == "manifest" and tie["started_at_difference_s"] == 1800.0
 
 
 def test_ni_files_of_one_gate_and_trigger_are_in_the_order_they_were_created(ni_session, tmp_path):

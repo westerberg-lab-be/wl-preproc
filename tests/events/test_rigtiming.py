@@ -265,8 +265,9 @@ def test_when_neither_fit_holds_the_reason_given_is_the_sessions_own():
     # The older minors' a2: the change rows' own miss, which can show a step in
     # the rig's clock, is said too, not only the session's reason.
     with_rows, unfitted = timing.problems
-    assert with_rows.startswith("parameter_changes.jsonl: with its rows the rig's clock would not fit either (its "
+    assert with_rows.startswith("parameter_changes.jsonl: with its rows the rig's clock would not fit (its "
                                 "instants ")
+    assert with_rows.endswith(", nor without them (none of its instants matched a code)")
     assert unfitted == ("parameter_changes.jsonl: 1 row strobed nothing, and the rig's clock could not be "
                         "fitted to the recording (none of its instants matched a code), so it is not timed")
 

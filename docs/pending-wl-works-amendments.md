@@ -7,6 +7,22 @@ batches are closed; their records are kept below, because
 
 ---
 
+# OPEN — the older minors: a known sex is kept, the subject says what was stated, and a protocol column named truly
+
+**Added by the older minors (2026-12-02).** Opened with
+[`specs/2026-12-02-older-minors-design.md`](superpowers/specs/2026-12-02-older-minors-design.md).
+**Shipped at that merge**, not before. **Nothing is asked of wl-works' schemas;** no schema file changed.
+
+- **A request that does not state `sex` keeps the stored one** (b43). Before, the request's default `U` overwrote a
+  known sex, and a file built afterwards was corrected to `U`. A `sex` of `U` stated still replaces it.
+- **The subject's description now reads** "Nickname <name>, as wl.works' record gives it. Species, sex and date of
+  birth as wl.works' job requests last stated them (design spec section 9); one no request stated is unknown here:
+  sex U, no species, no date of birth." (a26). The protocol quotes the new text.
+- **The protocol names the column truly** (a22): `timebase.ClockReference`'s `reference_time`, which the NWB file's
+  timebase table calls `reference_datetime`.
+- **New NWB notes** wl.works may show: a rig line whose trial is in no file of the session (b7), a block the rig
+  ended N times (a4), change rows with an empty `kind` (a1). Other texts in the file are corrected; none is a field.
+
 # OPEN — part 2's bridges: a sync box restart no longer makes a session tier D, and the NWB notes name each bridge
 
 **Added by part 2, the bridges (2026-12-01).** Opened with

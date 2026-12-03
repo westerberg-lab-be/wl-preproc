@@ -175,6 +175,9 @@ class SessionClock(dj.Imported):
         except NoClock as error:
             return None, refusal_reason(error, Path(session_dir)), inputs
         except Exception as error:  # noqa: BLE001 -- the older minors' b13
+            # Recorded for these inputs, so it is not retried until a file
+            # changes: after a fix in a reader, delete the session's
+            # `ClockRefusal` row (or bump `CHOICE_RULES`) to choose again.
             # Any other error used to escape, park the job, and leave the
             # events stage saying "not recorded yet" on every pass. It is a
             # refusal for these inputs, said by its type, and its traceback is
@@ -212,7 +215,7 @@ class ClockRefusal(dj.Manual):
     # recorded. Key: (subject, session_datetime).
     -> pipeline.Session
     ---
-    reason : varchar(255)  # one sentence, as `NoClock` gave it
+    reason : varchar(255)  # one sentence, as `NoClock` or an unexpected error choosing the clock gave it
     inputs : char(64)      # sha256 hex of the choice's inputs
     """
 
