@@ -1,9 +1,19 @@
 # Where this build actually is
 
-**Last updated 2026-12-02**, describing `main` at `e5960b7`: the merge of `feat/syncbox-bridges`, part 2 of the
-2026-10-22 design, a sync box restart bridged (`handoffs/2026-12-01-syncbox-bridges.md`). CI read off `e5960b7` is
-green on both interpreters, 3871 passed on each with 39 skipped and 1 xfailed (`gh run view 46875000292`).
-- **A sync box restart bridged:**
+**Last updated 2026-12-03**, describing `main` at `b0d0c40`: the merge of `feat/older-minors`, 35 re-checked deferred
+minors and wl-xcon's XC-565 wording (`handoffs/2026-12-02-older-minors.md`). CI read off `b0d0c40` is green on both
+interpreters, 3897 passed on each with 39 skipped and 1 xfailed (`gh run view 47104151293`).
+- **The older minors:**
+  - 16 published texts made true and 19 behaviour defects fixed, each test-first. Among them: a known sex is no longer
+    overwritten by a request that states none; a rig line joins no trial only where no trial of the session has it;
+    files of one system differing only in case are refused by name; `h5py` and `hdmf` are declared.
+  - A ring or a bar drawn in a color set's light lacks its light only before wl-xcon's XC-565 (2026-12-01).
+  - b8, XC-502's demo marking, is its own piece. The full suite with every reference set passed 3932 on each
+    interpreter at `5ee725c`, but for one CLI test fixed in `907e911`.
+- **Next:** the paradigms piece (task codes 1-7 retired; each run's paradigm and config read, listed and published),
+  building on `feat/paradigms`; then wl.works' ethics approval fields; then the demo marking; wl-xcon's drawings
+  revision when it merges; lab time once wl-xcon writes its words and clock files. Automatic reclamation stays queued.
+- **A sync box restart bridged (`e5960b7`, CI green, run 46875000292, 3871 on each):**
   - A later box clock is placed on session time by a device that recorded through the restart (the NI, an Intan, the
     eye tracker, the behaviour camera, in that order, each to its own limit), else by the task PC's clock through the
     coded moments both sides record, at rate 1 with at least two pairs; with neither it stays unbridged.
@@ -14,9 +24,6 @@ green on both interpreters, 3871 passed on each with 39 skipped and 1 xfailed (`
   - A session with no restart changes in nothing. An unreadable device file is left out with a WARNING.
   - The full suite with every reference set passed 3906 (3.11) and 3904 (3.13) at `8fe4bab`, but for one test-only
     identity fixed in `08cab63` and two pre-existing ingest tests whose `LATER` is fixed at import.
-- **Next:** the older minors (the requester chose the 35 re-checked text and behaviour items, 2026-12-02), with wl-xcon's
-  XC-565 ring and bar wording; wl-xcon's drawings revision when it merges; lab time once wl-xcon writes its words and
-  clock files. Automatic reclamation stays queued.
 - **Each look's light as drawn (`34d94ed`, CI green, run 46621590991, 3757 on each):**
   - wl-xcon's `light_xyz_cd_m2` (XC-562), the CIE 1931 XYZ in cd/m² the rig drew a look with, is a column of both
     stimulus tables, only where the record carries it. Its Y is CIE luminance, not the macaque luminance a colour set
