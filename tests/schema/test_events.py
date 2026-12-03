@@ -989,3 +989,30 @@ def test_the_run_record_keeps_the_task_hash(events_activated, dj_conn, tmp_path)
                                        rig_record=_rig_record(fields=True))
     records = (core.RunRecord & key).to_dicts(order_by="run_number")
     assert [(row["run_number"], row["task_hash"]) for row in records] == [(1, digest), (2, None)]
+
+
+def test_a_recorded_task_code_the_stream_contradicts_is_said_and_each_new_form_run_kept(
+        events_activated, dj_conn, tmp_path):
+    """The paradigms piece's final review, I2: the event stage cross-checks a
+    new-form start row's `task_code` against the run's strobed code, and the
+    session's flags say where they differ; each new-form run gets its
+    `core.RunConfig` row (design spec `2026-12-03-paradigms-design.md` goal
+    5 and section 2a item 5)."""
+    import json
+
+    from wl_preproc.schema import core
+
+    def miscode(session_dir):
+        path = session_dir / "xcon" / "runs.jsonl"
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        starts = [row for row in rows if row["event"] == "start"]
+        starts[1]["task_code"] = starts[1]["task_code"] + 1
+        path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+
+    recipe, key = _populate_generated(tmp_path, "slparad1", datetime.datetime(2027, 8, 3, 9, 0),
+                                      mutate=miscode, runs=True, rig_record=_rig_record(paradigms=True))
+    strobed = int(recipe.blocks[1].task_type)
+    problems = (core.RunRecordProblem & key).fetch("problem").tolist()
+    assert f"run 2: the rig's record says task code {strobed + 1}, the stream strobed {strobed}" in problems
+    configs = (core.RunConfig & key).to_dicts(order_by="run_number")
+    assert [(row["run_number"], row["config"]) for row in configs] == [(1, "standard"), (2, None)]

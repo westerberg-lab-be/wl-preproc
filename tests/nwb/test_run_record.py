@@ -313,3 +313,16 @@ def test_the_descriptions_say_how_no_config_and_not_recorded_differ():
     assert "no config" in config and "not recorded" in config and "task_file" in config
     for name in ("config_changed_at_start", "config_changed_at_end"):
         assert "{name, config, run}" in RUN_COLUMNS[name][1]
+
+
+def test_a_recorded_task_code_the_stream_contradicts_is_a_note_in_the_file():
+    """The paradigms piece's final review, I2: the run record's problems do
+    not reach the NWB file, so the cross-check is made where the file's own
+    notes are (the design's section 2a item 5)."""
+    from wl_preproc.nwb.run_record import run_record
+
+    runs, blocks = _file(1, 2)
+    runs[0]["task_type"], runs[1]["task_type"] = 150, 151
+    _tables, notes = run_record(runs, blocks, RigRuns(runs=(_new_form(), _new_form(2, 1, task_code=150)),
+                                                      problems=()), {})
+    assert notes == ["run 2: the rig's record says task code 150, the stream strobed 151"]

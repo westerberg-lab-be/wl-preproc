@@ -757,9 +757,8 @@ class ListedRun(BaseModel):
     blocks: list[ListedBlock]
     # The run's paradigm and config, from its start and end rows (design spec
     # `2026-12-03-paradigms-design.md` goal 6; wl-xcon's paradigm design
-    # section 5.9). `task_file` null means not recorded: a run whose task
-    # declared no name, before wl-xcon's paradigm build, and then every field
-    # here is null. `task_file` set and `config` null means the run started
+    # section 5.9). `task_file` null means not recorded: a run recorded before
+    # wl-xcon's paradigm build, and then every field here is null. `task_file` set and `config` null means the run started
     # from no config. Neither is ever filled from the other. Each
     # `config_changed_*` item is {name, config, run}: a setting whose value
     # differed from the config's at the run's start, and at its end (null

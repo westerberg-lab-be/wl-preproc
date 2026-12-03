@@ -24,13 +24,14 @@ and §11). **Shipped at that merge**, not before.
   - Neither is ever filled from the other.
 - **`config_changed` comes from both ends, kept apart.** `config_changed_at_start` is the start row's and
   `config_changed_at_end` the end row's. Each item is `{name, config, run}`.
-  - With a config, the end list is null only for a run with no end row (a killed process; `closed` and `stop_kind`
-    say so).
+  - With a config, the end list is null for a run with no end row (a killed process; `closed` and `stop_kind`
+    say so), and where the rig wrote it malformed or left it out, which the session's flags then say.
   - A list the rig wrote malformed is null and reported in the session's flags.
 - **A run's `task` is the task's declared name** where `task_file` is set, as wl-xcon now writes it, so `taskForRun`
   can match `task_type.key`.
-- **Task codes 1-7 are retired.** A run's `task_code` is wl-xtasks' (100-255) or 0, and a code is never named here.
-  A recorded `task_code` that the strobed one contradicts is a flag, never a refusal.
+- **Task codes 1-7 are retired.** A run's `task_code` is what its `RUN_START` strobed: wl-xtasks' (100-255), 0 for
+  none, or any other value as its number; a code is never named here.
+  A recorded `task_code` that the strobed one contradicts is a flag, and a note in the NWB file, never a refusal.
 - **The NWB file's runs table** gains the same fields as columns, only where some run of the file carries them.
 
 # OPEN — the older minors: a known sex is kept, the subject says what was stated, and a protocol column named truly

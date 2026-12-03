@@ -401,8 +401,8 @@ def test_a_task_file_that_is_not_text_is_still_the_new_form(tmp_path):
                                             _new_start(1, task_file=""), _new_end(1, None)]), "s")
     assert [(run.new_form, run.task_file) for run in runs.runs] == [(True, ""), (True, "")]
     assert runs.problems == (
-        "runs.jsonl: run 0's start row has a `task_file` that is not text, so it is read as ''",
-        "runs.jsonl: run 1's start row has a `task_file` that is not text, so it is read as ''")
+        "runs.jsonl: run 0's start row has a `task_file` that is not non-empty text, so it is read as ''",
+        "runs.jsonl: run 1's start row has a `task_file` that is not non-empty text, so it is read as ''")
 
 
 def test_a_malformed_changed_list_is_none_and_said(tmp_path):
@@ -440,3 +440,15 @@ def test_task_code_notes():
     assert task_code_notes(runs, {1: 150, 2: 151, 3: 152}) == [
         "run 2: the rig's record says task code 0, the stream strobed 151"]
     assert task_code_notes(runs, {}) == []
+
+
+def test_a_paradigm_also_in_it_cannot_read_is_none_not_empty(tmp_path):
+    """The paradigms piece's final review, I1: `[]` says the task declares no
+    other paradigm, which the rig did not record; an unreadable value is none
+    and is said."""
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    runs = read_rig_runs(_record(tmp_path, [_new_start(0, paradigm_also_in="attention"), _new_end(0, None),
+                                            _new_start(1, paradigm_also_in=[1]), _new_end(1, None)]), "s")
+    assert [run.paradigm_also_in for run in runs.runs] == [None, None]
+    assert runs.problems == ("2 run rows: `paradigm_also_in` is not a list of text, so it is read as none",)

@@ -209,8 +209,8 @@ class RigRun:
     conditions: tuple[ConditionCount, ...] = ()
     # The paradigms piece (design spec `2026-12-03-paradigms-design.md`;
     # wl-xcon's paradigm design section 5.9). `new_form` is the start row's
-    # carrying `task_file`, which marks a run of a task that declares its
-    # name; every field below is None for any other run. `task_file` is ''
+    # carrying `task_file`, which every run wl-xcon's paradigm build records
+    # carries; every field below is None for any other run. `task_file` is ''
     # where the key holds no non-empty text. The changed settings are
     # `[{"name", "config", "run"}]`, at the run's start and at its end (None
     # with no config, or at the end with no end row).
@@ -276,7 +276,7 @@ def _paradigm_start(row: dict, versions: dict, index: int, optional: Fields, pro
     where = f"{RECORD_NAME}: run {index}'s start row"
     task_file = row.get("task_file")
     if not isinstance(task_file, str) or not task_file:
-        problems.append(f"{where} has a `task_file` that is not text, so it is read as ''")
+        problems.append(f"{where} has a `task_file` that is not non-empty text, so it is read as ''")
         task_file = ""
     for name in _PARADIGM_START:
         if name not in row:
@@ -291,7 +291,14 @@ def _paradigm_start(row: dict, versions: dict, index: int, optional: Fields, pro
     changed, readable = _changed(row.get("config_changed"))
     if not readable:
         problems.append(f"{where}'s `config_changed` is not {_CHANGED_SAYS}, so it is read as none")
-    also_in = optional.read(row, "paradigm_also_in", TEXTS) if row.get("paradigm_also_in") is not None else None
+    # `TEXTS` reads an unreadable value as (), which would say the task
+    # declares no other paradigm; it is none (the final review's I1).
+    also_in, readable = TEXTS.read(row.get("paradigm_also_in"))
+    if row.get("paradigm_also_in") is None:
+        also_in = None
+    elif not readable:
+        optional.wrong("paradigm_also_in", TEXTS.says)
+        also_in = None
     return {"new_form": True, "task_file": task_file, "task_code": task_code,
             "paradigm_home": optional.read(row, "paradigm_home", TEXT), "paradigm_also_in": also_in,
             "config": optional.read(row, "config", TEXT),

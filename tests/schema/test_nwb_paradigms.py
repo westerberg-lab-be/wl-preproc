@@ -70,4 +70,4 @@ def test_the_file_names_each_run_by_its_declared_task(landed):
 def test_no_note_says_the_task_codes_disagree(landed):
     _recipe, _key, entry, built = landed
     assert not [flag for flag in entry["flags"] if "task code" in json.dumps(flag)]
-    assert not [note for note in built.description["notes"] if "task code" in note]
+    assert not [note for note in built.description["notes"] if "task code" in note]  # the cross-check holds (I2)

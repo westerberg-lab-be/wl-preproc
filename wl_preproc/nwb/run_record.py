@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 
-from wl_preproc.events.rigruns import RigRun, RigRuns
+from wl_preproc.events.rigruns import RigRun, RigRuns, task_code_notes
 
 # Each runs-table column, by the field of the rig's run it reads (its name in
 # `RigRun.carries`), with its description.
@@ -66,7 +66,8 @@ RUN_COLUMNS: dict[str, tuple[str, str]] = {
     # paradigm design section 5.9). "Not recorded" is a run whose task_file
     # is '': its start row is from before tasks declared names.
     "task_file": ("task_file", "The task file the rig was given, as its path ('' if not recorded: a run recorded "
-                               "before its task declared a name, when the task column holds that path)."),
+                               "before wl-xcon's paradigm build, when the task column holds that path; or, where "
+                               "the file's notes say so, one whose path the rig wrote as no text)."),
     "paradigm_home": ("paradigm_home", "The paradigm its task declared as its home, in the version that ran ('' "
                                        "if none, or not recorded)."),
     "paradigm_also_in": ("paradigm_also_in", "The other paradigms its task declared itself in, as JSON text ('[]' "
@@ -230,4 +231,10 @@ def run_record(runs: list[dict], blocks: list[dict], rig_runs: RigRuns | None,
     if trial_id.unplaced:
         notes.append(f"{trial_id.unplaced} trial index(es) in the rig's run rows name no trial line of their run, "
                      "so they are -1")
+    # A recorded task code the file's own runs' strobed codes contradict (the
+    # paradigms design's section 2a item 5): the run record's problems do not
+    # reach the file, so it is said here (the final review's I2).
+    if rig_runs is not None:
+        notes += task_code_notes(rig_runs, {run["run_number"]: run["task_type"] for run in runs
+                                            if run.get("task_type") is not None})
     return tables, notes
