@@ -180,3 +180,17 @@ def test_the_committed_syncbox_header_names_each_segments_process_delay_and_cloc
     exported = json.loads((tmp_path / "syncbox_log_header.json").read_text())
     assert json.loads(committed.read_text()) == exported
     assert {"process_uuid", "barcode_delay_us", "timebase"} <= set(exported["properties"])
+
+
+def test_the_paradigm_fields_are_exported_and_committed_for_wl_works(tmp_path):
+    """The paradigms piece: `session_listing.json` names each listed run's
+    paradigm and config, and the committed copy wl.works reads is current."""
+    from pathlib import Path
+
+    export_schemas(tmp_path)
+    listing = (tmp_path / "session_listing.json").read_text()
+    for name in ("task_file", "paradigm_home", "paradigm_also_in", "config_version", "config_settings",
+                 "config_changed_at_start", "config_changed_at_end", "paradigm_versions", "part_versions"):
+        assert f'"{name}"' in listing
+    committed = Path(__file__).resolve().parents[2] / "docs" / "schemas" / "session_listing.json"
+    assert committed.read_text() == listing

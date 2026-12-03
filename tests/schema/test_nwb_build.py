@@ -82,11 +82,11 @@ def activation(daemon_module, prefix, tmp_path_factory):
     critical. Returns `(session_key, activation_key, runs)`, the runs as
     wl.works sends them."""
     from tests.schema.test_detect_populate import TRIAL_DURATION_S, _build_stepped_session
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.responder.jobs import accept
     from wl_preproc.schema import core
 
-    split = [{"task_type": TaskTypeCode.RF_MAP, "n_trials": n, "trial_duration_s": TRIAL_DURATION_S} for n in (3, 2)]
+    split = [{"task_type": SyntheticTask.RF_MAP, "n_trials": n, "trial_duration_s": TRIAL_DURATION_S} for n in (3, 2)]
     session_key, _segment, _onsets = _build_stepped_session(
         tmp_path_factory, dirname="nwbstep", session_id="2025-07-20_01", subject=_SUBJECT,
         session_datetime=_SESSION_DATETIME, seed=720, recipe_update={"runs": True, "blocks": split},

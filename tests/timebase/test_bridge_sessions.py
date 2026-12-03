@@ -13,7 +13,7 @@ import os
 
 import pytest
 
-from wl_preproc.contracts.events import TaskTypeCode
+from wl_preproc.synth.recipe import SyntheticTask
 from wl_preproc.events.rigtiming import RIG_CLOCK_LIMIT_S
 from wl_preproc.synth.recipe import CI_RECIPE, BlockSpec, MontageSpec, SyncBoxRestartSpec
 from wl_preproc.synth.session import generate_session
@@ -69,7 +69,7 @@ def _task_pc_session(tmp_path, **update):
         tmp_path,
         systems=("syncbox",),
         runs=True,
-        blocks=tuple(BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=1, trial_duration_s=3.0) for _ in range(6)),
+        blocks=tuple(BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=1, trial_duration_s=3.0) for _ in range(6)),
         montages=(MontageSpec(start_s=0.0, end_s=18.0),),
         syncbox_restart=SyncBoxRestartSpec(at_s=10.0, gap_s=1.2),
         **update,

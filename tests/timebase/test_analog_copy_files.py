@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 from wl_sync.session import SessionId
 
-from wl_preproc.contracts.events import TaskTypeCode
+from wl_preproc.synth.recipe import SyntheticTask
 from wl_preproc.contracts.paths import SessionLayout
 from wl_preproc.eye.ohdpi import read_columns
 from wl_preproc.synth.faults import drop_ohdpi_frames
@@ -67,7 +67,7 @@ def _recipe(**update) -> SessionRecipe:
     base = {
         **EYE_RECIPE.model_dump(),
         "systems": ("spikeglx", "ohdpi"),
-        "blocks": (BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=84, trial_duration_s=3.0),),
+        "blocks": (BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=84, trial_duration_s=3.0),),
         "montages": (MontageSpec(start_s=0.0, end_s=DURATION_S),),
         "eye_copy": COPY,
         "system_drift_ppm": (("ohdpi", EYE_PPM), ("spikeglx", NI_PPM)),

@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.contracts.events import TaskTypeCode
+from wl_preproc.synth.recipe import SyntheticTask
 from wl_preproc.synth.ohdpi import (
     _SACCADE_SEED_KEY,
     OHDPI_FPS,
@@ -48,7 +48,7 @@ def _recipe(**update) -> SessionRecipe:
     base = {
         **EYE_RECIPE.model_dump(),
         "systems": ("spikeglx", "ohdpi"),
-        "blocks": (BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=12, trial_duration_s=3.0),),
+        "blocks": (BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=12, trial_duration_s=3.0),),
         "montages": (MontageSpec(start_s=0.0, end_s=36.0),),
     }
     return SessionRecipe(**{**base, **update})
@@ -83,17 +83,20 @@ def _channel_at_frames(volts: np.ndarray, channel: int, n_frames: int, delay_s: 
 
 # Computed from the writer at the branch's starting commit (fc33ebe), before
 # `eye_copy` existed: sha256 of each recipe's `.nidq.bin` and `.nidq.meta`.
+# The `.bin` digests were recomputed by the paradigms piece (2026-12-03), whose
+# only change to these bytes is the strobed task codes (RF_MAP 2 -> 200,
+# RESTING_DARK 1 -> 201): with the old codes set back, the old digests return.
 NIDQ_HASHES_AT_FC33EBE = {
     "ci": (
-        "12d6bc498c16330aa91e505e3ee554e086080f0756e3bd631727656859a77652",
+        "41e7f15e051889965109dd7b9bd10a67e06fb4df2ef00919a2d8d788a87e08b3",
         "fdd79c4982900da115fea2af05979aedd6d5ab2d4a4f986d6d4826b24194f8f6",
     ),
     "ni-clock": (
-        "d802f4cad382bfd2dca9ddb52ab09c78b0ea6d79d9ea835febcf0b50e986ee82",
+        "c9dd3763f4c9220c6e32175296d0762bab1184fdfdd956955461821f8ece5d20",
         "2503e86e9b3c794b73334267e3378181d0c85e14896e07d2a95bb3c1e35cac11",
     ),
     "eye": (
-        "7bce1753035fe0941c1f4adc458506be91c5b0190a43fd1b54dbf49e7a78dbbd",
+        "3479e970f6ee3274e448db6e68ee62d52f666d9e7f9aef61e057287b72c3838d",
         "a30a1981416189ca8ceace9d8e0c819bf5e6fb5ca9015b0e6db04aca90aa9bec",
     ),
 }
@@ -317,7 +320,7 @@ def test_the_generators_copy_is_matched(tmp_path):
     eye_ppm, ni_ppm = 40.0, -25.0
     copy = EyeCopy(channel=2, n_channels=3)
     recipe = _recipe(
-        blocks=(BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=84, trial_duration_s=3.0),),
+        blocks=(BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=84, trial_duration_s=3.0),),
         montages=(MontageSpec(start_s=0.0, end_s=252.0),),
         eye_copy=copy,
         system_drift_ppm=(("ohdpi", eye_ppm), ("spikeglx", ni_ppm)),

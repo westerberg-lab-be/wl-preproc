@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Callable
-from enum import Enum
+from enum import Enum, IntEnum
 from typing import Any, Literal
 
 import numpy as np
@@ -13,7 +13,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 from wl_sync.log import LOSS_SHAPES, Loss
 
-from wl_preproc.contracts.events import TaskTypeCode
 from wl_preproc.contracts.paths import SYSTEMS
 from wl_preproc.ephys.geometry import UnknownProbeType, electrode_rows
 from wl_preproc.synth.stim import STIM_GUARD_S, STIM_PULSE_DURATION_S
@@ -29,6 +28,21 @@ from wl_preproc.synth.stim import STIM_GUARD_S, STIM_PULSE_DURATION_S
 # and nothing would catch that.
 SYNTH_EPOCH = datetime.datetime(2027, 3, 14, 9, 0, tzinfo=datetime.timezone.utc)
 
+
+
+class SyntheticTask(IntEnum):
+    """The synthetic rig's task kinds and the codes its runs strobe (the
+    paradigms piece). Codes 1-7 were retired from `contracts.events` on
+    2026-12-03, and a real task's code is wl-xtasks' to allocate, 100-255;
+    these live only here, never mirrored in `contracts`, and a synthetic
+    session is marked simulated and names its task in its run record.
+    `GAZE_CALIBRATION` stands in for the gaze-calibration task's code, which
+    a test sets as `contracts.events.GAZE_CALIBRATION_TASK_CODE` for its
+    pass."""
+
+    RF_MAP = 200
+    RESTING_DARK = 201
+    GAZE_CALIBRATION = 202
 
 class Fault(str, Enum):
     """Deliberate pathology. Each corresponds to a real failure the pipeline
@@ -67,7 +81,7 @@ class ChannelSpec(BaseModel):
 class BlockSpec(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    task_type: TaskTypeCode
+    task_type: SyntheticTask
 
     # `ge=1`, not a bare `int`: a zero-trial block has zero duration, and
     # `timeline.py` still emits its `BLOCK_START` payload and its `BLOCK_END`
@@ -314,6 +328,12 @@ class RigRecordSpec(BaseModel):
     # (design spec `2026-11-07-rig-record-fields-design.md` section 10). Off
     # by default, so every existing profile is byte-identical.
     fields: bool = False
+    # Write each run's start and end rows in wl-xcon's paradigm build's form
+    # (design spec `2026-12-03-paradigms-design.md` goal 8; wl-xcon's
+    # paradigm design section 5.9): run 1 from the `standard` config with a
+    # changed setting at each end, every other run from no config. Off by
+    # default, so every existing profile is byte-identical.
+    paradigms: bool = False
     # Add wl-xcon's console settings shapes to C3's (design spec
     # `2026-11-28-console-settings-reader-design.md`, decision D5): each trial
     # line's training switch and each look's size, window and drawn
@@ -730,8 +750,8 @@ CI_RECIPE = SessionRecipe(
     rig="rig-a",
     systems=("syncbox", "spikeglx", "bcam"),
     blocks=(
-        BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=3, trial_duration_s=3.0),
-        BlockSpec(task_type=TaskTypeCode.RESTING_DARK, n_trials=1, trial_duration_s=6.0),
+        BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=3, trial_duration_s=3.0),
+        BlockSpec(task_type=SyntheticTask.RESTING_DARK, n_trials=1, trial_duration_s=6.0),
     ),
     montages=(MontageSpec(start_s=0.0, end_s=15.0),),
     n_ap_channels=4,
@@ -744,7 +764,7 @@ BENCHMARK_RECIPE = SessionRecipe(
     subject="pico",
     rig="rig-a",
     systems=("syncbox", "spikeglx", "bcam"),
-    blocks=(BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=1200, trial_duration_s=3.0),),
+    blocks=(BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=1200, trial_duration_s=3.0),),
     montages=(MontageSpec(start_s=0.0, end_s=3600.0),),
     n_ap_channels=384,
     ap_sample_rate_hz=30_000.0,
@@ -760,7 +780,7 @@ STIM_RECIPE = SessionRecipe(
     systems=("syncbox", "rhs"),
     blocks=(
         BlockSpec(
-            task_type=TaskTypeCode.RF_MAP,
+            task_type=SyntheticTask.RF_MAP,
             n_trials=4,
             trial_duration_s=3.0,
             stim_per_trial=2,
@@ -788,7 +808,7 @@ EYE_RECIPE = SessionRecipe(
     # visible against a system that does not have it.
     systems=("syncbox", "spikeglx", "ohdpi"),
     blocks=(
-        BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=4, trial_duration_s=3.0),
+        BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=4, trial_duration_s=3.0),
     ),
     montages=(MontageSpec(start_s=0.0, end_s=12.0),),
     n_ap_channels=4,
@@ -805,7 +825,7 @@ DRIFT_RECIPE = SessionRecipe(
     # the first thing that needs them all in one session.
     systems=("syncbox", "spikeglx", "rhs", "ohdpi", "bcam"),
     blocks=(
-        BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=5, trial_duration_s=3.0),
+        BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=5, trial_duration_s=3.0),
     ),
     montages=(MontageSpec(start_s=0.0, end_s=15.0),),
     n_ap_channels=4,
@@ -843,7 +863,7 @@ SPATIAL_RECIPE = SessionRecipe(
     subject="pico",
     rig="rig-a",
     systems=("syncbox", "spikeglx"),
-    blocks=(BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=2, trial_duration_s=3.0),),
+    blocks=(BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=2, trial_duration_s=3.0),),
     montages=(MontageSpec(start_s=0.0, end_s=6.0),),
     # NP1032 because its columns sit 103 um apart, which is what makes spec
     # section 7's Kilosort default reproducible. 64 sites span 640 um of shank

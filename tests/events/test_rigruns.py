@@ -314,3 +314,141 @@ def test_a_run_says_its_special_trials(tmp_path):
     assert [run.specials for run in record.runs] == [specials, None, None]
     assert ["specials" in run.carries for run in record.runs] == [True, True, False]
     assert record.problems == ()
+
+
+# --- The paradigms piece: each run's paradigm, config and changed settings ---
+# (design spec `2026-12-03-paradigms-design.md` goal 4 and section 2a; wl-xcon's
+# paradigm design section 5.9).
+
+_VERSIONS = {"task": "sha256:" + "a" * 64, "allocation": "sha256:" + "b" * 64, "config": "sha256:" + "c" * 64,
+             "paradigms": {"popout": "sha256:" + "d" * 64, "attention": None}, "parts": {"stims": "sha256:" + "e" * 64}}
+_SETTINGS = {"reward_ml": 0.2, "eccentricity_deg": 8.0}
+
+
+def _new_start(run, **override):
+    row = {"event": "start", "run": run, "at": 0.0, "task": "popout_search", "task_file": "tasks/popout_search.py",
+           "task_code": 150, "paradigm_home": "popout", "paradigm_also_in": ["attention"], "config": "standard",
+           "config_settings": _SETTINGS, "config_changed": [{"name": "reward_ml", "config": 0.2, "run": 0.25}],
+           "versions": _VERSIONS}
+    row.update(override)
+    return json.dumps({name: value for name, value in row.items() if value is not _ABSENT})
+
+
+_ABSENT = object()
+
+
+def _new_end(run, changed=_ABSENT):
+    row = {"event": "end", "run": run, "at": 1.0, "stopped_because": "every block is finished",
+           "stop_kind": "completed"}
+    if changed is not _ABSENT:
+        row["config_changed"] = changed
+    return json.dumps(row)
+
+
+def test_a_new_form_run_says_its_paradigm_and_config(tmp_path):
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    end_changed = [{"name": "eccentricity_deg", "config": 8.0, "run": 10.0}]
+    (run,) = read_rig_runs(_record(tmp_path, [_new_start(0), _new_end(0, end_changed)]), "s").runs
+    assert run.new_form and run.task == "popout_search" and run.task_file == "tasks/popout_search.py"
+    assert (run.task_code, run.paradigm_home, run.paradigm_also_in) == (150, "popout", ("attention",))
+    assert (run.config, run.config_settings, run.config_version) == ("standard", _SETTINGS, "sha256:" + "c" * 64)
+    assert run.config_changed_at_start == [{"name": "reward_ml", "config": 0.2, "run": 0.25}]
+    assert run.config_changed_at_end == end_changed
+    assert run.paradigm_versions == _VERSIONS["paradigms"] and run.part_versions == _VERSIONS["parts"]
+    assert {"task_file", "config", "config_changed_at_start", "config_changed_at_end"} <= run.carries
+
+
+def test_a_run_with_no_config_says_so(tmp_path):
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    start = _new_start(0, config=None, config_settings=None, config_changed=None,
+                       versions={**_VERSIONS, "config": None})
+    runs = read_rig_runs(_record(tmp_path, [start, _new_end(0, None)]), "s")
+    (run,) = runs.runs
+    assert run.new_form and run.task_file == "tasks/popout_search.py"
+    assert (run.config, run.config_settings, run.config_version) == (None, None, None)
+    assert (run.config_changed_at_start, run.config_changed_at_end) == (None, None)
+    assert runs.problems == ()
+
+
+def test_an_old_form_run_carries_none_of_them(tmp_path):
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    runs = read_rig_runs(_record(tmp_path, [_start(0, "tasks/rf_map.py", config="standard"),
+                                            _end(0, "every block is finished", "completed")]), "s")
+    (run,) = runs.runs
+    assert not run.new_form and run.task == "tasks/rf_map.py"
+    assert all(getattr(run, name) is None for name in (
+        "task_file", "task_code", "paradigm_home", "paradigm_also_in", "config", "config_settings",
+        "config_changed_at_start", "config_changed_at_end", "config_version", "paradigm_versions", "part_versions"))
+    assert "config" not in run.carries
+    assert runs.problems == ("runs.jsonl: run 0's start row has `config` but no `task_file`, so it is not read",)
+
+
+def test_a_killed_run_keeps_its_start_list_and_has_no_end_list(tmp_path):
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    (run,) = read_rig_runs(_record(tmp_path, [_new_start(0)]), "s").runs
+    assert run.config_changed_at_start == [{"name": "reward_ml", "config": 0.2, "run": 0.25}]
+    assert run.config_changed_at_end is None and run.stopped_because is None
+
+
+def test_a_task_file_that_is_not_text_is_still_the_new_form(tmp_path):
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    runs = read_rig_runs(_record(tmp_path, [_new_start(0, task_file=5), _new_end(0, None),
+                                            _new_start(1, task_file=""), _new_end(1, None)]), "s")
+    assert [(run.new_form, run.task_file) for run in runs.runs] == [(True, ""), (True, "")]
+    assert runs.problems == (
+        "runs.jsonl: run 0's start row has a `task_file` that is not non-empty text, so it is read as ''",
+        "runs.jsonl: run 1's start row has a `task_file` that is not non-empty text, so it is read as ''")
+
+
+def test_a_malformed_changed_list_is_none_and_said(tmp_path):
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    runs = read_rig_runs(_record(tmp_path, [
+        _new_start(0, config_changed=[{"name": "reward_ml", "config": 0.2}]), _new_end(0, [3])]), "s")
+    (run,) = runs.runs
+    assert (run.config_changed_at_start, run.config_changed_at_end) == (None, None)
+    assert runs.problems == (
+        "runs.jsonl: run 0's start row's `config_changed` is not a list of objects each with a text `name`, "
+        "`config` and `run`, so it is read as none",
+        "runs.jsonl: run 0's end row's `config_changed` is not a list of objects each with a text `name`, "
+        "`config` and `run`, so it is read as none")
+
+
+def test_a_new_form_row_that_omits_a_field_reads_it_as_null_and_says_so(tmp_path):
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    runs = read_rig_runs(_record(tmp_path, [_new_start(0, paradigm_also_in=_ABSENT), _new_end(0)]), "s")
+    (run,) = runs.runs
+    assert run.paradigm_also_in is None
+    assert runs.problems == ("runs.jsonl: run 0's start row has no `paradigm_also_in`, so it is read as null",
+                             "runs.jsonl: run 0's end row has no `config_changed`, so it is read as null")
+
+
+def test_task_code_notes():
+    """The design's section 2a item 5: a recorded task code is cross-checked
+    against the run's strobed `RUN_START` code, and a difference is a note."""
+    from wl_preproc.events.rigruns import RigRun, RigRuns, task_code_notes
+
+    runs = RigRuns(runs=(RigRun(1, "a", None, None, new_form=True, task_code=150),
+                         RigRun(2, "b", None, None, new_form=True, task_code=0),
+                         RigRun(3, "c", None, None, new_form=True, task_code=None)), problems=())
+    assert task_code_notes(runs, {1: 150, 2: 151, 3: 152}) == [
+        "run 2: the rig's record says task code 0, the stream strobed 151"]
+    assert task_code_notes(runs, {}) == []
+
+
+def test_a_paradigm_also_in_it_cannot_read_is_none_not_empty(tmp_path):
+    """The paradigms piece's final review, I1: `[]` says the task declares no
+    other paradigm, which the rig did not record; an unreadable value is none
+    and is said."""
+    from wl_preproc.events.rigruns import read_rig_runs
+
+    runs = read_rig_runs(_record(tmp_path, [_new_start(0, paradigm_also_in="attention"), _new_end(0, None),
+                                            _new_start(1, paradigm_also_in=[1]), _new_end(1, None)]), "s")
+    assert [run.paradigm_also_in for run in runs.runs] == [None, None]
+    assert runs.problems == ("2 run rows: `paradigm_also_in` is not a list of text, so it is read as none",)

@@ -41,6 +41,7 @@ tier D.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from wl_preproc.contracts.events import (
@@ -52,7 +53,7 @@ from wl_preproc.contracts.events import (
 )
 from wl_preproc.events.assemble import AssembledBlock, AssembledTrial, assemble
 from wl_preproc.events.rigrecords import read_rig_records
-from wl_preproc.events.rigruns import read_rig_runs
+from wl_preproc.events.rigruns import read_rig_runs, task_code_notes
 from wl_preproc.events.rigsession import read_rig_session
 from wl_preproc.events.rigtiming import code_times, run_instants, time_records
 from wl_preproc.events.rigtrials import read_rig_trials
@@ -645,6 +646,21 @@ def populate_session(key: dict, session_dir: Path) -> None:
     ]
     if record_rows:
         core.RunRecord.insert(record_rows, skip_duplicates=True)
+    # -- core.RunConfig: each new-form run's paradigm and config (the
+    # paradigms piece), read here once for the same reason.
+    config_rows = [
+        {**session_key, "run_number": run.number, "task_file": _clip(run.task_file, 1024),
+         "paradigm_home": _clip(run.paradigm_home, 255), "config": _clip(run.config, 255),
+         "config_version": _clip(run.config_version, 255),
+         **{name: None if getattr(run, name) is None else json.dumps(
+             list(getattr(run, name)) if name == "paradigm_also_in" else getattr(run, name), sort_keys=True)
+            for name in ("paradigm_also_in", "config_settings", "config_changed_at_start", "config_changed_at_end",
+                         "paradigm_versions", "part_versions")}}
+        for run in (rig_runs.runs if rig_runs is not None else ())
+        if run.number in measured and run.new_form
+    ]
+    if config_rows:
+        core.RunConfig.insert(config_rows, skip_duplicates=True)
 
     # -- core.RunCalibration, core.SessionRecord and core.AcceptedWarning:
     # what wl-xcon's record says the session was, its kind, its calibrations
@@ -700,7 +716,8 @@ def populate_session(key: dict, session_dir: Path) -> None:
         unfitting += _keep_training_records(session_key, session_dir, decoded, rig_runs, run_rows, measured)
 
     if rig_runs is not None:
-        problems = list(rig_runs.problems)
+        problems = list(rig_runs.problems) + task_code_notes(
+            rig_runs, {row["run_number"]: row["task_type"] for row in run_rows})
     elif run_rows:
         problems = ["the session has no xcon/runs.jsonl, so its runs have no task or stop reason"]
     else:

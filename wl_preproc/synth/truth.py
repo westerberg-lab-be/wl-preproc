@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from wl_preproc.contracts.events import TaskTypeCode
+from wl_preproc.synth.recipe import SyntheticTask
 from wl_preproc.synth.stim import StimEvent
 from wl_preproc.synth.units import UnitTruth
 
@@ -24,7 +24,7 @@ class TrialTruth:
 @dataclass(frozen=True, slots=True)
 class BlockTruth:
     block_id: int
-    task_type: TaskTypeCode
+    task_type: SyntheticTask
     start_s: float
     end_s: float
 

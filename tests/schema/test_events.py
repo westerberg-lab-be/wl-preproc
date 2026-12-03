@@ -282,15 +282,15 @@ def test_an_abandoned_trial_whose_block_closed_prefers_the_block_boundary():
     from wl_preproc.contracts.events import (
         Escape,
         Marker,
-        TaskTypeCode,
         decode_stream,
         encode_payload,
     )
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.events.assemble import assemble
     from wl_preproc.schema.events import _containing_block, _trial_stop_time
 
     words = []
-    words.extend(encode_payload(Escape.BLOCK_START, [1, int(TaskTypeCode.RF_MAP)]))
+    words.extend(encode_payload(Escape.BLOCK_START, [1, int(SyntheticTask.RF_MAP)]))
     words.append(Marker.TRIAL_START.value)  # trial 1 starts
     words.extend(encode_payload(Escape.TRIAL_NUMBER, [0, 1]))  # trial 1, id=1
     # Trial 1's outcome and TRIAL_END are BOTH dropped here -- the lossy case.
@@ -344,15 +344,15 @@ def test_an_abandoned_trial_whose_block_never_closed_falls_to_the_next_trial():
     from wl_preproc.contracts.events import (
         Escape,
         Marker,
-        TaskTypeCode,
         decode_stream,
         encode_payload,
     )
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.events.assemble import assemble
     from wl_preproc.schema.events import _containing_block, _trial_stop_time
 
     words = []
-    words.extend(encode_payload(Escape.BLOCK_START, [1, int(TaskTypeCode.RF_MAP)]))
+    words.extend(encode_payload(Escape.BLOCK_START, [1, int(SyntheticTask.RF_MAP)]))
     words.append(Marker.TRIAL_START.value)  # trial 1 starts
     words.extend(encode_payload(Escape.TRIAL_NUMBER, [0, 1]))  # trial 1, id=1
     # Trial 1's outcome and TRIAL_END are dropped, and block 1 never closes.
@@ -401,15 +401,15 @@ def test_a_trial_whose_real_end_arrives_after_its_block_closed():
     from wl_preproc.contracts.events import (
         Escape,
         Marker,
-        TaskTypeCode,
         decode_stream,
         encode_payload,
     )
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.events.assemble import assemble
     from wl_preproc.schema.events import _containing_block, _trial_stop_time
 
     words = []
-    words.extend(encode_payload(Escape.BLOCK_START, [1, int(TaskTypeCode.RF_MAP)]))
+    words.extend(encode_payload(Escape.BLOCK_START, [1, int(SyntheticTask.RF_MAP)]))
     words.append(Marker.TRIAL_START.value)  # trial 1 starts
     words.extend(encode_payload(Escape.TRIAL_NUMBER, [0, 1]))  # trial 1, id=1
     words.append(Marker.BLOCK_END.value)  # block 1 closes -- trial 1 stays open
@@ -989,3 +989,30 @@ def test_the_run_record_keeps_the_task_hash(events_activated, dj_conn, tmp_path)
                                        rig_record=_rig_record(fields=True))
     records = (core.RunRecord & key).to_dicts(order_by="run_number")
     assert [(row["run_number"], row["task_hash"]) for row in records] == [(1, digest), (2, None)]
+
+
+def test_a_recorded_task_code_the_stream_contradicts_is_said_and_each_new_form_run_kept(
+        events_activated, dj_conn, tmp_path):
+    """The paradigms piece's final review, I2: the event stage cross-checks a
+    new-form start row's `task_code` against the run's strobed code, and the
+    session's flags say where they differ; each new-form run gets its
+    `core.RunConfig` row (design spec `2026-12-03-paradigms-design.md` goal
+    5 and section 2a item 5)."""
+    import json
+
+    from wl_preproc.schema import core
+
+    def miscode(session_dir):
+        path = session_dir / "xcon" / "runs.jsonl"
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        starts = [row for row in rows if row["event"] == "start"]
+        starts[1]["task_code"] = starts[1]["task_code"] + 1
+        path.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+
+    recipe, key = _populate_generated(tmp_path, "slparad1", datetime.datetime(2027, 8, 3, 9, 0),
+                                      mutate=miscode, runs=True, rig_record=_rig_record(paradigms=True))
+    strobed = int(recipe.blocks[1].task_type)
+    problems = (core.RunRecordProblem & key).fetch("problem").tolist()
+    assert f"run 2: the rig's record says task code {strobed + 1}, the stream strobed {strobed}" in problems
+    configs = (core.RunConfig & key).to_dicts(order_by="run_number")
+    assert [(row["run_number"], row["config"]) for row in configs] == [(1, "standard"), (2, None)]

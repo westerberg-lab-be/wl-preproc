@@ -36,11 +36,10 @@ from wl_preproc.contracts.events import (
     Escape,
     TargetRole,
     TaskEvent,
-    TaskTypeCode,
     encode_dva,
     encode_payload,
 )
-from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
+from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe, SyntheticTask
 from wl_preproc.synth.session import generate_session
 from wl_preproc.synth.syncbox import write_syncbox_log
 from wl_preproc.synth.timeline import CODE_WORD_SPACING_S
@@ -62,7 +61,7 @@ def _recipe(session_id: str, subject: str, seed: int, *, include_ohdpi: bool) ->
         systems=systems,
         blocks=(
             BlockSpec(
-                task_type=TaskTypeCode.RF_MAP, n_trials=N_TRIALS, trial_duration_s=TRIAL_DURATION_S
+                task_type=SyntheticTask.RF_MAP, n_trials=N_TRIALS, trial_duration_s=TRIAL_DURATION_S
             ),
         ),
         montages=(MontageSpec(start_s=0.0, end_s=N_TRIALS * TRIAL_DURATION_S),),
@@ -1531,7 +1530,7 @@ def _apply_true_second_order(raw) -> tuple[float, float]:
 
 
 def _held_gaze_recipe(
-    session_id: str, subject: str, seed: int, *, holds_px, task_type: TaskTypeCode
+    session_id: str, subject: str, seed: int, *, holds_px, task_type: SyntheticTask
 ) -> SessionRecipe:
     """One trial per held position, the gaze pinned across each trial's own
     calibration window.
@@ -1604,7 +1603,13 @@ def _held_gaze_session(
     targets = [target_of(raw) for raw in raw_points]
     _write_fixations(session_dir, recipe, truth, list(zip(window_starts, targets, strict=True)))
 
-    report = daemon_module.run_once(prefix=prefix)
+    # The gaze-calibration task's code is None until wl-xtasks allocates it
+    # (the paradigms piece); the pass takes the synthetic stand-in as it.
+    from wl_preproc.contracts import events
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(events, "GAZE_CALIBRATION_TASK_CODE", int(SyntheticTask.GAZE_CALIBRATION))
+        report = daemon_module.run_once(prefix=prefix)
     return session_key, report, raw_points
 
 
@@ -1616,7 +1621,7 @@ def second_order_session(daemon_module, prefix, tmp_path_factory):
         session_id="2027-04-14_01", subject="eyeso001", seed=414,
         session_datetime=datetime.datetime(2027, 4, 14, 9, 0),
         holds_px=_GRID_RAW_PX,
-        task_type=TaskTypeCode.CALIBRATION,
+        task_type=SyntheticTask.GAZE_CALIBRATION,
         target_of=_apply_true_second_order,
     )
 
@@ -1667,11 +1672,33 @@ def test_the_second_order_coefficients_are_numerically_recovered(second_order_se
     assert row["validation_error_deg"] < 0.02
 
 
+def test_a_block_carrying_seven_is_not_a_calibration_block():
+    """The paradigms piece: 7 was `TaskTypeCode.CALIBRATION` until codes 1-7
+    were retired (2026-12-03). A block is a calibration block only by the
+    gaze-calibration task's code, which is None until wl-xtasks allocates it,
+    so until then no block is one by its code."""
+    from wl_preproc.schema.eye import is_calibration_block
+
+    assert not is_calibration_block(7)
+    assert not is_calibration_block(None)
+    assert not is_calibration_block(0)
+
+
+def test_a_block_carrying_the_gaze_calibration_code_is_one(monkeypatch):
+    from wl_preproc.contracts import events
+    from wl_preproc.schema.eye import is_calibration_block
+
+    monkeypatch.setattr(events, "GAZE_CALIBRATION_TASK_CODE", 150)
+    assert is_calibration_block(150)
+    assert not is_calibration_block(151)
+    assert not is_calibration_block(7)
+
+
 def test_a_dedicated_calibration_block_is_counted_as_one(second_order_session):
-    """Task 4's real `TaskTypeCode.CALIBRATION`, replacing the provisional
-    `MEMORY_GUIDED_SACCADE` reading. Every window here sits in a block that
-    declares itself a calibration block, so every point is attributed to one
-    and none to an incidental task fixation."""
+    """A block carrying the gaze-calibration task's code (a stand-in here,
+    `SyntheticTask.GAZE_CALIBRATION`, set for the pass). Every window here
+    sits in a block that declares itself a calibration block, so every point
+    is attributed to one and none to an incidental task fixation."""
     from wl_preproc.schema import eye
 
     session_key, _report, _raw = second_order_session
@@ -1702,7 +1729,7 @@ def ring_session(daemon_module, prefix, tmp_path_factory):
         session_id="2027-04-15_01", subject="eyering1", seed=415,
         session_datetime=datetime.datetime(2027, 4, 15, 9, 0),
         holds_px=_RING_RAW_PX,
-        task_type=TaskTypeCode.CALIBRATION,
+        task_type=SyntheticTask.GAZE_CALIBRATION,
         target_of=_apply_true_affine,
     )
 

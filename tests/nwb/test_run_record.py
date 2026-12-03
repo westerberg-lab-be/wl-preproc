@@ -249,3 +249,80 @@ def test_a_block_ended_three_times_is_said_once_with_its_count():
     _tables, notes = run_record(runs, blocks, RigRuns(runs=(rig,), problems=()), {(0, 0): 101})
     assert blocks[0]["ended"] == "rule"
     assert notes == ["run 1: the rig's record ends block 11 3 times; the first end is kept"]
+
+
+# --- The paradigms piece (design spec `2026-12-03-paradigms-design.md` goal 7) ---
+
+_PARADIGM = ("task_file", "task_code", "paradigm_home", "paradigm_also_in", "config", "config_settings",
+             "config_changed_at_start", "config_changed_at_end", "config_version", "paradigm_versions",
+             "part_versions")
+_COLUMNS = ("task_file", "paradigm_home", "paradigm_also_in", "config", "config_version", "config_settings",
+            "config_changed_at_start", "config_changed_at_end", "paradigm_versions", "part_versions")
+_CHANGED = [{"name": "reward_ml", "config": 0.2, "run": 0.25}]
+
+
+def _new_form(number=1, index=0, **fields):
+    values = {"task_file": "tasks/popout_search.py", "task_code": 150, "paradigm_home": "popout",
+              "paradigm_also_in": ("attention",), "config": "standard", "config_settings": {"reward_ml": 0.2},
+              "config_changed_at_start": _CHANGED, "config_changed_at_end": [], "config_version": "sha256:c",
+              "paradigm_versions": {"popout": "sha256:d"}, "part_versions": {}, **fields}
+    return RigRun(number, "popout_search", "done", "completed", index=index, new_form=True, **values,
+                  carries=frozenset({"stopped_because", "stop_kind", *_PARADIGM}))
+
+
+def test_a_new_form_run_publishes_its_paradigm_and_config():
+    from wl_preproc.nwb.run_record import run_record
+
+    runs, blocks = _file(1)
+    run_record(runs, blocks, RigRuns(runs=(_new_form(),), problems=()), {})
+    record = runs[0]["record"]
+    assert (record["task_file"], record["paradigm_home"], record["config"], record["config_version"]) == (
+        "tasks/popout_search.py", "popout", "standard", "sha256:c")
+    assert record["paradigm_also_in"] == json.dumps(["attention"], sort_keys=True)
+    assert record["config_settings"] == json.dumps({"reward_ml": 0.2}, sort_keys=True)
+    assert record["config_changed_at_start"] == json.dumps(_CHANGED, sort_keys=True)
+    assert record["config_changed_at_end"] == "[]"
+    assert record["paradigm_versions"] == json.dumps({"popout": "sha256:d"}) and record["part_versions"] == "{}"
+    assert "task_code" not in record
+
+
+def test_a_file_of_old_form_runs_gains_no_column():
+    from wl_preproc.nwb.run_record import run_record
+
+    runs, blocks = _file(1)
+    run_record(runs, blocks, RigRuns(runs=(_run(),), problems=()), {})
+    assert not set(_COLUMNS) & set(runs[0]["record"])
+
+
+def test_a_mixed_file_says_no_config_and_not_recorded_apart():
+    from wl_preproc.nwb.run_record import run_record
+
+    runs, blocks = _file(1, 2)
+    no_config = _new_form(config=None, config_settings=None, config_changed_at_start=None,
+                          config_changed_at_end=None, config_version=None)
+    run_record(runs, blocks, RigRuns(runs=(no_config, _run(2, 1)), problems=()), {})
+    new, old = runs[0]["record"], runs[1]["record"]
+    assert new["task_file"] != "" and new["config"] == "" and new["config_changed_at_start"] == ""
+    assert old["task_file"] == "" and old["config"] == "" and old["paradigm_also_in"] == ""
+
+
+def test_the_descriptions_say_how_no_config_and_not_recorded_differ():
+    from wl_preproc.nwb.run_record import RUN_COLUMNS
+
+    config = RUN_COLUMNS["config"][1]
+    assert "no config" in config and "not recorded" in config and "task_file" in config
+    for name in ("config_changed_at_start", "config_changed_at_end"):
+        assert "{name, config, run}" in RUN_COLUMNS[name][1]
+
+
+def test_a_recorded_task_code_the_stream_contradicts_is_a_note_in_the_file():
+    """The paradigms piece's final review, I2: the run record's problems do
+    not reach the NWB file, so the cross-check is made where the file's own
+    notes are (the design's section 2a item 5)."""
+    from wl_preproc.nwb.run_record import run_record
+
+    runs, blocks = _file(1, 2)
+    runs[0]["task_type"], runs[1]["task_type"] = 150, 151
+    _tables, notes = run_record(runs, blocks, RigRuns(runs=(_new_form(), _new_form(2, 1, task_code=150)),
+                                                      problems=()), {})
+    assert notes == ["run 2: the rig's record says task code 150, the stream strobed 151"]

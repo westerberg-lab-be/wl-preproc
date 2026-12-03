@@ -43,7 +43,6 @@ from wl_preproc.contracts.events import (
     SimpleEvent,
     TargetRole,
     TaskEvent,
-    TaskTypeCode,
     decode_dva,
 )
 from wl_preproc.eye.calibration import (
@@ -200,6 +199,17 @@ def _map_from_row(row: dict) -> CalibrationMap | None:
     )
 
 
+def is_calibration_block(task_code: int | None) -> bool:
+    """Whether a block whose `BLOCK_START` carries `task_code` is a whole
+    calibration block: only by the gaze-calibration task's code, read at call
+    time, and never while wl-xtasks has not allocated it (the paradigms
+    piece; codes 1-7, 7 having been `CALIBRATION`, were retired 2026-12-03)."""
+    from wl_preproc.contracts import events
+
+    code = events.GAZE_CALIBRATION_TASK_CODE
+    return code is not None and task_code is not None and int(task_code) == code
+
+
 @schema
 class EyeCalibration(dj.Computed):
     definition = """
@@ -253,6 +263,8 @@ class EyeCalibration(dj.Computed):
     # comparable across all four.
     validation_error_deg=null : double
     n_points                    : int unsigned
+    # A block is a calibration block by the gaze-calibration task's code
+    # (`is_calibration_block`), none until wl-xtasks allocates it (2026-12-03).
     n_from_calibration_block    : int unsigned
     n_from_task_fixation        : int unsigned
     # `wl_preproc.eye.calibration._conditioning` of this session's own target
@@ -519,8 +531,9 @@ class EyeCalibration(dj.Computed):
                     open_target = current_targets.get(TargetRole.FIXATION_POINT)
                     open_block_id = current_block_id
                     # **Either mechanism counts** (contracts/events.py, ruled
-                    # 2026-08-31): a whole block declaring itself
-                    # `TaskTypeCode.CALIBRATION` in its own `BLOCK_START`, or
+                    # 2026-08-31): a whole block declaring itself by the
+                    # gaze-calibration task's code in its own `BLOCK_START`
+                    # (`is_calibration_block`; since the paradigms piece), or
                     # a `CALIBRATION_START`/`END` epoch inside any other task.
                     # The distinction this flag draws is "a point gathered
                     # deliberately for calibration" against "an incidental
@@ -532,7 +545,7 @@ class EyeCalibration(dj.Computed):
                     # characterises as one. That placeholder, and the note
                     # recording that it was a guess, are both gone.
                     open_is_calibration = (
-                        current_task_type == int(TaskTypeCode.CALIBRATION)
+                        is_calibration_block(current_task_type)
                         or in_calibration_epoch
                     )
                 elif event.code == TaskEvent.FIXATION_END and open_start is not None:

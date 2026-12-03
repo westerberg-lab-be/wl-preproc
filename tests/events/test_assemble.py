@@ -49,10 +49,10 @@ def test_a_block_start_payload_carries_its_task_type():
     """BLOCK_START's payload is (block_number, task_type_code), so a block is
     self-describing in the recording "even when the ELN is wrong or late" --
     contracts/events.py's own words."""
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
 
     words = [(0.0, w) for w in encode_payload(
-        Escape.BLOCK_START, [7, TaskTypeCode.RF_MAP.value]
+        Escape.BLOCK_START, [7, SyntheticTask.RF_MAP.value]
     )]
     words = [(0.001 * i, w) for i, (_, w) in enumerate(words)]
     words.append((5.0, Marker.BLOCK_END.value))
@@ -60,7 +60,7 @@ def test_a_block_start_payload_carries_its_task_type():
     result = assemble.assemble(_stream(words))
     assert len(result.blocks) == 1
     assert result.blocks[0].block_id == 7
-    assert result.blocks[0].task_type == TaskTypeCode.RF_MAP.value
+    assert result.blocks[0].task_type == SyntheticTask.RF_MAP.value
 
 
 def test_decode_errors_are_kept_rather_than_dropped():

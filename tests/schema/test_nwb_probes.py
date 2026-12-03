@@ -412,13 +412,13 @@ def test_a_probe_left_out_of_its_one_run_by_an_inside_edge_says_why(daemon_modul
     probe is withdrawn inside run 1, its only covered run, which the edge
     leaves out, so it sorts no run in montage 1: its file lists it with no
     electrodes, and says why."""
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.nwb.gather import gather
     from wl_preproc.schema import core, timebase
 
     serial = new_serial()
-    blocks = [{"task_type": TaskTypeCode.RF_MAP, "n_trials": 45, "trial_duration_s": 3.0},
-              {"task_type": TaskTypeCode.RESTING_DARK, "n_trials": 1, "trial_duration_s": 6.0}]
+    blocks = [{"task_type": SyntheticTask.RF_MAP, "n_trials": 45, "trial_duration_s": 3.0},
+              {"task_type": SyntheticTask.RESTING_DARK, "n_trials": 1, "trial_duration_s": 6.0}]
     _recipe, key = _new_session(tmp_path_factory, probe_serial=serial, blocks=blocks,
                                 montages=[{"start_s": 0.0, "end_s": 141.0}])
     daemon_module.run_once(prefix=prefix)

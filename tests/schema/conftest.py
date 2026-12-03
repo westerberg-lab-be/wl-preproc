@@ -124,7 +124,7 @@ def _gap_recipe(session_id: str, subject: str, seed: int, dropped_frames: tuple[
     recording can carry a frame gap at all, because it is the only one whose
     samples are frames with a counter of their own.
     """
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
 
     return SessionRecipe(
@@ -134,7 +134,7 @@ def _gap_recipe(session_id: str, subject: str, seed: int, dropped_frames: tuple[
         systems=("syncbox", "ohdpi"),
         blocks=(
             BlockSpec(
-                task_type=TaskTypeCode.RF_MAP,
+                task_type=SyntheticTask.RF_MAP,
                 n_trials=_N_TRIALS,
                 trial_duration_s=_TRIAL_DURATION_S,
             ),

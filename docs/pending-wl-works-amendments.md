@@ -7,6 +7,33 @@ batches are closed; their records are kept below, because
 
 ---
 
+# OPEN — the paradigms piece: each listed run's paradigm and config, task names, and task codes 1-7 retired
+
+**Added by the paradigms piece (2026-12-03).** Opened with
+[`specs/2026-12-03-paradigms-design.md`](superpowers/specs/2026-12-03-paradigms-design.md), which answers wl-xcon's
+paradigm design §5.13.1 and wl.works' two asks of 2026-12-03 (its spec `2026-12-03-paradigm-pages-design.md` §3.3
+and §11). **Shipped at that merge**, not before.
+
+- **`ListedRun` gains ten optional fields** in `docs/schemas/session_listing.json`, each null by default:
+  `task_file`, `paradigm_home`, `paradigm_also_in`, `config`, `config_version`, `config_settings`,
+  `config_changed_at_start`, `config_changed_at_end`, `paradigm_versions` and `part_versions`.
+- **"Not recorded" and "no config" stay apart, as asked.**
+  - **Not recorded:** `task_file` null. The run's start row is from before wl-xcon's paradigm build, and every new
+    field is null.
+  - **No config:** `task_file` set and `config` null. The run started from its task's own starting values.
+  - Neither is ever filled from the other.
+- **`config_changed` comes from both ends, kept apart.** `config_changed_at_start` is the start row's and
+  `config_changed_at_end` the end row's. Each item is `{name, config, run}`.
+  - With a config, the end list is null for a run with no end row (a killed process; `closed` and `stop_kind`
+    say so), and where the rig wrote it malformed or left it out, which the session's flags then say.
+  - A list the rig wrote malformed is null and reported in the session's flags.
+- **A run's `task` is the task's declared name** where `task_file` is set, as wl-xcon now writes it, so `taskForRun`
+  can match `task_type.key`.
+- **Task codes 1-7 are retired.** A run's `task_code` is what its `RUN_START` strobed: wl-xtasks' (100-255), 0 for
+  none, or any other value as its number; a code is never named here.
+  A recorded `task_code` that the strobed one contradicts is a flag, and a note in the NWB file, never a refusal.
+- **The NWB file's runs table** gains the same fields as columns, only where some run of the file carries them.
+
 # OPEN — the older minors: a known sex is kept, the subject says what was stated, and a protocol column named truly
 
 **Added by the older minors (2026-12-02).** Opened with

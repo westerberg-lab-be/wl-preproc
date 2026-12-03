@@ -755,6 +755,24 @@ class ListedRun(BaseModel):
     calibration: str | None
     segments: list[str]
     blocks: list[ListedBlock]
+    # The run's paradigm and config, from its start and end rows (design spec
+    # `2026-12-03-paradigms-design.md` goal 6; wl-xcon's paradigm design
+    # section 5.9). `task_file` null means not recorded: a run recorded before
+    # wl-xcon's paradigm build, and then every field here is null. `task_file` set and `config` null means the run started
+    # from no config. Neither is ever filled from the other. Each
+    # `config_changed_*` item is {name, config, run}: a setting whose value
+    # differed from the config's at the run's start, and at its end (null
+    # there with no config, or for a run with no end row).
+    task_file: str | None = None
+    paradigm_home: str | None = None
+    paradigm_also_in: list[str] | None = None
+    config: str | None = None
+    config_version: str | None = None
+    config_settings: dict | None = None
+    config_changed_at_start: list[dict] | None = None
+    config_changed_at_end: list[dict] | None = None
+    paradigm_versions: dict | None = None
+    part_versions: dict | None = None
 
     @model_validator(mode="after")
     def _ends_after_it_starts(self) -> ListedRun:

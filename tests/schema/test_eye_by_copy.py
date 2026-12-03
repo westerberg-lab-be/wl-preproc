@@ -244,7 +244,7 @@ def landed(dj_conn, prefix, tmp_path_factory):
     too, so a lag measured after a session is there to be wrongly carried.
     Deleted afterwards."""
     from wl_preproc import daemon
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.schema import pipeline
     from wl_preproc.synth.recipe import NI_CLOCK_RECIPE, BlockSpec, EyeCopy, MontageSpec
     from wl_preproc.synth.session import generate_session
@@ -273,7 +273,7 @@ def landed(dj_conn, prefix, tmp_path_factory):
             "subject": session.subject, "session_id": session.session_id, "probe_serial": serial,
             "rig": rig or f"rig-{name}",
             "systems": ("syncbox", "spikeglx", "ohdpi") if box else ("spikeglx", "ohdpi"),
-            "blocks": (BlockSpec(task_type=TaskTypeCode.RF_MAP, n_trials=N_TRIALS, trial_duration_s=TRIAL_S),),
+            "blocks": (BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=N_TRIALS, trial_duration_s=TRIAL_S),),
             "montages": (MontageSpec(start_s=0.0, end_s=N_TRIALS * TRIAL_S),),
             "eye_copy": copy, "system_drift_ppm": DRIFT_PPM,
             **({"syncbox_stop_s": STOP_S} if box else {}),

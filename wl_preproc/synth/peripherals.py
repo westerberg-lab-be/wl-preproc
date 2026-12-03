@@ -402,6 +402,11 @@ def write_rig_runs(xcon_dir: Path, recipe: SessionRecipe, truth: GroundTruth) ->
                          "stopped_because": "every block is finished", "stop_kind": "completed"})
         if rig is not None and rig.fields:
             rows[-1].update(_end_fields(recipe, truth, run_index, faulted))
+        if rig is not None and rig.paradigms:
+            start = next(row for row in reversed(rows) if row["event"] == "start")
+            start.update(_paradigm_start(recipe, run_index, start.get("versions")))
+            rows[-1]["config_changed"] = (
+                [{"name": "reward_ml", "config": 0.2, "run": 0.3}] if run_index == 0 else None)
     (xcon_dir / "runs.jsonl").write_text("\n".join(json.dumps(row, sort_keys=True) for row in rows) + "\n",
                                          encoding="utf-8")
     config = {"session_id": recipe.session_id, "subject": recipe.subject}
@@ -414,6 +419,22 @@ def write_rig_runs(xcon_dir: Path, recipe: SessionRecipe, truth: GroundTruth) ->
         write_rig_warnings(xcon_dir, recipe, truth)
         write_rig_records(xcon_dir, recipe, truth, stamp)
     (xcon_dir / "config.json").write_text(json.dumps(config, sort_keys=True), encoding="utf-8")
+
+
+def _paradigm_start(recipe: SessionRecipe, run_index: int, versions: dict | None) -> dict:
+    """What wl-xcon's paradigm build adds to a run's start row (its design
+    section 5.9): the task file, the code the run strobes, its paradigms,
+    and the config it started from, `standard` for the first run and none
+    for the others, with the settings that differed from it."""
+    task = recipe.blocks[run_index].task_type
+    configured = run_index == 0
+    return {"task_file": f"tasks/{task.name.lower()}.py", "task_code": int(task), "paradigm_home": "synthetic",
+            "paradigm_also_in": [], "config": "standard" if configured else None,
+            "config_settings": {"reward_ml": 0.2} if configured else None,
+            "config_changed": [{"name": "reward_ml", "config": 0.2, "run": 0.25}] if configured else None,
+            "versions": {**(versions or {"task": "sha256:synthetic", "allocation": "synthetic"}),
+                         "config": "sha256:synthetic-config" if configured else None,
+                         "paradigms": {"synthetic": "sha256:synthetic-paradigm"}, "parts": {}}}
 
 
 def _start_fields(recipe: SessionRecipe, run_index: int) -> dict:

@@ -438,7 +438,7 @@ def test_a_session_with_no_corroboration_at_all_resolves_to_d(
     which is the row's own evidence for why D is correct here, not merely
     that it is D.
     """
-    from wl_preproc.contracts.events import TaskTypeCode
+    from wl_preproc.synth.recipe import SyntheticTask
     from wl_preproc.schema import core, events, ingest, pipeline, timebase
     from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
     from wl_preproc.synth.session import generate_session
@@ -452,7 +452,7 @@ def test_a_session_with_no_corroboration_at_all_resolves_to_d(
         rig="rig-a",
         systems=("syncbox",),  # no spikeglx (no 2nd record), no rhs (no witness)
         blocks=(
-            BlockSpec(task_type=TaskTypeCode.RESTING_DARK, n_trials=2, trial_duration_s=3.0),
+            BlockSpec(task_type=SyntheticTask.RESTING_DARK, n_trials=2, trial_duration_s=3.0),
         ),
         montages=(MontageSpec(start_s=0.0, end_s=6.0),),
         n_ap_channels=4,

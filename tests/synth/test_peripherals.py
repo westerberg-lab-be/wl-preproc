@@ -595,3 +595,35 @@ def test_a_console_record_writes_each_looks_light(tmp_path):
     assert fix.as_drawn.light_xyz_cd_m2 == pytest.approx((5.0, 10.0, 5.0 / 3.0), abs=1e-12)
     target = next(stimulus for stimulus in trials[0].stimuli if stimulus.name == "target")
     assert target.as_drawn.light_xyz_cd_m2 is None and "light_xyz_cd_m2" in target.carries
+
+
+def test_a_rig_record_with_paradigms_writes_each_runs_paradigm_and_config():
+    """The paradigms piece (design spec `2026-12-03-paradigms-design.md` goal
+    8): with `paradigms`, each start row is the new form; run 1 started from
+    the `standard` config with a changed setting at each end, every other run
+    from no config. Without it no row carries `task_file`."""
+    import tempfile
+    from pathlib import Path
+
+    from wl_preproc.events.rigruns import read_rig_runs
+    from wl_preproc.synth.peripherals import write_rig_runs
+    from wl_preproc.synth.recipe import RigRecordSpec, SessionRecipe
+
+    def runs_of(rig):
+        recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "runs": True, "rig_record": rig.model_dump()})
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "xcon").mkdir()
+            write_rig_runs(Path(directory) / "xcon", recipe, build_timeline(recipe))
+            return recipe, read_rig_runs(Path(directory), recipe.subject)
+
+    recipe, runs = runs_of(RigRecordSpec(paradigms=True))
+    assert runs.problems == ()
+    first, *others = runs.runs
+    assert first.new_form and first.config == "standard" and first.task_code == int(recipe.blocks[0].task_type)
+    assert first.task_file == f"tasks/{first.task}.py" and first.paradigm_home == "synthetic"
+    assert first.config_changed_at_start == [{"name": "reward_ml", "config": 0.2, "run": 0.25}]
+    assert first.config_changed_at_end == [{"name": "reward_ml", "config": 0.2, "run": 0.3}]
+    assert others and all(run.new_form and run.config is None and run.config_changed_at_end is None
+                          for run in others)
+    _recipe, plain = runs_of(RigRecordSpec())
+    assert not any(run.new_form for run in plain.runs)
