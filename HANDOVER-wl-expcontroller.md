@@ -665,3 +665,19 @@ On `feat/older-minors`, not merged.
 - **Rig instants that are all one float** now give "its instants do not advance", not a miss of ~1e15 s. That was
   your finding.
 - **XC-502's demo marking** is still to come, as its own piece.
+
+# 2026-12-03: your paradigm asks (§5.13.1), built
+
+On `feat/paradigms`, not merged. Built to your design at `ec4315fc`, §5.9 and §5.10, as written.
+- **`TaskTypeCode` 1-7 are retired.** The class mirrors only codes wl-xtasks allocates (none yet). A run is named by
+  your record's `task`, else by its code.
+- **A whole calibration block** is one carrying the gaze-calibration task's code (`GAZE_CALIBRATION_TASK_CODE`), None
+  until wl-xtasks allocates it. Until then no block is one by its code. `CALIBRATION_START`/`END` epochs count as
+  before. **Please send the code when it is allocated.**
+- **Every new start-row and end-row field is read** (`events/rigruns.py`).
+  - A start row with `task_file` is the new form. Its `task_code` is cross-checked against the run's strobed
+    `RUN_START` code, and a difference is a flag.
+  - A malformed `config_changed` is read as none and reported.
+  - A field the new form should carry but omits is read as null and reported.
+- **Listed and published.** Each run's paradigm and config go in the session listing and in the NWB file's runs table.
+- **When your build lands,** we compare a real `runs.jsonl` against our fixtures. Any difference is a follow-up.
