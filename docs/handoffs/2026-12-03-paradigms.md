@@ -29,19 +29,53 @@ the NWB file as well as the listing.
 
 Copied from the ledger, in order, each with what it costs if wrong.
 
-RULINGS
+- Task 1: Ruling: "a block carrying 7 is not a calibration block" is pinned by a unit test of a new helper, schema/eye.py::is_calibration_block, not by a third populated session; the two populated calibration sessions run with SyntheticTask.GAZE_CALIBRATION (202) set as the code for their pass — cost: none, the populate path calls the helper.
+- Task 1: Ruling: SyntheticTask gains GAZE_CALIBRATION = 202 beside RF_MAP 200 and RESTING_DARK 201 (the plan named two) — the calibration fixtures need a stand-in code — cost: none.
+- Task 1: Ruling: the pinned .nidq.bin digests in tests/synth/test_eye_copy.py are recomputed; with SyntheticTask set back to 2 and 1 the old digests pass (3 passed), so the codes are the only change — cost: none.
+- Task 1: Ruling: Task 1's database tests run in a scratch worktree at 51936b7 while Task 2 is built here, so no commit happens on a checkout under test — cost: a failure there is a follow-up commit.
+- Final: Ruling: the spec's premise (section 2a item 5) that run-record problems reach the NWB notes was false; the file now carries the cross-check through run_record's own notes, and no other reading problem is added to the file — cost if wrong: the file's notes still omit the reader's other problems, which only the listing's flags carry, as before this branch.
+- Final: Ruling: the reviewer's set-asides stand: NaN inside config_settings passes as written, as plan_form and draws already do; duplicate RUN_START numbers are assembly's; lone surrogates affect every rig text column; ListedRun's new fields default to None as task_hash does; the comparison with a real runs.jsonl waits for wl-xcon's build (spec 2a.9) — cost if wrong: each is a later minor.
+- Task 1: Ruling: the worktree database run was stopped part-way (3.11, no failure printed to then) and Task 1's database tests are taken by the full suite at the fix pass's head, which covers all of tests/schema on both interpreters — cost: none, the same tests run on later code.
+- Task 1: Ruling: the worktree run's one 'F' (unnamed, tests/schema, stopped part-way while Tasks 3 and 5 ran database tests alongside) did not recur in the full suite's tests/schema on either interpreter — cost if wrong: an intermittent schema test, which CI would show.
+
+### The requester's choices
+
+- **2026-12-03:** accepted wl-xcon's four asks; build right after the older minors.
+- **2026-12-03:** the fields go in the NWB file as well as the listing.
+- **2026-12-03:** the design approved; built natively; the plan approved.
 
 ## The whole-branch review
 
-FINAL_REVIEW
+An Opus whole-branch review over `b0d0c40..a2409ec`: **with fixes**. No Critical finding, two Important, and ten
+Minor.
+- **I1, fixed (`e94e2c3`):** a malformed `paradigm_also_in` was read as `[]`, which claims the task declares no
+  other paradigm. It is now none, and reported.
+- **I2, fixed (`e94e2c3`):** the task-code cross-check never reached the NWB file. The design assumed that
+  run-record problems reach the file's notes, and they do not. `run_record` now makes the check itself. A database
+  test proves the listing's wiring: it fails with the strobed codes cut out.
+- **Texts corrected in the same pass:** M1, M2, M7 and M8, each published or sent to wl.works.
 
 ## Deferred minors
 
-MINORS
+- M3 new problems name wl-xcon's 0-based run, the cross-check names the run number, in one flags list
+- M4 a versions that is not an object is reported four times
+- M5 an end row whose start row was lost reads 'its run no task_file'
+- M6 core.RunConfig clips silently (task_file 1024, names 255); the file reads the raw record
+- M9 versions.paradigms / versions.parts inner values are not type-checked
+- M10 a function-local json import in listing/entry.py; blank lines in synth/recipe.py
 
 ## The suite
 
-SUITE_RESULTS
+At `e94e2c3`, with every reference set:
+- **3.11:** 3957 passed, 1 failed.
+- **3.13:** 3955 passed, 3 failed.
+
+**The one real failure,** on both interpreters, was the protocol document's check that every listed field is named.
+The ten `ListedRun` fields are now named (`ce9cef9`). That test, the rest of `test_protocol_document` and the
+guardrails then gave 20 passed on each.
+
+**3.13's other two failures** are `test_land_without`'s known `LATER` flake. Its `LATER` is the import time plus 3 h,
+and this run took 3 h 33 m. The flake predates this branch.
 
 ## Deploy
 
