@@ -434,6 +434,13 @@ def main(argv: list[str] | None = None) -> int:
         # `raise SystemExit`) still means 2; argparse's own usage errors already
         # carry 2 themselves.
         return 2 if exc.code is None else int(exc.code)
+    # An opt-in detector asked for is requested once parsed, before anything
+    # runs, and a name that is not one is a usage error like any other: 2.
+    if hasattr(args, "with_detector"):
+        try:
+            _request_detectors(parser, args)
+        except SystemExit as exc:
+            return 2 if exc.code is None else int(exc.code)
 
     if args.group == "schemas" and args.action == "export":
         for path in export_schemas(args.out):
@@ -455,7 +462,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.group == "doctor":
         from wl_preproc.cli.doctor import run_checks
 
-        _request_detectors(parser, args)
         failures = run_checks()
         return 1 if failures else 0
 
@@ -787,7 +793,6 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.group == "nwb" and args.action == "build":
-        _request_detectors(parser, args)
         from wl_preproc.daemon import activate_all
         from wl_preproc.nwb.build import build, record
         from wl_preproc.schema import nwb as nwb_schema
@@ -858,7 +863,6 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--nwb-fast-root needs --nwb-slow-root: the slow share is every file's long-term home")
         from wl_preproc.eye.detect import registry
 
-        _request_detectors(parser, args)
         # A registered detector without its libraries errors on every job,
         # quietly, and every NWB then waits on it for ever (the U'n'Eye
         # review's minor 3). A half-installed host is stopped before a pass,

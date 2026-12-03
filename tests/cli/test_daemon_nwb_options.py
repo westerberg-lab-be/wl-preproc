@@ -71,7 +71,7 @@ def test_an_unknown_detector_is_refused_by_every_command_that_takes_one(command,
     is not opt-in exits 2 naming it."""
     from wl_preproc.cli.main import main
 
-    with pytest.raises(SystemExit) as raised:
-        main([*command, "--with-detector", "no-such-detector"])
-    assert raised.value.code == 2
+    # `main` returns 2, as for every other usage error, never raising
+    # (the older minors' full suite, test_daemon_takes_with_detector).
+    assert main([*command, "--with-detector", "no-such-detector"]) == 2
     assert "no-such-detector" in capsys.readouterr().err
