@@ -70,15 +70,30 @@ In the order made, each with what it costs if wrong. Copied from the ledger.
 
 ## The whole-branch review
 
-FINAL_REVIEW
+An Opus whole-branch review over `04c3b30..70ee218`: **with fixes**, one Critical, one Important, nine Minor.
+- **Critical, fixed (`5ee725c`):** b7's note counted every line of another file's runs as joining no trial, so every
+  file of some runs would have published it falsely. `join` now takes the session's trial ids; a one-run build
+  test failed first.
+- **Important, fixed (`5ee725c`):** the protocol still quoted the subject's old description and said an omitted sex
+  is overwritten; corrected, with an amendments block for wl.works.
+- **Minors taken with the pass:** a fold tie takes the first reading; a2's note names both misses; a1's plural;
+  `named_by` required; how to clear a `ClockRefusal` row is written where it is caught.
 
 ## Deferred minors
 
-MINORS
+- b14's `casefold` misses MySQL's accent-insensitive and PAD SPACE equalities, and `Segment.make`'s refusal itself
+  has no test.
+- b42's `.resolve()` records a symlinked root's target, not the configured mount.
+- b10: `nwb build --with-detector` does not refuse a host missing the detector's libraries, as the daemon does.
+- b43: the stored request payload cannot tell an omitted sex from a stated `U`.
+- `stretches_text` with nothing shown starts with a comma (unreachable at 255).
 
 ## The suite
 
-SUITE_RESULTS
+At `5ee725c`, every reference set: 3932 passed and 1 failed on 3.11 (2 skipped, 1 xfailed); 3932 passed and 1
+failed on 3.13 (3 skipped, 1 xfailed). The one failure, the same on both, was `test_daemon_takes_with_detector`:
+b9's check after parsing raised past `main` instead of returning 2. Fixed test-first in `907e911`; `tests/cli`,
+`test_opt_in_detectors` and the guardrails then gave 212 passed on each.
 
 ## Deploy
 
