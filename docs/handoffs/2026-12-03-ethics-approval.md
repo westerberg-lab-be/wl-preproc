@@ -17,19 +17,30 @@ and the EU Commission's public summary identifier (NTS). The requester accepted 
 
 ## Rulings
 
-None beyond the design's.
+- **Final:** the reviewer's set-asides stand. Cost if wrong: each is a later minor.
+  - A shared request accepts both fields and builds no file.
+  - Correction waits for the PI's later press.
+  - There is no format check.
+  - Inner white space is kept, as `nickname` keeps it.
 
 ## The whole-branch review
 
-FINAL_REVIEW
+An Opus whole-branch review over `7051ea2..26da00c`: **with fixes**. No Critical finding, two Important, and six
+Minor.
+- **I1, fixed (`e7c52af`):** the case of a request stored before the fields existed was untested.
+  `request_ethics` now reads a stored payload, and is tested with no metadata, with no keys, and with both.
+- **I2, fixed:** the `GET /nwb` section now names `identity`'s two fields within version 3. A description written
+  before them lacks both keys.
+- **Fixed in the same pass:** M1 to M6, each a text or a placement: the later-request wording, the `409` on a retry,
+  the DANDI sentence, the docstring and the amendments count, the reader, and where the validator sits.
 
 ## Deferred minors
 
-MINORS
+None.
 
 ## The suite
 
-SUITE_RESULTS
+At `e7c52af`, with every reference set: 3967 passed on 3.11 and 3967 passed on 3.13. No test failed on either.
 
 ## Deploy
 
