@@ -659,6 +659,14 @@ class Segment(dj.Computed):
         scans = segments.scan_system(key["system"], system_dir)
         if not scans:
             return
+        # The key compares case-insensitively (MySQL's default collation), so
+        # two files differing only in case are refused by name, never merged
+        # (the older minors' b14).
+        collisions = segments.case_collisions(
+            [str(scan.path.relative_to(system_dir)) if scan.path != system_dir else "." for scan in scans])
+        if collisions:
+            raise ValueError(f"{system_dir}: files whose paths differ only in case would share one segment_id: "
+                             + "; ".join(f"{a} and {b}" for a, b in collisions))
 
         fit = (timebase.SystemTimebase & key).fetch1()
         # A row exists for every attempted system, fitted or not, so the check

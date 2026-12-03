@@ -1005,7 +1005,7 @@ Authorization: Bearer <token>
     creation time), each only within 60 s of the manifest's `started_at`, else `manifest` (`started_at`
     itself, which `session_datetime` is). Worked out once by the daemon, after the session's event codes
     are read, and the value every NWB file of the session built since it was stored starts at
-    (`timebase/clock_reference`'s `reference_datetime`); a file built before a session was re-timed keeps
+    (`timebase.ClockReference`'s `reference_time`, which the NWB file's timebase table calls `reference_datetime`); a file built before a session was re-timed keeps
     the value it was built with (see below). Both are null until it is stored. It is what places a
     time of day between runs: `session_datetime` may be up to 60 s from it, and a run's `start_s` counts
     from it;

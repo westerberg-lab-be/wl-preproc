@@ -640,3 +640,14 @@ def test_outside_is_decided_by_range_not_by_membership():
     assert unshared_reason([99, 104], reference, on_the_ni=True) == NO_SHARED_BARCODE
     assert unshared_reason([97, 98], reference, on_the_ni=False) == NO_SHARED_BARCODE
     assert unshared_reason([97], {}, on_the_ni=True) == NO_SHARED_BARCODE
+
+
+def test_two_files_differing_only_in_case_are_named():
+    """The older minors' b14: `segment_id` is a varchar under MySQL's default,
+    case-insensitive collation, and DataJoint's definitions cannot declare a
+    binary one; so two files of one system whose paths differ only in case
+    would collide on insert. They are found here, and refused by name."""
+    from wl_preproc.timebase.segments import case_collisions
+
+    assert case_collisions(["a/run.bin", "b/run.bin"]) == []
+    assert case_collisions(["a/Run.bin", "a/run.bin", "b/x.bin"]) == [("a/Run.bin", "a/run.bin")]
