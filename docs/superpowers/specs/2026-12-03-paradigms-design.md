@@ -1,6 +1,6 @@
 # Paradigms: task codes retired, each run's paradigm and config read, listed and published
 
-**Status:** draft for the requester's approval, 2026-12-03.
+**Status:** approved by the requester 2026-12-03; built natively.
 
 **Sources:**
 - **wl-xcon's joint paradigm design**, `docs/superpowers/specs/2026-12-02-paradigms-design.md` at `ec4315fc`, on its
