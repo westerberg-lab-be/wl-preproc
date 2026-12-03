@@ -1,18 +1,28 @@
 # Where this build actually is
 
-**Last updated 2026-12-03**, describing `main` at `b0d0c40`: the merge of `feat/older-minors`, 35 re-checked deferred
-minors and wl-xcon's XC-565 wording (`handoffs/2026-12-02-older-minors.md`). CI read off `b0d0c40` is green on both
-interpreters, 3897 passed on each with 39 skipped and 1 xfailed (`gh run view 47104151293`).
-- **The older minors:**
+**Last updated 2026-12-03**, describing `main` at `7051ea2`: the merge of `feat/paradigms`, task codes 1-7 retired
+and each run's paradigm and config read, listed and published (`handoffs/2026-12-03-paradigms.md`). CI read off
+`7051ea2` is green on both interpreters, 3922 passed on each with 39 skipped and 1 xfailed (`gh run view 47196144448`).
+- **Paradigms:**
+  - `TaskTypeCode` 1-7 are retired (the PI's ruling, wl-xcon's paradigm design answer 5b): a code is wl-xtasks'
+    (100-255) or 0, named by the rig's record, never here. A whole calibration block is one carrying the
+    gaze-calibration task's code, None until wl-xtasks allocates it. The synthetic rig's tasks are `SyntheticTask`.
+  - Each run's `task_file`, paradigm, config, its settings and the settings changed from it at the run's start and
+    end are read from `runs.jsonl`, stored in `core.RunConfig`, listed on `ListedRun` ("not recorded" and "no
+    config" kept apart, as wl.works asked) and published as runs-table columns where carried. A recorded task code
+    the stream contradicts is a flag and a note.
+  - The full suite with every reference set passed 3957 (3.11) and 3955 (3.13) at `e94e2c3`, but for the protocol's
+    field names, fixed in `ce9cef9`, and 3.13's known `LATER` flake.
+- **Next:** wl.works' ethics approval fields (building on `feat/ethics-approval`); then the demo marking; wl-xcon's
+  drawings revision when it merges; lab time once wl-xcon writes its words and clock files. Automatic reclamation
+  stays queued.
+- **The older minors (`b0d0c40`, CI green, run 47104151293, 3897 on each):**
   - 16 published texts made true and 19 behaviour defects fixed, each test-first. Among them: a known sex is no longer
     overwritten by a request that states none; a rig line joins no trial only where no trial of the session has it;
     files of one system differing only in case are refused by name; `h5py` and `hdmf` are declared.
   - A ring or a bar drawn in a color set's light lacks its light only before wl-xcon's XC-565 (2026-12-01).
   - b8, XC-502's demo marking, is its own piece. The full suite with every reference set passed 3932 on each
     interpreter at `5ee725c`, but for one CLI test fixed in `907e911`.
-- **Next:** the paradigms piece (task codes 1-7 retired; each run's paradigm and config read, listed and published),
-  building on `feat/paradigms`; then wl.works' ethics approval fields; then the demo marking; wl-xcon's drawings
-  revision when it merges; lab time once wl-xcon writes its words and clock files. Automatic reclamation stays queued.
 - **A sync box restart bridged (`e5960b7`, CI green, run 46875000292, 3871 on each):**
   - A later box clock is placed on session time by a device that recorded through the restart (the NI, an Intan, the
     eye tracker, the behaviour camera, in that order, each to its own limit), else by the task PC's clock through the

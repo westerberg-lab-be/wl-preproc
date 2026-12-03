@@ -159,12 +159,14 @@ status:
     through the restart, else by the task PC's clock; the downtime is filled
     from the NI where both records agree at its ends, else a loss; a bridged
     session earns its tier. The older minors are fixed (b0d0c40;
-    docs/handoffs/2026-12-02-older-minors.md). Next, the paradigms piece
-    (task codes 1-7 retired; each run's paradigm and config read, listed
-    and published); then lab time, part 4, once wl-xcon writes its words
-    and clock files.
+    docs/handoffs/2026-12-02-older-minors.md). Task codes 1-7 are retired
+    and each run's paradigm and config read, listed and published (7051ea2;
+    docs/handoffs/2026-12-03-paradigms.md). Next, wl.works' ethics approval
+    fields; then lab time, part 4, once wl-xcon writes its words and clock
+    files.
     Fine-tuning U'n'Eye waits for hand-labelled lab data.
-    Done: the older minors (b0d0c40). Before it,
+    Done: paradigms (7051ea2). Before it,
+    the older minors (b0d0c40). Before it,
     a sync box restart bridged (e5960b7). Before it,
     each look's light as drawn read (34d94ed). Before it,
     wl-xcon's pop-out revision read (d7b5224). Before it,
@@ -357,8 +359,9 @@ status:
   # Was `d7b5224` until the light reader's merge `34d94ed` on 2026-12-01.
   # Was `34d94ed` until part 2's bridges merge `e5960b7` on 2026-12-02.
   # Was `e5960b7` until the older minors' merge `b0d0c40` on 2026-12-03.
+  # Was `b0d0c40` until the paradigms merge `7051ea2` on 2026-12-03.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "b0d0c40"
+  describes: "7051ea2"
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and
