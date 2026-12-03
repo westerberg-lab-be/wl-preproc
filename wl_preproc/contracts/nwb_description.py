@@ -19,7 +19,9 @@ and person-held values and eased trials (design spec
 `2026-11-07-rig-record-fields-design.md` section 8), and 2026-11-20 the clock
 that kept the file's time and the NI's two sources of the wall-clock time of
 t = 0 (design spec `2026-10-18-training-records-and-backup-clock-design.md`,
-amendments 46 and 50).
+amendments 46 and 50), and 2026-12-03 the identity's ethics approval and NTS
+identifier (design spec `2026-12-03-ethics-approval-design.md`), absent from
+a description written before.
 Version 2 gave `probes` their shape, each with both of its areas (design spec
 `2026-09-30-nwb-probes-design.md` section 3.2). Later pieces add groups and
 fields -- a processing summary with unit counts, the photodiode, video and

@@ -1,6 +1,6 @@
 # Amendments to wl-works
 
-**Nineteen are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30, one 2026-12-01.** The earlier two
+**Twenty-two are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30, one 2026-12-01, one 2026-12-02, two 2026-12-03.** The earlier two
 batches are closed; their records are kept below, because
 [`specs/2026-08-12-wl-preproc-design.md`](superpowers/specs/2026-08-12-wl-preproc-design.md)
 §14 items 10–11 point at it and a reference that dead-ends teaches nothing.
@@ -19,8 +19,12 @@ the fields on once that commit is on our `main`.
   re-exported.
 - **The file's `protocol`** reads `ECD <ethics_approval>; NTS <nts_identifier>`, with only the parts sent. With
   neither, the file has no protocol.
-- **`GET /nwb`'s `identity`** gains `ethics_approval` and `nts_identifier`, each null where not sent.
-  `nwb_description.json` is re-exported, still version 3.
+- **`GET /nwb`'s `identity`** gains `ethics_approval` and `nts_identifier`, each null where not sent, and
+  absent from a description written before 2026-12-03 (read that as null). `nwb_description.json` is
+  re-exported, still version 3.
+- **A retry under the same key** must resend its first body exactly. Adding either field to a key first sent
+  without it is a `409`. **A later request answered with an existing activation** does not change what that
+  file states; its values are not kept.
 - **Each file states its own request's values,** frozen as sent.
 - **Correction is not built.** Correcting a written file on a person's press waits for your 20b-1c. Its wire shape
   is not fixed here.

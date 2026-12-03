@@ -503,12 +503,17 @@ than something one side can do quietly.
   characters. Empty or white space alone is a `422`; leaving it out refuses nothing.
   - **The file states them** as its `/general/protocol`: `ECD <ethics_approval>; NTS <nts_identifier>`, with
     only the parts sent. With neither, the file has no protocol. `GET /nwb`'s `identity` echoes both, each
-    null where not sent.
+    null where not sent (and absent from a description written before 2026-12-03).
   - **Each file states its own request's,** frozen as sent: a canonical and a derivative of one session
     may differ.
-  - **A file already written is not corrected** when a later request sends other values. wl.works' PI
-    ruled such a correction happens only on a person's press, and its design waits for wl.works' 20b-1c.
-  - **A file published on DANDI shows the NTS identifier** beside the experimenter's name.
+  - **A later request answered with an existing activation does not change what its file states**, before
+    or after its build: a canonical is answered with the current canonical, a derivative by its selection, and
+    the later request's values are not kept; `identity` shows what the file states. Correcting a written file
+    happens only on a person's press (wl.works' PI's ruling), and its design waits for wl.works' 20b-1c.
+  - **A retry under the same `idempotency_key`** must resend the first body exactly: one that adds either field
+    to a key first sent without it differs, and is a `409`.
+  - **The file itself, published on DANDI, states the NTS identifier** beside the experimenter's name (DANDI's
+    own asset metadata does not read `protocol`).
 - **`metadata.subject_details`**, optional, is wl.works' own record of the animal:
   `species` (1 to 64 characters), `sex` (`M`, `F` or `U`, default `U`), `date_of_birth`, and
   `nickname` (**1 to 64 characters, since 2026-11-24**; a longer or empty one is a `422`).
@@ -723,7 +728,10 @@ Authorization: Bearer <token>
     (design spec `2026-11-24-wl-works-requests-design.md` §4.1 and §4.2): each run's `marked_bad` (false
     unless the file's request marked the run bad for behaviour) and `bad_reason` (null unless marked), and
     the `subject`'s `nickname` (null where wl.works sent none), each defaulted so a description written before
-    reads unchanged. The exported schema refuses fields and
+    reads unchanged. **Within version 3, since 2026-12-03** (design spec
+    `2026-12-03-ethics-approval-design.md`): the `identity`'s `ethics_approval` and `nts_identifier`, what the
+    file's `protocol` states, as its request sent them: null where not sent, and absent from a description
+    written before 2026-12-03, which reads as null. The exported schema refuses fields and
     values it does not know, so a copy validated against must take these. Read `schema_version`,
     and ignore fields you do not know.
 
