@@ -7,6 +7,24 @@ batches are closed; their records are kept below, because
 
 ---
 
+# OPEN — the ethics approval fields: each file states the ECD number and NTS identifier its request sent
+
+**Added by the ethics approval piece (2026-12-03).** Opened with
+[`specs/2026-12-03-ethics-approval-design.md`](superpowers/specs/2026-12-03-ethics-approval-design.md), which
+answers wl.works' ask of 2026-12-03 and its PI's ruling. **Shipped at that merge**, not before. Your switch can turn
+the fields on once that commit is on our `main`.
+
+- **`MetadataBundle` gains `ethics_approval` and `nts_identifier`**, each optional and 1 to 64 characters. An empty
+  value, or one of white space alone, is a `422`; leaving either out refuses nothing. `job_request.json` is
+  re-exported.
+- **The file's `protocol`** reads `ECD <ethics_approval>; NTS <nts_identifier>`, with only the parts sent. With
+  neither, the file has no protocol.
+- **`GET /nwb`'s `identity`** gains `ethics_approval` and `nts_identifier`, each null where not sent.
+  `nwb_description.json` is re-exported, still version 3.
+- **Each file states its own request's values,** frozen as sent.
+- **Correction is not built.** Correcting a written file on a person's press waits for your 20b-1c. Its wire shape
+  is not fixed here.
+
 # OPEN — the paradigms piece: each listed run's paradigm and config, task names, and task codes 1-7 retired
 
 **Added by the paradigms piece (2026-12-03).** Opened with

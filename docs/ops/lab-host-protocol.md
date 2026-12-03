@@ -497,6 +497,18 @@ than something one side can do quietly.
   `selection`, is what identifies the session.
 - **`idempotency_key`** is 1 to 64 characters, and anything else is a `422` (the column is
   `varchar(64)`). A key of `wlw-act-` and a 36-character uuid is 44.
+- **`metadata.ethics_approval` and `metadata.nts_identifier`**, optional since 2026-12-03 (design spec
+  `2026-12-03-ethics-approval-design.md`): the ethics approval (ECD) the animal was under on the session's day,
+  and the EU Commission's public summary identifier (NTS), from wl.works' register. Each is 1 to 64
+  characters. Empty or white space alone is a `422`; leaving it out refuses nothing.
+  - **The file states them** as its `/general/protocol`: `ECD <ethics_approval>; NTS <nts_identifier>`, with
+    only the parts sent. With neither, the file has no protocol. `GET /nwb`'s `identity` echoes both, each
+    null where not sent.
+  - **Each file states its own request's,** frozen as sent: a canonical and a derivative of one session
+    may differ.
+  - **A file already written is not corrected** when a later request sends other values. wl.works' PI
+    ruled such a correction happens only on a person's press, and its design waits for wl.works' 20b-1c.
+  - **A file published on DANDI shows the NTS identifier** beside the experimenter's name.
 - **`metadata.subject_details`**, optional, is wl.works' own record of the animal:
   `species` (1 to 64 characters), `sex` (`M`, `F` or `U`, default `U`), `date_of_birth`, and
   `nickname` (**1 to 64 characters, since 2026-11-24**; a longer or empty one is a `422`).
