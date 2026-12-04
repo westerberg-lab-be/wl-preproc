@@ -9,6 +9,14 @@ from pynwb import NWBFile
 from pynwb.file import Subject
 
 
+def protocol_text(ethics_approval: str | None, nts_identifier: str | None) -> str | None:
+    """The file's `protocol`: `ECD <number>; NTS <identifier>`, only the parts
+    the request sent; None with neither (design spec
+    `2026-12-03-ethics-approval-design.md` goal 2)."""
+    parts = [f"{label} {value}" for label, value in (("ECD", ethics_approval), ("NTS", nts_identifier)) if value]
+    return "; ".join(parts) or None
+
+
 def new_file(session: dict) -> NWBFile:
     """An empty `NWBFile` for one activation.
 
@@ -36,6 +44,7 @@ def new_file(session: dict) -> NWBFile:
         timestamps_reference_time=reference,
         session_id=session["session_id"],
         experimenter=[session["experimenter"]] if session.get("experimenter") else None,
+        protocol=protocol_text(session.get("ethics_approval"), session.get("nts_identifier")),
         subject=Subject(
             subject_id=subject["subject_id"],
             species=subject.get("species"),

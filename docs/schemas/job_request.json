@@ -82,6 +82,20 @@
           "title": "Blocks",
           "type": "array"
         },
+        "ethics_approval": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ethics Approval"
+        },
         "experimenter": {
           "maxLength": 64,
           "title": "Experimenter",
@@ -96,6 +110,20 @@
           "maxItems": 0,
           "title": "Montage Boundaries",
           "type": "array"
+        },
+        "nts_identifier": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nts Identifier"
         },
         "probes": {
           "items": {

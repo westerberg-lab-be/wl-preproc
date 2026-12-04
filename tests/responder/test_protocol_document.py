@@ -108,3 +108,10 @@ def test_put_positions_refusals_read_as_the_code_gives_them():
     positions = _section("`PUT /positions`")
     assert "detail[].msg" in positions and '"invalid request body"' in positions
     assert "after the body's schema check" in positions
+
+
+def test_the_descriptions_ethics_fields_are_named_in_the_protocol():
+    """The ethics approval piece's final review, I2: `GET /nwb`'s identity
+    gains two fields within version 3, and the section says so."""
+    section = _section("`GET /nwb`")
+    assert "`ethics_approval`" in section and "`nts_identifier`" in section

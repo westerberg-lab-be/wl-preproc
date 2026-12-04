@@ -316,6 +316,12 @@ class MetadataBundle(BaseModel):
     subject: str
     task_types: list[str]
     subject_details: SubjectDetails | None = None
+    # The ethics approval (ECD) the animal was under on the session's day, and
+    # the EU Commission's public summary identifier (NTS), from wl.works'
+    # register, frozen as sent; the file's `protocol` states them (design spec
+    # `2026-12-03-ethics-approval-design.md`). Either may be left out.
+    ethics_approval: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+    nts_identifier: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     # Every run wl.works holds for the session (design spec
     # `2026-10-01-session-listing-and-run-requests-design.md` section 3.1).
     runs: list[RunEntry] = []
@@ -344,6 +350,16 @@ class MetadataBundle(BaseModel):
                 "retired_field", "metadata.montage_boundaries is retired: this host derives a session's montages "
                 "from PUT /positions and lists them in GET /sessions; a request names one in selection.montage_id")
         return boundaries
+
+    @field_validator("ethics_approval", "nts_identifier")
+    @classmethod
+    def _an_ethics_field_has_a_character_that_shows(cls, value: str | None, info) -> str | None:
+        # `PydanticCustomError`, not `ValueError`, for the reason
+        # `MetadataBundle._blocks_are_retired` gives.
+        if value is not None and not value.strip():
+            raise PydanticCustomError(f"blank_{info.field_name}",
+                                      f"{info.field_name} is only white space; leave it out or give one")
+        return value
 
 
 class JobRequest(BaseModel):
@@ -420,6 +436,7 @@ class ProbePosition(BaseModel):
     end_kind: Literal["withdrawn", "moved"] | None = None
     inserted_after_run: Annotated[int, Field(ge=0, le=32767)] | None = None
     ended_after_run: Annotated[int, Field(ge=0, le=32767)] | None = None
+
 
     @model_validator(mode="wrap")
     @classmethod

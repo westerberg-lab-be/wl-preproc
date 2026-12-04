@@ -127,6 +127,15 @@ def _request_marks(activation_key: dict) -> dict[int, tuple[bool, str]]:
             for run in runs}
 
 
+def request_ethics(payload: dict) -> tuple[str | None, str | None]:
+    """The ethics approval and NTS identifier as a stored request payload sent
+    them (design spec `2026-12-03-ethics-approval-design.md` goal 4): a
+    request stored before they existed has no key, and states none. Every
+    writer stores the request's `model_dump(mode="json")`, a dict."""
+    metadata = (payload or {}).get("metadata") or {}
+    return metadata.get("ethics_approval"), metadata.get("nts_identifier")
+
+
 def _rig_record(session_key: dict, run_numbers: set[int]) -> dict | None:
     """What wl-xcon's record says the session was (`core.SessionRecord`,
     `core.AcceptedWarning`), and its training records (`core.ParameterChange`,
@@ -1055,7 +1064,9 @@ def gather(activation_key: dict) -> Gathered:
         description += " The eye recording has no sample in these runs, so the file has no eye data."
     if activation["role"] == "canonical":
         description += _shared_groups_sentence(key["montage_id"], stored_montages)
-    requested_by = (request.Request & {"idempotency_key": activation["request_key"]}).fetch1("requested_by")
+    requested_by, payload = (request.Request & {"idempotency_key": activation["request_key"]}).fetch1(
+        "requested_by", "payload")
+    ethics_approval, nts_identifier = request_ethics(payload)
     run_out = _runs(run_rows, session_key)
     systems = sorted({system for row in run_out for system in row["coverage"]})
     trials = _trials(run_rows, session_key)
@@ -1099,6 +1110,8 @@ def gather(activation_key: dict) -> Gathered:
             "description": description,
             "reference_time": clock["reference_time"],
             "experimenter": requested_by or None,
+            "ethics_approval": ethics_approval,
+            "nts_identifier": nts_identifier,
             "subject": _subject(key["subject"]),
             "clock": clock,
             "session_clock": session_clock.source,

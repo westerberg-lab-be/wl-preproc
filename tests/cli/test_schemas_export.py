@@ -194,3 +194,14 @@ def test_the_paradigm_fields_are_exported_and_committed_for_wl_works(tmp_path):
         assert f'"{name}"' in listing
     committed = Path(__file__).resolve().parents[2] / "docs" / "schemas" / "session_listing.json"
     assert committed.read_text() == listing
+
+
+def test_the_ethics_fields_are_exported_and_committed_for_wl_works(tmp_path):
+    from pathlib import Path
+
+    export_schemas(tmp_path)
+    committed = Path(__file__).resolve().parents[2] / "docs" / "schemas"
+    for name in ("job_request.json", "nwb_description.json"):
+        text = (tmp_path / name).read_text()
+        assert '"ethics_approval"' in text and '"nts_identifier"' in text
+        assert (committed / name).read_text() == text

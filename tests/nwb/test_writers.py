@@ -859,3 +859,35 @@ def test_only_the_console_columns_are_optional_in_the_stimulus_tables(tmp_path):
     (tmp_path / "bad").mkdir()
     with pytest.raises(KeyError):
         _write(tmp_path / "bad", lambda nwb: add_rig_tables(nwb, {"stimuli": [broken]}))
+
+
+def test_protocol_text():
+    """The file's protocol (the ethics approval design's goal 2)."""
+    from wl_preproc.nwb.session import protocol_text
+
+    assert protocol_text("ECD-1", "NTS-BE-2") == "ECD ECD-1; NTS NTS-BE-2"
+    assert protocol_text("ECD-1", None) == "ECD ECD-1"
+    assert protocol_text(None, "NTS-BE-2") == "NTS NTS-BE-2"
+    assert protocol_text(None, None) is None
+
+
+def test_a_file_states_its_ethics_approval_and_none_without_one():
+    from wl_preproc.nwb.session import new_file
+
+    assert new_file({**SESSION, "ethics_approval": "ECD-1", "nts_identifier": "NTS-BE-2"}).protocol == (
+        "ECD ECD-1; NTS NTS-BE-2")
+    assert new_file(SESSION).protocol is None
+
+
+def test_a_request_stored_without_the_ethics_fields_states_none():
+    """The ethics approval piece's final review, I1: a request stored before
+    the fields existed has no key, and a payload with no metadata none; each
+    reads as none (the design's goal 4)."""
+    from wl_preproc.nwb.gather import request_ethics
+
+    assert request_ethics({}) == (None, None)
+    assert request_ethics({"metadata": {}}) == (None, None)
+    assert request_ethics({"metadata": {"experimenter": "", "subject": "pico", "runs": []}}) == (None, None)
+    assert request_ethics({"metadata": {"ethics_approval": "ECD-1", "nts_identifier": None}}) == ("ECD-1", None)
+    assert request_ethics({"metadata": {"ethics_approval": "ECD-1", "nts_identifier": "NTS-BE-2"}}) == (
+        "ECD-1", "NTS-BE-2")
