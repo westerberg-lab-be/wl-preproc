@@ -249,8 +249,10 @@ class Quality(_Frozen):
     # Where the wall-clock time of t = 0 came from: the sync box's first
     # barcode or the manifest's start, and under the NI the rig's clock fit
     # or the first NI file's `fileCreateTime` (amendment 46, added within
-    # version 3).
-    reference_source: Literal["barcode", "manifest", "rig_clock", "nidq_meta"]
+    # version 3), and under lab time the rig's open: `lab_time` where its
+    # computer was synchronised then, else `rig_clock` (part 4a, amendment
+    # 21, added within version 3).
+    reference_source: Literal["barcode", "manifest", "rig_clock", "nidq_meta", "lab_time"]
     eye_usable_fraction: dict[Literal["left", "right"], float | None]
     # The clock that kept the file's time (`timebase.SessionClock.source`),
     # added within version 3: a description recorded before it was timed by

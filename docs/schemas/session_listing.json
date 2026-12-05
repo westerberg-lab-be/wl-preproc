@@ -1220,7 +1220,8 @@
                 "barcode",
                 "rig_clock",
                 "nidq_meta",
-                "manifest"
+                "manifest",
+                "lab_time"
               ],
               "type": "string"
             },

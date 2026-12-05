@@ -768,8 +768,8 @@ def _clocked(table) -> tuple:
     """The restriction to sessions whose clock is recorded, as a tuple to
     splat into `table.populate(*...)`, for a stage keyed by session: every
     such stage reads the session's time through its clock, and a session
-    with none (neither the sync box nor the NI holds every run, until lab
-    time, part 4, can time it) would otherwise be given a tier-D timing
+    with none (neither the sync box nor the NI holds every run, and lab
+    time lacks the rig's timed event log) would otherwise be given a tier-D timing
     record from checks that never ran, or park its jobs in `error`, where
     nothing retries them once its clock exists (part 3a's final review, I3).
     Empty, as `_not_freed` is, for a stage whose `key_source` does not carry

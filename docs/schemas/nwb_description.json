@@ -729,7 +729,8 @@
             "barcode",
             "manifest",
             "rig_clock",
-            "nidq_meta"
+            "nidq_meta",
+            "lab_time"
           ],
           "title": "Reference Source",
           "type": "string"

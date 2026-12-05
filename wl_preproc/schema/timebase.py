@@ -192,8 +192,8 @@ class SessionClock(dj.Imported):
     def make_insert(self, key: dict, choice, reason: str | None, inputs: str) -> None:
         """The clock, its refusal cleared; or, where none can time it, its
         refusal recorded in place of any earlier one, and nothing here: the
-        session is asked again on the next pass, so one part 4 can time is
-        timed once it exists, and its events stage says why on each pass
+        session is asked again on the next pass, so one a clock can time once
+        its files arrive is timed then, and its events stage says why on each pass
         (part 3a's final review, I3, amendment 37)."""
         if choice is None:
             ClockRefusal.insert1({**key, "reason": reason, "inputs": inputs}, replace=True)
@@ -233,7 +233,7 @@ class ClockReference(dj.Computed):
     -> pipeline.event.BehaviorRecording
     ---
     reference_time   : datetime(6)  # naive UTC
-    reference_source : enum('barcode','manifest','rig_clock','nidq_meta')
+    reference_source : enum('barcode','manifest','rig_clock','nidq_meta','lab_time')
     started_at_difference_s = null : double  # (s) started_at minus the source's time; null under the NI where none gave one
     """
 
