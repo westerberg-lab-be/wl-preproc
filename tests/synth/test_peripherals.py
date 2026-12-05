@@ -627,3 +627,30 @@ def test_a_rig_record_with_paradigms_writes_each_runs_paradigm_and_config():
                           for run in others)
     _recipe, plain = runs_of(RigRecordSpec())
     assert not any(run.new_form for run in plain.runs)
+
+
+def test_a_lab_time_session_writes_the_rigs_timed_event_log():
+    """Lab time, part 4a (the plan's Task 3): a lab-time recipe writes
+    wl-xcon's `xcon/words.jsonl` and `xcon/clock.jsonl` (its `7c0845b6`), its
+    words every code of the timeline on the rig's anchored clock, which
+    `read_lab_timeline` places back on session time: within 5 ms, the rig
+    clock's 20 ppm over the session."""
+    import tempfile
+    from pathlib import Path
+
+    import pytest
+
+    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
+    from wl_preproc.synth.session import generate_session
+    from wl_preproc.timebase.labtime import read_lab_timeline
+
+    with tempfile.TemporaryDirectory() as directory:
+        truth = generate_session(Path(directory), LAB_TIME_RECIPE)
+        session_dir = Path(directory) / LAB_TIME_RECIPE.session_id
+        timeline = read_lab_timeline(session_dir)
+        systems = sorted(path.name for path in session_dir.iterdir() if path.is_dir())
+    assert systems == ["xcon"]
+    assert timeline.problems == () and timeline.losses == () and timeline.synchronized_at_open is True
+    (stretch,) = timeline.stretches
+    assert [word for _, word in stretch] == [word for _, word in truth.code_words]
+    assert [t for t, _ in stretch] == pytest.approx([t for t, _ in truth.code_words], abs=0.005)

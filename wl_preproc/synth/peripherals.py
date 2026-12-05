@@ -368,6 +368,45 @@ def rig_clock(recipe: SessionRecipe) -> Callable[[float], float]:
                               + generator.uniform(-RIG_STAMP_JITTER_S, RIG_STAMP_JITTER_S))
 
 
+# Lab time's host clock leads session time by this, as a disciplined
+# computer's might (part 4a); the rig's anchored clock is `rig_clock`'s,
+# without its jitter (a word is stamped just after its emit returns).
+LAB_HOST_LEAD_S = 0.0002
+LAB_PAIR_EVERY_S = 60.0
+
+
+def write_lab_time(xcon_dir: Path, recipe: SessionRecipe, truth: GroundTruth) -> None:
+    """Stands in for wl-xcon's `xcon/words.jsonl` and `xcon/clock.jsonl`, as
+    its lab-time build writes them (its `7c0845b6`; design spec
+    `2026-10-18-training-records-and-backup-clock-design.md` amendment 73):
+    one process, every code of the timeline as a word on the rig's anchored
+    clock, `n` contiguous from 0; its open at t = 0, a pair every
+    `LAB_PAIR_EVERY_S`, and its close; the host clock lab time, synchronised
+    by chrony throughout."""
+    zero = SYNTH_EPOCH.timestamp() + RIG_CLOCK_LEAD_S
+
+    def anchored(session_s: float) -> float:
+        return zero + session_s * (1 + RIG_DRIFT_PPM / 1e6)
+
+    def host(session_s: float) -> float:
+        return SYNTH_EPOCH.timestamp() + session_s + LAB_HOST_LEAD_S
+
+    words = [json.dumps({"at": anchored(t), "n": n, "process": 0, "word": word}, sort_keys=True)
+             for n, (t, word) in enumerate(truth.code_words)]
+    (xcon_dir / "words.jsonl").write_text("\n".join(words) + "\n", encoding="utf-8")
+
+    def row(kind: str, session_s: float, **extra) -> str:
+        sync = {"source": "chrony", "synchronized": True, "offset": LAB_HOST_LEAD_S, "error": 0.005,
+                "read_at": anchored(session_s)}
+        return json.dumps({"kind": kind, "process": 0, "at": anchored(session_s), "host": host(session_s),
+                           "spread": 0.0, "sync": sync, **extra})
+
+    end = max(recipe.duration_s, truth.code_words[-1][0] if truth.code_words else 0.0)
+    pairs = [row("pair", LAB_PAIR_EVERY_S * k) for k in range(1, int(end // LAB_PAIR_EVERY_S) + 1)]
+    rows = [row("open", 0.0, opened=zero), *pairs, row("close", end)]
+    (xcon_dir / "clock.jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
 def write_rig_runs(xcon_dir: Path, recipe: SessionRecipe, truth: GroundTruth) -> None:
     """Stands in for wl-xcon's `xcon/runs.jsonl` and `xcon/config.json`, for a
     recipe whose blocks are wrapped in runs (design spec
