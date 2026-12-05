@@ -244,7 +244,12 @@ def _lab_choice(session_dir: Path, subject: str, why: str, error: NoClock) -> Ch
     if because is None or not _rig_record_of_this_animal(session_dir, subject) \
             or labtime.read_lab_timeline(session_dir) is None:
         raise error
-    return Choice(source="lab", reason=clipped(LAB_HOLDS.format(why=why, because=because)))
+    reason = LAB_HOLDS.format(why=why, because=because)
+    if find_recordings("syncbox", session_dir / "syncbox"):
+        # Decision 8: lab time keeps the whole session; the box's part is a
+        # cross-check, part 4b, so until then the session is tier D.
+        reason += "; the sync box's part is not yet checked against the log (part 4b), so the session is tier D"
+    return Choice(source="lab", reason=clipped(reason))
 
 
 def _ni_files(session_dir: Path, landed_without: Mapping[str, str], why: str) -> list[Path]:
