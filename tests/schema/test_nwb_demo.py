@@ -48,6 +48,6 @@ def test_a_demos_file_says_it_is_a_demo(built):
     with NWBHDF5IO(str(result.path), "r") as handle:
         description = handle.read().session_description
     assert description.endswith("This session is a wl-xcon demo, not an animal's data: a mouse stood in for the "
-                                "eye, with 0.02 deg of noise added to each sample, and the light sensors' housings "
-                                "were stand-ins.")
+                                "eye, 0.02 deg of noise was added to each of its samples, and the light sensors' "
+                                "housings were stand-ins.")
     assert result.description["demo"] == DEMO

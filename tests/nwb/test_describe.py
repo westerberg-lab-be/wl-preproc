@@ -340,10 +340,20 @@ def test_a_demo_says_what_stood_in_for_the_eye():
     from wl_preproc.nwb.describe import demo_sentence
 
     assert demo_sentence({"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}) == (
-        "This session is a wl-xcon demo, not an animal's data: a mouse stood in for the eye, with 0.02 deg of "
-        "noise added to each sample, and the light sensors' housings were stand-ins.")
+        "This session is a wl-xcon demo, not an animal's data: a mouse stood in for the eye, 0.02 deg of noise "
+        "was added to each of its samples, and the light sensors' housings were stand-ins.")
+    # False is measured housings or a stereoscope view, which hides them: the
+    # file says only that they were not stand-ins (the final review's I1).
     assert demo_sentence({"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": False}).endswith(
-        "and the light sensors' housings were measured ones.")
+        "and the light sensors' housings were not stand-ins.")
+    # Each part not recorded is its own clause (the final review's M1).
+    assert demo_sentence({"gaze": None, "noise_deg": 0.02, "stand_in_housings": True}) == (
+        "This session is a wl-xcon demo, not an animal's data: what stood in for the eye is not recorded, 0.02 deg "
+        "of noise was added to each of its samples, and the light sensors' housings were stand-ins.")
+    assert demo_sentence({"gaze": "mouse", "noise_deg": None, "stand_in_housings": None}) == (
+        "This session is a wl-xcon demo, not an animal's data: a mouse stood in for the eye, the noise added to "
+        "each of its samples is not recorded, and whether the light sensors' housings were stand-ins is not "
+        "recorded.")
     assert demo_sentence({"gaze": None, "noise_deg": None, "stand_in_housings": None}) == (
         "This session is a wl-xcon demo, not an animal's data: what stood in for the eye is not recorded, nor the "
         "noise added to each sample, nor whether the light sensors' housings were stand-ins.")

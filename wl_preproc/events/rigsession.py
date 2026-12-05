@@ -19,7 +19,10 @@ neither field: not recorded, which is not a problem. A record whose
 
 **The record is `config.json`.** A session without one was not run by wl-xcon,
 and has none, whatever else its `xcon/` folder holds.
-"""
+
+**A demo** (wl-xcon's XC-502): a `config.json` carrying `demo` is a demo, its
+`RigDemo` what stood in for the eye (design spec
+`2026-12-05-demo-marking-design.md`)."""
 
 from __future__ import annotations
 
@@ -104,8 +107,8 @@ def _demo(value: object, problems: list[str]) -> RigDemo:
                         "recorded")
         return RigDemo(gaze=None, noise_deg=None, stand_in_housings=None)
     gaze, noise, housings = value.get("gaze"), value.get("noise_deg"), value.get("stand_in_housings")
-    if gaze is not None and not isinstance(gaze, str):
-        problems.append(f"{CONFIG_NAME}: `demo.gaze` is not text, so it is read as null")
+    if gaze is not None and (not isinstance(gaze, str) or not gaze):
+        problems.append(f"{CONFIG_NAME}: `demo.gaze` is not non-empty text, so it is read as null")
         gaze = None
     if noise is not None and (isinstance(noise, bool) or not isinstance(noise, (int, float))
                               or not math.isfinite(noise)):

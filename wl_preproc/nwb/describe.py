@@ -45,20 +45,25 @@ def _age_days(date_of_birth: datetime.date | None, session_datetime: datetime.da
 def demo_sentence(demo: dict) -> str:
     """The sentence a demo's file ends its session description with: it is a
     wl-xcon demo, not an animal's data, and what stood in for the eye (design
-    spec `2026-12-05-demo-marking-design.md` goal 4). Each part not recorded
-    is said to be so."""
+    spec `2026-12-05-demo-marking-design.md` goal 4). Each part is its own
+    clause, and one not recorded is said to be so. `stand_in_housings` false
+    says only that they were not stand-ins: wl-xcon writes false for measured
+    housings and for every stereoscope view, whose mask hides them (the final
+    review's I1)."""
     head = "This session is a wl-xcon demo, not an animal's data: "
     gaze, noise, housings = demo.get("gaze"), demo.get("noise_deg"), demo.get("stand_in_housings")
     if gaze is None and noise is None and housings is None:
         return (head + "what stood in for the eye is not recorded, nor the noise added to each sample, nor whether "
                 "the light sensors' housings were stand-ins.")
-    parts = [f"a {gaze} stood in for the eye" if gaze else "what stood in for the eye is not recorded",
-             f"with {noise:g} deg of noise added to each sample" if noise is not None
-             else "with noise not recorded"]
-    housings_text = ("the light sensors' housings were stand-ins" if housings
-                     else "the light sensors' housings were measured ones" if housings is False
-                     else "whether the light sensors' housings were stand-ins is not recorded")
-    return head + ", ".join(parts) + ", and " + housings_text + "."
+    clauses = [
+        f"a {gaze} stood in for the eye" if gaze is not None else "what stood in for the eye is not recorded",
+        f"{noise:g} deg of noise was added to each of its samples" if noise is not None
+        else "the noise added to each of its samples is not recorded",
+        "the light sensors' housings were stand-ins" if housings
+        else "the light sensors' housings were not stand-ins" if housings is False
+        else "whether the light sensors' housings were stand-ins is not recorded",
+    ]
+    return head + ", ".join(clauses[:-1]) + ", and " + clauses[-1] + "."
 
 
 def _rig_record(record: dict | None) -> dict:

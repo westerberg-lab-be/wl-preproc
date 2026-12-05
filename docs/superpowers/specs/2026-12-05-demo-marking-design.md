@@ -30,8 +30,10 @@ for the eye, so no reader takes it for an animal's data.
 3. **The listing:** `SessionEntry.demo` is null for a session that is not a demo, otherwise
    `{gaze, noise_deg, stand_in_housings}`.
 4. **The NWB file's session description** ends with a sentence that says it is a demo. For example: "This session is
-   a wl-xcon demo, not an animal's data: a mouse stood in for the eye, with 0.02 deg of noise added to each sample,
-   and the light sensors' housings were stand-ins." Each unrecorded part is named as not recorded.
+   a wl-xcon demo, not an animal's data: a mouse stood in for the eye, 0.02 deg of noise was added to each of its
+   samples, and the light sensors' housings were stand-ins." Each unrecorded part is named as not recorded. False
+   housings read "were not stand-ins": wl-xcon writes false for measured housings and for every stereoscope view
+   (the final review's I1).
 5. **`GET /nwb`'s description** gains `demo`, the same object or null. It is added within version 3, and a
    description written before it lacks the key.
 6. **The synthetic rig** gains `RigRecordSpec.demo`, which writes the key. An end-to-end test lands a demo, lists it

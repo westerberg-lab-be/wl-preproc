@@ -258,11 +258,12 @@ def test_a_session_without_demo_is_no_demo(tmp_path):
     assert read_rig_session(_record(tmp_path, {"subject": "pico", "session_kind": "training"}), "pico").demo is None
 
 
-def test_a_demo_that_is_not_an_object_is_still_a_demo_and_said(tmp_path):
+@pytest.mark.parametrize("value", [True, None, []])
+def test_a_demo_that_is_not_an_object_is_still_a_demo_and_said(tmp_path, value):
     """The key's presence marks a demo; what it holds cannot unmark it."""
     from wl_preproc.events.rigsession import RigDemo, read_rig_session
 
-    session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": True}), "REFERENCE")
+    session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": value}), "REFERENCE")
     assert session.demo == RigDemo(gaze=None, noise_deg=None, stand_in_housings=None)
     assert session.problems == ("config.json: `demo` is not an object, so the session is a demo whose parts are "
                                 "not recorded",)
@@ -275,7 +276,7 @@ def test_a_demo_part_it_cannot_read_is_null_and_said(tmp_path):
         "gaze": 3, "noise_deg": float("nan"), "stand_in_housings": "yes"}}), "REFERENCE")
     assert session.demo == RigDemo(gaze=None, noise_deg=None, stand_in_housings=None)
     assert session.problems == (
-        "config.json: `demo.gaze` is not text, so it is read as null",
+        "config.json: `demo.gaze` is not non-empty text, so it is read as null",
         "config.json: `demo.noise_deg` is not a finite number, so it is read as null",
         "config.json: `demo.stand_in_housings` is not true or false, so it is read as null")
 
@@ -285,3 +286,13 @@ def test_another_animals_demo_is_not_kept(tmp_path):
 
     session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": DEMO}), "pico")
     assert not session.of_this_session and session.demo is None
+
+
+def test_an_empty_gaze_is_null_and_said(tmp_path):
+    """The final review's M2: '' would disagree between the file's sentence
+    and the listing; it is not recorded."""
+    from wl_preproc.events.rigsession import read_rig_session
+
+    session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": {**DEMO, "gaze": ""}}), "REFERENCE")
+    assert session.demo.gaze is None
+    assert session.problems == ("config.json: `demo.gaze` is not non-empty text, so it is read as null",)
