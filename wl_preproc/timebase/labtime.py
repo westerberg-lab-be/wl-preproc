@@ -226,8 +226,10 @@ def read_lab_timeline(session_dir: Path) -> LabTimeline | None:
         placed += [tuple((convert(at), word) for at, word in stretch) for stretch in by_process[process] if stretch]
     killed = sorted({row.process for row in clock_rows if row.kind == "open"}
                     - {row.process for row in clock_rows if row.kind == "close"})
-    problems += [f"process {process} has no close row: it was killed, and may have lost its words since its last "
-                 "boundary" for process in killed]
+    # A folder can be copied while its session is still open (wl-xcon,
+    # 2026-12-05), so a missing close row is either.
+    problems += [f"process {process} has no close row: it was killed, or its session is not yet closed, and may "
+                 "have lost its words since its last boundary" for process in killed]
     return LabTimeline(opened=opened, synchronized_at_open=open_row.synchronized, stretches=tuple(placed),
                        losses=tuple(losses), unjoined=tuple(unjoined), problems=tuple(problems),
                        maps=tuple(m for m in [zero, *maps.values()] if m is not None))

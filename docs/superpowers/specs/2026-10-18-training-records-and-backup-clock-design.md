@@ -1484,3 +1484,9 @@ of wl-xcon's drawings revision (not yet merged): its merge is the requester's ch
       the clock makes the session D until a later part places it. Under lab time before 4c, the eye tracker and the
       cameras have no way on, and are left out while the session publishes as L. Built as amendment 23 and §6.4
       read; the requester may prefer D until 4c.
+99. **wl-xcon's own sessions are the reference fixtures** (`tests/fixtures/xcon_lab_time/`). There are two real,
+    closed pop-out sessions from its paradigms branch at `f9be72dd`, sent 2026-12-05: a Mac (source `none`) and
+    wh-dws0 (chrony, synchronised). Each is timed whole, with its five trials. They are scrubbed of a person (the
+    typed name and home paths), every word and clock row kept. Its first, unclosed sample also showed that a folder
+    can be copied while its session is still open, so a missing `close` row is said as "killed, or its session is
+    not yet closed".

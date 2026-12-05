@@ -149,3 +149,36 @@ def test_a_step_between_a_processs_only_two_rows_is_refused_by_its_rate(tmp_path
     timeline = read_lab_timeline(_write(tmp_path, first + second, first_clock + second_clock))
     assert timeline.unjoined == (1,)
     assert any("process 1" in problem and "ppm" in problem for problem in timeline.problems)
+
+
+# --- wl-xcon's own sessions (its paradigms branch at f9be72dd, 2026-12-05) ---
+
+_REAL = __import__("pathlib").Path(__file__).resolve().parents[1] / "fixtures" / "xcon_lab_time"
+
+
+@pytest.mark.parametrize(("host", "synchronized"), [("mac", None), ("wh-dws0", True)])
+def test_wl_xcons_reference_sessions_are_timed_whole(host, synchronized):
+    """Two real, closed sessions (the fixtures' README): one process, every
+    word placed, nothing lost or said, and the five trials the rig ran."""
+    from wl_preproc.contracts.events import DecodeError, decode_stream
+    from wl_preproc.events.assemble import assemble
+    from wl_preproc.timebase.labtime import read_lab_timeline
+
+    timeline = read_lab_timeline(_REAL / host)
+    assert (timeline.problems, timeline.losses, timeline.unjoined) == ((), (), ())
+    assert timeline.synchronized_at_open is synchronized
+    (stretch,) = timeline.stretches
+    events = decode_stream(list(stretch))
+    assert not [event for event in events if isinstance(event, DecodeError)]
+    assert len(assemble(events).trials) == 5
+
+
+def test_a_session_not_closed_is_said_to_be_killed_or_still_open(tmp_path):
+    """wl-xcon, 2026-12-05: a folder can be copied while its session is still
+    open, so a missing close row is "killed, or not yet closed"."""
+    from wl_preproc.timebase.labtime import read_lab_timeline
+
+    words, clock = _process(0, OPENED, [0.0, 1.0], [1, 2])
+    timeline = read_lab_timeline(_write(tmp_path, words, clock[:-1]))
+    assert timeline.problems == ("process 0 has no close row: it was killed, or its session is not yet closed, and "
+                                 "may have lost its words since its last boundary",)
