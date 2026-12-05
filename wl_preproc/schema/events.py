@@ -687,6 +687,12 @@ def populate_session(key: dict, session_dir: Path) -> None:
             "calibration_measured_on": None if calibration is None else _clip(calibration.measured_on, 32),
             "calibration_cones": None if calibration is None else calibration.cones,
         }, skip_duplicates=True)
+        if rig_session.demo is not None:
+            demo = rig_session.demo
+            core.SessionDemo.insert1({
+                **session_key, "gaze": _clip(demo.gaze, 32), "noise_deg": demo.noise_deg,
+                "stand_in_housings": None if demo.stand_in_housings is None else int(demo.stand_in_housings),
+            }, skip_duplicates=True)
         if rig_session.setup is not None:
             core.SessionSetup.insert1({
                 **session_key, "view": _clip(rig_session.setup.view, 16),

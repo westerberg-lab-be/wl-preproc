@@ -601,3 +601,14 @@ def test_a_listed_run_carries_its_paradigm_and_config():
     names = ("task_file", "paradigm_home", "paradigm_also_in", "config", "config_version", "config_settings",
              "config_changed_at_start", "config_changed_at_end", "paradigm_versions", "part_versions")
     assert all(second[name] is None for name in names)
+
+
+def test_a_demo_is_listed_as_one_and_a_session_that_is_not_as_null():
+    """The demo marking (design spec `2026-12-05-demo-marking-design.md` goal 3)."""
+    from wl_preproc.listing.entry import build_entry
+
+    row = {"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": 1}
+    assert build_entry(_facts(demo=row))["demo"] == {"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}
+    assert build_entry(_facts())["demo"] is None
+    unread = {"gaze": None, "noise_deg": None, "stand_in_housings": None}
+    assert build_entry(_facts(demo=unread))["demo"] == unread

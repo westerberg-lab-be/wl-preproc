@@ -98,6 +98,8 @@ class SessionFacts:
     reopens: list[dict] = ()
     # run_number -> its core.RunConfig row, for a run whose start row carried `task_file` (the paradigms piece).
     run_configs: dict[int, dict] = dataclasses.field(default_factory=dict)
+    # Its core.SessionDemo row; None for a session that is not a demo (the demo marking).
+    demo: dict | None = None
 
 
 def _repeats(numbers: list[int]) -> list[tuple[int, int]]:
@@ -254,6 +256,10 @@ def build_entry(facts: SessionFacts) -> dict:
         "t0_datetime": None if facts.reference is None else facts.reference["reference_time"],
         "t0_source": None if facts.reference is None else facts.reference["reference_source"],
         **_rig_session(facts),
+        "demo": None if facts.demo is None else {
+            "gaze": facts.demo["gaze"], "noise_deg": facts.demo["noise_deg"],
+            "stand_in_housings": None if facts.demo["stand_in_housings"] is None
+            else bool(facts.demo["stand_in_housings"])},
         **_montages(facts, ordered_runs),
     }
     return SessionEntry.model_validate(entry).model_dump(mode="json")
@@ -394,6 +400,7 @@ def gather_all(keys: list[dict]) -> dict[tuple[str, datetime.datetime], SessionF
     runs = _by_session((core.Run & keys).to_dicts())
     records = _by_session((core.RunRecord & keys).to_dicts())
     run_configs = _by_session((core.RunConfig & keys).to_dicts())
+    demos = {_session(row): row for row in (core.SessionDemo & keys).to_dicts()}
     blocks = _by_session(core.measured_blocks(keys))
     segments = _by_session((core.Segment & keys & {"system": "spikeglx"}).to_dicts())
     strobed_runs, strobed_blocks = strobed("RUN_START", "run_number"), strobed("BLOCK_START", "block_id")
@@ -433,6 +440,7 @@ def gather_all(keys: list[dict]) -> dict[tuple[str, datetime.datetime], SessionF
             runs=runs.get(session, []),
             records={row["run_number"]: row for row in records.get(session, [])},
             run_configs={row["run_number"]: row for row in run_configs.get(session, [])},
+            demo=demos.get(session),
             blocks=blocks.get(session, []),
             block_attributes=dict(attributes.get(session, {})),
             trial_counts=trials.get(session, {}),

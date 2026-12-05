@@ -236,3 +236,52 @@ def test_a_setup_naming_no_visible_field_is_a_problem_and_none(tmp_path, field):
     assert session.setup is None
     assert session.problems == (
         "config.json: setup names no visible field, [horizontal, vertical] half-angles in degrees",)
+
+
+# --- The demo marking (design spec `2026-12-05-demo-marking-design.md` goal 1) ---
+
+DEMO = {"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}
+
+
+def test_a_demo_is_read_from_config(tmp_path):
+    from wl_preproc.events.rigsession import RigDemo, read_rig_session
+
+    session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "session_kind": "training",
+                                                  "demo": DEMO}), "REFERENCE")
+    assert session.demo == RigDemo(gaze="mouse", noise_deg=0.02, stand_in_housings=True)
+    assert session.problems == ()
+
+
+def test_a_session_without_demo_is_no_demo(tmp_path):
+    from wl_preproc.events.rigsession import read_rig_session
+
+    assert read_rig_session(_record(tmp_path, {"subject": "pico", "session_kind": "training"}), "pico").demo is None
+
+
+def test_a_demo_that_is_not_an_object_is_still_a_demo_and_said(tmp_path):
+    """The key's presence marks a demo; what it holds cannot unmark it."""
+    from wl_preproc.events.rigsession import RigDemo, read_rig_session
+
+    session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": True}), "REFERENCE")
+    assert session.demo == RigDemo(gaze=None, noise_deg=None, stand_in_housings=None)
+    assert session.problems == ("config.json: `demo` is not an object, so the session is a demo whose parts are "
+                                "not recorded",)
+
+
+def test_a_demo_part_it_cannot_read_is_null_and_said(tmp_path):
+    from wl_preproc.events.rigsession import RigDemo, read_rig_session
+
+    session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": {
+        "gaze": 3, "noise_deg": float("nan"), "stand_in_housings": "yes"}}), "REFERENCE")
+    assert session.demo == RigDemo(gaze=None, noise_deg=None, stand_in_housings=None)
+    assert session.problems == (
+        "config.json: `demo.gaze` is not text, so it is read as null",
+        "config.json: `demo.noise_deg` is not a finite number, so it is read as null",
+        "config.json: `demo.stand_in_housings` is not true or false, so it is read as null")
+
+
+def test_another_animals_demo_is_not_kept(tmp_path):
+    from wl_preproc.events.rigsession import read_rig_session
+
+    session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": DEMO}), "pico")
+    assert not session.of_this_session and session.demo is None

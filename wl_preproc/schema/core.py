@@ -425,6 +425,23 @@ class SessionRecord(dj.Manual):
 
 
 @schema
+class SessionDemo(dj.Manual):
+    definition = """
+    # A demo session's record of what it is, from wl-xcon's `xcon/config.json`
+    # `demo` (its XC-502), read by `schema/events.py::populate_session` (design
+    # spec `2026-12-05-demo-marking-design.md` goal 2). A row only for a demo,
+    # which is processed as any session and says it is one wherever it is
+    # published. A part that could not be read is null. Key: (subject,
+    # session_datetime).
+    -> pipeline.Session
+    ---
+    gaze = null              : varchar(32)   # what stood in for the eye, e.g. mouse
+    noise_deg = null         : double        # the noise added to each of its samples, in degrees
+    stand_in_housings = null : tinyint       # 1 if the light sensors' housings were stand-ins
+    """
+
+
+@schema
 class RunCalibration(dj.Manual):
     definition = """
     # The display calibration a measured run ran against, from its start row

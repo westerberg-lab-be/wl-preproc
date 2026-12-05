@@ -942,6 +942,20 @@ class ListedReopen(BaseModel):
     at: datetime.datetime
 
 
+class ListedDemo(BaseModel):
+    """A demo session's record of what it is (wl-xcon's XC-502; design spec
+    `2026-12-05-demo-marking-design.md` goal 3): what stood in for the eye
+    (`gaze`, e.g. `mouse`), the noise added to each of its samples in
+    degrees, and whether the field's light sensors' housings were stand-ins;
+    each null where it could not be read."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    gaze: str | None
+    noise_deg: float | None
+    stand_in_housings: bool | None
+
+
 class SessionEntry(BaseModel):
     """One landed session, as it stands now. A naive `session_datetime` is
     UTC, as every one this host issues is. `tier` is the timing tier, null
@@ -965,6 +979,10 @@ class SessionEntry(BaseModel):
     session_kind: Literal["training", "piloting", "recording"] | None
     calibration: ListedCalibration | None
     accepted_warnings: list[ListedWarning]
+    # A demo: someone testing the chain end to end, a mouse standing in for
+    # the eye; processed as any session, and never an animal's data. Null for
+    # a session that is not a demo (the demo marking, wl-xcon's XC-502).
+    demo: ListedDemo | None = None
     # Its training records' counts, null for a session wl-xcon did not run;
     # and the clock that kept its time, null until chosen (design spec
     # `2026-10-18-training-records-and-backup-clock-design.md` sections 3.4
