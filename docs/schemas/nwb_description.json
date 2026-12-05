@@ -699,7 +699,8 @@
           "default": "syncbox",
           "enum": [
             "syncbox",
-            "nidq"
+            "nidq",
+            "lab"
           ],
           "title": "Clock",
           "type": "string"

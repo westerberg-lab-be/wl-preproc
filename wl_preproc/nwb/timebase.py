@@ -88,6 +88,28 @@ _TEXTS = {
 }
 
 
+# Lab time (part 4a; design spec `2026-10-18-training-records-and-backup-clock-
+# design.md` amendments 21-24): the rig's own clock keeps the time, its timed
+# event log the session's codes. No system is placed by a barcode on it: each
+# is left out and named (section 6.4), so its rows read as not placed.
+_TEXTS["lab"] = {
+    "module": ("How every time in this file was placed on session time: t = 0 is the rig's open, on the rig's own "
+               "clock, lab time keeping time because neither the sync box nor the NI recorded the session "
+               "throughout; the session's codes are the rig's timed event log, each word at its instant. The rig's "
+               "records serve behaviour to milliseconds; no other system is placed on this clock."),
+    "tier": ("A to D, N, or L: lab time kept time, the rig's log decoding with no loss and every process of the rig "
+             "joined (design spec 2026-10-18 amendment 24)."),
+    "drift": "Clock drift against the session's clock, parts per million; NaN for a system not placed on it.",
+    "source": ("lab_time: the rig's open, its computer synchronised then; rig_clock: the rig's open, its computer "
+               "not confirmed synchronised then. Under lab time t = 0 is always the rig's open."),
+    "difference": "started_at minus the rig's open, seconds.",
+    "worst_residual": "Largest residual, microseconds: 0, since no system is fitted under lab time.",
+    "fitted_rate": "The rate on the session's clock: NaN for every system, none being placed on lab time.",
+    "residual_rms": "RMS residual, microseconds: NaN for every system, none being placed on lab time.",
+    "first_sample": "Native index the segment's offset is anchored to: no segment is placed under lab time.",
+}
+
+
 def add_timebase(nwb: NWBFile, provenance: dict, clocks: list[dict], segments: list[dict],
                  clock_reference: dict, clock: str) -> None:
     """The session's timing provenance, every system's clock fit, every

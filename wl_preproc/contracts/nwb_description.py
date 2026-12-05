@@ -256,8 +256,9 @@ class Quality(_Frozen):
     eye_usable_fraction: dict[Literal["left", "right"], float | None]
     # The clock that kept the file's time (`timebase.SessionClock.source`),
     # added within version 3: a description recorded before it was timed by
-    # the sync box, the only clock there was.
-    clock: Literal["syncbox", "nidq"] = "syncbox"
+    # the sync box, the only clock there was. `lab` since part 4a (amendment
+    # 24), added within version 3.
+    clock: Literal["syncbox", "nidq", "lab"] = "syncbox"
 
 
 class DatasetChecksum(_Frozen):

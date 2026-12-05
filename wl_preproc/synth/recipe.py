@@ -486,6 +486,12 @@ class SessionRecipe(BaseModel):
     # the rig's anchored clock: lab time's inputs (part 4a). Off by default,
     # so every existing profile is byte-identical.
     lab_time: bool = False
+    # Seconds added to the synthetic rig's anchored clock and its host clock
+    # (`peripherals.rig_clock`, `write_lab_time`): under lab time the rig's
+    # open is the file's start, which nwbinspector calls critical when it is
+    # in the future, as `SYNTH_EPOCH` is. Zero by default, so every existing
+    # profile is byte-identical.
+    rig_clock_shift_s: float = 0.0
 
     # How many neurons this session contains. Zero is legal and is what every
     # timing-only fixture wants: Phase 1c's recipes care about barcodes and
@@ -923,6 +929,8 @@ LAB_TIME_RECIPE = SessionRecipe(
         "runs": True,
         "rig_record": RigRecordSpec().model_dump(),
         "lab_time": True,
+        # The rig opens 800 days before SYNTH_EPOCH, in the past.
+        "rig_clock_shift_s": -800 * 86400.0,
         "session_id": "2027-03-14_21",
         "seed": 20270321,
     }

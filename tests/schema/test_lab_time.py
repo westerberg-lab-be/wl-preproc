@@ -101,7 +101,10 @@ def test_its_wall_clock_t0_is_the_rigs_open(lab):
 
     _recipe, _truth, key, _dir = lab
     reference_time, source = (timebase.ClockReference & key).fetch1("reference_time", "reference_source")
-    expected = (SYNTH_EPOCH + datetime.timedelta(seconds=RIG_CLOCK_LEAD_S)).replace(tzinfo=None)
+    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
+
+    shift = LAB_TIME_RECIPE.rig_clock_shift_s
+    expected = (SYNTH_EPOCH + datetime.timedelta(seconds=RIG_CLOCK_LEAD_S + shift)).replace(tzinfo=None)
     assert source == "lab_time"
     assert abs((reference_time - expected).total_seconds()) < 1e-3
 
@@ -153,3 +156,40 @@ def test_a_sync_box_that_recorded_part_is_tier_d_until_its_cross_check(daemon_mo
     source, reason = (timebase.SessionClock & key).fetch1("source", "reason")
     assert source == "lab" and reason.endswith("not yet checked against the log (part 4b), so the session is tier D")
     assert (timebase.TimingProvenance & key).fetch1("tier") == "D"
+
+
+@pytest.fixture(scope="module")
+def built(daemon_module, prefix, lab, tmp_path_factory):
+    """The lab-time session's canonical, built: no probe, so its montage
+    needs no positions (`not_needed`) and is the session's (Task 5)."""
+    from tests.schema.test_nwb_probes import _canonical
+    from wl_preproc.nwb.build import build
+
+    _recipe, _truth, key, _dir = lab
+    canonical = _canonical(daemon_module, prefix, key, f"{key['subject']}-lab-k1", [])
+    return build(canonical, tmp_path_factory.mktemp("nwb-lab"))
+
+
+def test_its_file_is_written_on_lab_time(built, lab):
+    import datetime
+
+    from pynwb import NWBHDF5IO
+
+    from wl_preproc.synth.peripherals import RIG_CLOCK_LEAD_S
+    from wl_preproc.synth.recipe import SYNTH_EPOCH
+
+    assert built.status == "written", (built.reason, built.findings)
+    with NWBHDF5IO(str(built.path), "r") as handle:
+        nwb = handle.read()
+        start = nwb.session_start_time
+        module = nwb.processing["timebase"].description
+        source = nwb.processing["timebase"]["clock_reference"].to_dataframe()["source"].tolist()
+    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
+
+    expected = SYNTH_EPOCH + datetime.timedelta(seconds=RIG_CLOCK_LEAD_S + LAB_TIME_RECIPE.rig_clock_shift_s)
+    assert abs((start - expected).total_seconds()) < 1e-3
+    assert "lab time" in module and "the rig's open" in module
+    assert source == ["lab_time"]
+    assert built.description["quality"]["clock"] == "lab"
+    assert built.description["quality"]["reference_source"] == "lab_time"
+    assert built.description["quality"]["timing_tier"] == "L"

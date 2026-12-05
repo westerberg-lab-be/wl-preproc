@@ -363,7 +363,7 @@ def rig_clock(recipe: SessionRecipe) -> Callable[[float], float]:
     """The synthetic rig's instant for a session time, its jitter seeded by
     the recipe, so each call stamps the next instant."""
     generator = random.Random(recipe.seed)
-    zero = SYNTH_EPOCH.timestamp() + RIG_CLOCK_LEAD_S
+    zero = SYNTH_EPOCH.timestamp() + RIG_CLOCK_LEAD_S + recipe.rig_clock_shift_s
     return lambda session_s: (zero + session_s * (1 + RIG_DRIFT_PPM / 1e6)
                               + generator.uniform(-RIG_STAMP_JITTER_S, RIG_STAMP_JITTER_S))
 
@@ -383,13 +383,13 @@ def write_lab_time(xcon_dir: Path, recipe: SessionRecipe, truth: GroundTruth) ->
     clock, `n` contiguous from 0; its open at t = 0, a pair every
     `LAB_PAIR_EVERY_S`, and its close; the host clock lab time, synchronised
     by chrony throughout."""
-    zero = SYNTH_EPOCH.timestamp() + RIG_CLOCK_LEAD_S
+    zero = SYNTH_EPOCH.timestamp() + RIG_CLOCK_LEAD_S + recipe.rig_clock_shift_s
 
     def anchored(session_s: float) -> float:
         return zero + session_s * (1 + RIG_DRIFT_PPM / 1e6)
 
     def host(session_s: float) -> float:
-        return SYNTH_EPOCH.timestamp() + session_s + LAB_HOST_LEAD_S
+        return SYNTH_EPOCH.timestamp() + recipe.rig_clock_shift_s + session_s + LAB_HOST_LEAD_S
 
     words = [json.dumps({"at": anchored(t), "n": n, "process": 0, "word": word}, sort_keys=True)
              for n, (t, word) in enumerate(truth.code_words)]
