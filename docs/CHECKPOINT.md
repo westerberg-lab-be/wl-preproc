@@ -1,9 +1,17 @@
 # Where this build actually is
 
-**Last updated 2026-12-03**, describing `main` at `7051ea2`: the merge of `feat/paradigms`, task codes 1-7 retired
-and each run's paradigm and config read, listed and published (`handoffs/2026-12-03-paradigms.md`). CI read off
-`7051ea2` is green on both interpreters, 3922 passed on each with 39 skipped and 1 xfailed (`gh run view 47196144448`).
-- **Paradigms:**
+**Last updated 2026-12-05**, describing `main` at `c44e0a7`: the merge of `feat/ethics-approval`, each NWB file states
+the ECD number and NTS identifier its request sent (`handoffs/2026-12-03-ethics-approval.md`). CI read off `c44e0a7` is
+green on both interpreters, 3931 passed on each with 39 skipped and 1 xfailed (`gh run view 47414307380`).
+- **The ethics approval fields:**
+  - wl.works' request may send `ethics_approval` (the ECD number) and `nts_identifier`, each 1 to 64 characters. Each
+    file states its own request's as its `protocol` (`ECD <a>; NTS <b>`, only the parts sent), and `GET /nwb`'s
+    `identity` echoes both. Correcting a written file waits for wl.works' 20b-1c.
+  - The full suite with every reference set passed 3967 on each interpreter at `e7c52af`.
+- **Next:** the demo marking (XC-502, b8); wl-xcon's drawings revision when it merges; lab time once wl-xcon writes its
+  words and clock files; the gaze-calibration code and a real paradigm-build `runs.jsonl` when wl-xcon's paradigms build
+  ends. Automatic reclamation stays queued.
+- **Paradigms (`7051ea2`, CI green, run 47196144448, 3922 on each):**
   - `TaskTypeCode` 1-7 are retired (the PI's ruling, wl-xcon's paradigm design answer 5b): a code is wl-xtasks'
     (100-255) or 0, named by the rig's record, never here. A whole calibration block is one carrying the
     gaze-calibration task's code, None until wl-xtasks allocates it. The synthetic rig's tasks are `SyntheticTask`.
@@ -13,9 +21,6 @@ and each run's paradigm and config read, listed and published (`handoffs/2026-12
     the stream contradicts is a flag and a note.
   - The full suite with every reference set passed 3957 (3.11) and 3955 (3.13) at `e94e2c3`, but for the protocol's
     field names, fixed in `ce9cef9`, and 3.13's known `LATER` flake.
-- **Next:** wl.works' ethics approval fields (building on `feat/ethics-approval`); then the demo marking; wl-xcon's
-  drawings revision when it merges; lab time once wl-xcon writes its words and clock files. Automatic reclamation
-  stays queued.
 - **The older minors (`b0d0c40`, CI green, run 47104151293, 3897 on each):**
   - 16 published texts made true and 19 behaviour defects fixed, each test-first. Among them: a known sex is no longer
     overwritten by a request that states none; a rig line joins no trial only where no trial of the session has it;

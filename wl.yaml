@@ -161,11 +161,13 @@ status:
     session earns its tier. The older minors are fixed (b0d0c40;
     docs/handoffs/2026-12-02-older-minors.md). Task codes 1-7 are retired
     and each run's paradigm and config read, listed and published (7051ea2;
-    docs/handoffs/2026-12-03-paradigms.md). Next, wl.works' ethics approval
-    fields; then lab time, part 4, once wl-xcon writes its words and clock
-    files.
+    docs/handoffs/2026-12-03-paradigms.md). Each NWB file states the ECD
+    number and NTS identifier its request sent (c44e0a7;
+    docs/handoffs/2026-12-03-ethics-approval.md). Next, the demo marking;
+    then lab time, part 4, once wl-xcon writes its words and clock files.
     Fine-tuning U'n'Eye waits for hand-labelled lab data.
-    Done: paradigms (7051ea2). Before it,
+    Done: the ethics approval fields (c44e0a7). Before it,
+    paradigms (7051ea2). Before it,
     the older minors (b0d0c40). Before it,
     a sync box restart bridged (e5960b7). Before it,
     each look's light as drawn read (34d94ed). Before it,
@@ -360,8 +362,9 @@ status:
   # Was `34d94ed` until part 2's bridges merge `e5960b7` on 2026-12-02.
   # Was `e5960b7` until the older minors' merge `b0d0c40` on 2026-12-03.
   # Was `b0d0c40` until the paradigms merge `7051ea2` on 2026-12-03.
+  # Was `7051ea2` until the ethics approval merge `c44e0a7` on 2026-12-03.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "7051ea2"
+  describes: "c44e0a7"
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and
