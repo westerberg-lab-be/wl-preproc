@@ -197,9 +197,10 @@ def test_a_last_run_end_that_is_not_the_last_code_does_not_count():
     assert unreached_end(stream, *rig) == "run 2's trial 4 is not in its codes"
 
 
-def test_the_rules_are_bridges():
-    """Ruling R16: the restart's reason changed with the bridges, so a
-    refusal recorded under the older rules is decided again."""
+def test_the_rules_are_lab_time():
+    """Ruling R16, and part 4a: rule 3 (lab time) can now choose a session
+    that every refusal recorded under the older rules turned away, so each is
+    decided again."""
     from wl_preproc.timebase import clock
 
-    assert clock.CHOICE_RULES == "bridges"
+    assert clock.CHOICE_RULES == "lab-time"

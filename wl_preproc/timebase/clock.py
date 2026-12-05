@@ -270,8 +270,12 @@ def _ni_choice(session_dir: Path, landed_without: Mapping[str, str], rig_runs: R
             decoded += decode_stream(nidq_codes(path))
         except ValueError as error:
             # Recorded first, so the reason survives its column's width.
+            # The NI's reason first, so it survives its column's width.
             unreadable = str(error).replace(f"{session_dir}/", "")
-            raise _no_clock(session_dir, why, f"the NI's codes cannot be read: {unreadable}") from error
+            refusal = NoClock(f"{session_dir}: the NI's codes cannot be read: {unreadable}; and the sync box {why}; "
+                              f"and {LAB_NEEDS}")
+            refusal.because = f"the NI's codes cannot be read: {unreadable}"
+            raise refusal from error
     sentence = unheld(decoded, rig_runs, rig_trials)
     if sentence is not None:
         raise _no_clock(session_dir, why, f"the NI's codes do not: {sentence}")
