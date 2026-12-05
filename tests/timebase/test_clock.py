@@ -219,7 +219,7 @@ def test_neither_clock_holds_the_runs_is_no_clock(tmp_path):
     message = str(raised.value)
     assert "the sync box does not: run 2's trial 4 does not end in its codes" in message
     assert "the NI's codes do not: run 1's trial 2 does not end in its codes" in message
-    assert "lab time needs the rig's xcon/words.jsonl" in message
+    assert "lab time does not time a session an NI recorded" in message
 
 
 def test_no_sync_box_log_and_no_ni_is_no_clock(tmp_path):
@@ -796,3 +796,26 @@ def test_the_lab_clocks_t0_is_the_rigs_open(tmp_path, synchronized, source):
     reference = clock.wall_reference(datetime.datetime(2027, 1, 1, tzinfo=datetime.UTC))
     assert reference["reference_time"] == datetime.datetime.fromtimestamp(LAB_OPENED, tz=datetime.UTC)
     assert reference["source"] == source
+
+
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_lab_time_never_times_a_session_an_ni_recorded(tmp_path, unreadable):
+    """The final review's C1: rule 3 applies only where no NI recorded the
+    session (amendment 21); lab time never times neural data (amendment
+    20). An NI that recorded but does not hold every run, or cannot be read,
+    stays a refusal for a person, the rig's log present or not."""
+    from wl_preproc.timebase.clock import NoClock, choose
+
+    session_dir = _session(tmp_path, runs=True)
+    _cut_the_sync_box_log(session_dir, 12.0)
+    if unreadable:
+        from wl_preproc.timebase.clock import nidq_files
+
+        for path in nidq_files(session_dir):
+            with path.open("ab") as handle:
+                handle.write(b"\0\0")  # one int16 more: a sample split across channels
+    else:
+        _cut_the_ni(session_dir, 5.0)
+    _lab_files(session_dir)
+    with pytest.raises(NoClock, match="lab time does not time a session an NI recorded"):
+        choose(session_dir, "pico")

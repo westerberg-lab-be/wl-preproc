@@ -702,6 +702,14 @@ class Segment(dj.Computed):
             segments.rate_fit_from_row(fit) if fit["fit_status"] == "fitted" else None
         )
         clock = clock_for(session_key, session_dir)
+        if clock.source == "lab":
+            # Lab time places no system (part 4a): each file is left out and
+            # named, never failed, and the sync box's log, which a lab-time
+            # session may lack, is never read (the final review's C2).
+            RejectedSegment.insert(
+                [{**key, "file_path": str(scan.path.relative_to(system_dir)) if scan.path != system_dir else ".",
+                  "reason": segments.NOT_ON_LAB_TIME} for scan in scans], skip_duplicates=True)
+            return
         # Under the NI's clock (design spec
         # `2026-10-18-training-records-and-backup-clock-design.md`, amendments
         # 40, 50, 51 and 54 to 57) SpikeGLX's first NI file, by gate and

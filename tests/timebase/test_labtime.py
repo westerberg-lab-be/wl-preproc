@@ -134,3 +134,18 @@ def test_no_open_row_for_process_zero_is_no_timeline(tmp_path):
     words, clock = _process(0, OPENED, [0.0, 1.0], [1, 2])
     assert read_lab_timeline(_write(tmp_path, words, clock[1:])) is None
     assert read_lab_timeline(tmp_path / "absent") is None
+
+
+def test_a_step_between_a_processs_only_two_rows_is_refused_by_its_rate(tmp_path):
+    """The final review's I1: two rows always fit exactly, so a short
+    process's step shows only in its rate; past `LAB_RATE_LIMIT_PPM` it has
+    no map (as amendment 18's rig clock drift limit)."""
+    from wl_preproc.timebase.labtime import read_lab_timeline
+
+    first, first_clock = _process(0, OPENED, [0.0, 70.0], [1, 2])
+    stepped = lambda t: OPENED + HOST_LEAD + t + (0.5 if t > 225.0 else 0.0)  # noqa: E731
+    second, second_clock = _process(1, OPENED + 2.0, [200.0, 250.0], [3, 4], host_of=stepped)
+    assert [row["kind"] for row in second_clock] == ["open", "close"]
+    timeline = read_lab_timeline(_write(tmp_path, first + second, first_clock + second_clock))
+    assert timeline.unjoined == (1,)
+    assert any("process 1" in problem and "ppm" in problem for problem in timeline.problems)

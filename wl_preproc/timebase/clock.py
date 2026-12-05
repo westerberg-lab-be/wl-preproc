@@ -217,12 +217,16 @@ def _sync_box_choice(session_dir: Path, landed_without: Mapping[str, str], rig_r
     return None, f"does not: {sentence}"
 
 
-def _no_clock(session_dir: Path, why: str, because: str) -> NoClock:
-    """Rules 1 and 2 give no clock: the sync box's reason and the NI's, and
-    what lab time needs, should rule 3 not apply either. `because` is kept,
-    so rule 3's reason can name it."""
-    error = NoClock(f"{session_dir}: the sync box {why}, and {because}; and {LAB_NEEDS}")
-    error.because = because
+def _no_clock(session_dir: Path, why: str, because: str, *, no_ni: bool) -> NoClock:
+    """Rules 1 and 2 give no clock: the sync box's reason and the NI's. Rule 3
+    may follow only where no NI recorded the session (`no_ni`; amendment 21:
+    lab time never times neural data, amendment 20), so the refusal says
+    what lab time needs there, and that it does not time this session
+    otherwise. `because` is kept for rule 3's reason (the final review's
+    C1)."""
+    lab = f"and {LAB_NEEDS}" if no_ni else "lab time does not time a session an NI recorded"
+    error = NoClock(f"{session_dir}: the sync box {why}, and {because}; {lab}")
+    error.because = because if no_ni else None
     return error
 
 
@@ -247,8 +251,9 @@ def _lab_choice(session_dir: Path, subject: str, why: str, error: NoClock) -> Ch
     reason = LAB_HOLDS.format(why=why, because=because)
     if find_recordings("syncbox", session_dir / "syncbox"):
         # Decision 8: lab time keeps the whole session; the box's part is a
-        # cross-check, part 4b, so until then the session is tier D.
-        reason += "; the sync box's part is not yet checked against the log (part 4b), so the session is tier D"
+        # cross-check, part 4b, so until then the session is tier D. First,
+        # so clipping keeps it (the final review's M1).
+        reason = "tier D until part 4b checks the sync box's part against the log; " + reason
     return Choice(source="lab", reason=clipped(reason))
 
 
@@ -256,10 +261,10 @@ def _ni_files(session_dir: Path, landed_without: Mapping[str, str], why: str) ->
     """Rule 2's NI files, or `NoClock` where there is no NI to decode: SpikeGLX
     landed without (decision 8), or no NI recording. Read without decoding."""
     if "spikeglx" in landed_without:
-        raise _no_clock(session_dir, why, f"SpikeGLX was landed without by {landed_without['spikeglx']}")
+        raise _no_clock(session_dir, why, f"SpikeGLX was landed without by {landed_without['spikeglx']}", no_ni=True)
     files = nidq_files(session_dir)
     if not files:
-        raise _no_clock(session_dir, why, "there is no NI recording")
+        raise _no_clock(session_dir, why, "there is no NI recording", no_ni=True)
     return files
 
 
@@ -278,12 +283,12 @@ def _ni_choice(session_dir: Path, landed_without: Mapping[str, str], rig_runs: R
             # The NI's reason first, so it survives its column's width.
             unreadable = str(error).replace(f"{session_dir}/", "")
             refusal = NoClock(f"{session_dir}: the NI's codes cannot be read: {unreadable}; and the sync box {why}; "
-                              f"and {LAB_NEEDS}")
-            refusal.because = f"the NI's codes cannot be read: {unreadable}"
+                              "lab time does not time a session an NI recorded")
+            refusal.because = None
             raise refusal from error
     sentence = unheld(decoded, rig_runs, rig_trials)
     if sentence is not None:
-        raise _no_clock(session_dir, why, f"the NI's codes do not: {sentence}")
+        raise _no_clock(session_dir, why, f"the NI's codes do not: {sentence}", no_ni=False)
     return Choice(source="nidq", reason=clipped(NI_HOLDS.format(why=why)))
 
 

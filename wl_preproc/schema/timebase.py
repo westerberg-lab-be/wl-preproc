@@ -1104,7 +1104,7 @@ class TimingProvenance(dj.Computed):
             and any(row["system"] == fit["system"] for row in outside)
             and all(row["reason"] == segments.OUTSIDE_COVERED_SPAN
                     for row in rejected if row["system"] == fit["system"])
-        } | ({fit["system"] for fit in fits if fit["fit_status"] != "fitted"} if under_lab else set())
+        } | ({fit["system"] for fit in fits if fit["fit_status"] == "unfittable"} if under_lab else set())
 
         # A timing check failed if any present system could not be fitted, or
         # if any file was rejected. Both are failures of THIS phase's own
@@ -1429,8 +1429,8 @@ class TimingProvenance(dj.Computed):
             from wl_preproc.timebase.labtime import read_lab_timeline
 
             timeline = read_lab_timeline(session_dir)
-            decode_errors = sum(isinstance(event, DecodeError)
-                                for event in clock_for(session_key, session_dir).decoded())
+            decode_errors = 0 if timeline is None else sum(
+                isinstance(event, DecodeError) for event in clock_for(session_key, session_dir).decoded())
             partial_box = bool(find_recordings("syncbox", session_dir / "syncbox"))
             tier = "L" if (timeline is not None and not timeline.losses and not timeline.unjoined
                            and decode_errors == 0 and not partial_box and not failed) else "D"

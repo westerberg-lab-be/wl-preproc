@@ -95,10 +95,12 @@ _TEXTS = {
 _TEXTS["lab"] = {
     "module": ("How every time in this file was placed on session time: t = 0 is the rig's open, on the rig's own "
                "clock, lab time keeping time because neither the sync box nor the NI recorded the session "
-               "throughout; the session's codes are the rig's timed event log, each word at its instant. The rig's "
-               "records serve behaviour to milliseconds; no other system is placed on this clock."),
-    "tier": ("A to D, N, or L: lab time kept time, the rig's log decoding with no loss and every process of the rig "
-             "joined (design spec 2026-10-18 amendment 24)."),
+               "throughout; the session's codes are the rig's timed event log, each word at the instant read just "
+               "after it was sent, whose offset from the strobe is not yet measured. No other system is placed on "
+               "this clock."),
+    "tier": ("A to D, N, or L: lab time kept time, the rig's log decoding with no loss, every process of the rig "
+             "joined, and no sync box having recorded a part, whose cross-check is not yet built (design spec "
+             "2026-10-18 amendments 24 and 88 to 90)."),
     "drift": "Clock drift against the session's clock, parts per million; NaN for a system not placed on it.",
     "source": ("lab_time: the rig's open, its computer synchronised then; rig_clock: the rig's open, its computer "
                "not confirmed synchronised then. Under lab time t = 0 is always the rig's open."),

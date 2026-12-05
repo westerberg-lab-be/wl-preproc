@@ -724,6 +724,18 @@ def populate_session(key: dict, session_dir: Path) -> None:
         problems = []
     if rig_session is not None:
         problems += rig_session.problems
+    # Under lab time, what reading the rig's timed event log could not use:
+    # each loss (any makes the session tier D), an unjoined process, a torn
+    # line and a killed process (part 4a; the final review's I2). First, so
+    # the cap keeps them.
+    from wl_preproc.schema import timebase as timebase_schema
+    from wl_preproc.timebase.labtime import read_lab_timeline
+
+    if (timebase_schema.SessionClock & session_key & {"source": "lab"}):
+        timeline = read_lab_timeline(session_dir)
+        if timeline is not None:
+            problems = [*(f"xcon/words.jsonl: {loss}" for loss in timeline.losses),
+                        *(f"xcon lab time: {problem}" for problem in timeline.problems), *problems]
     problems += unfitting
     if len(problems) > _RIG_PROBLEMS_KEPT:
         problems = [*problems[:_RIG_PROBLEMS_KEPT - 1], f"and {len(problems) - _RIG_PROBLEMS_KEPT + 1} more"]

@@ -360,7 +360,7 @@ def _ni_that_does_not_hold(landed):
 
 
 _NI_REASON = ("the sync box recorded no log, and the NI's codes do not: run 1's trial 2 does not end in its codes; "
-              "and lab time needs the rig's xcon/words.jsonl, xcon/clock.jsonl and config.json")
+              "lab time does not time a session an NI recorded")
 
 
 def test_a_session_no_clock_can_time_reports_its_reason_and_is_not_decoded_again(daemon_module, prefix, landed,

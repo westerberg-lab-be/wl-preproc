@@ -1464,3 +1464,23 @@ of wl-xcon's drawings revision (not yet merged): its merge is the requester's ch
     - **The NWB file:** `processing/timebase` texts for lab time, `quality.clock` `lab` and `reference_source`
       `lab_time`.
     - **Systems:** no system is placed on lab time; each is left out and named (§6.4).
+94. **Rule 3 is for a session no NI recorded** (the final review's C1, amendment 21's own words). Only "there is no NI
+    recording" and "SpikeGLX was landed without" go on to rule 3. An NI that recorded but does not hold every run, or
+    cannot be read, stays a refusal for a person ("lab time does not time a session an NI recorded"): lab time never
+    times neural data (amendment 20).
+95. **No system is placed on lab time, and none fails it** (the final review's C2). `core.Segment.make` writes each of
+    a system's files as rejected, `not_on_lab_time`, without reading the sync box's log. The session's tier is
+    unchanged by them.
+96. **A short process's step** (the final review's I1). A process with only two clock rows (open and close, less
+    than a pair's minute apart) always fits exactly, so its line's rate is bounded too: past `LAB_RATE_LIMIT_PPM`
+    = 1000 it has no map, as amendment 18's rig clock drift limit.
+97. **Lab time's problems are said** (the final review's I2). Each loss, unjoined process, torn line and killed
+    process is a `core.RunRecordProblem`, which the listing flags, first so the cap keeps them.
+98. **Two questions for the requester**, recorded here, not ruled:
+    - **A resumed session's training records** (amendment 22: "joined through their maps"): `core.RigClock` still
+      fits one line across processes, so a resumed process's changes and controls timed through the fit stay
+      untimed. This is deferred to 4b.
+    - **Every device left out, the session tier L.** Amendment 51 ruled, for the NI, that a device with no way onto
+      the clock makes the session D until a later part places it. Under lab time before 4c, the eye tracker and the
+      cameras have no way on, and are left out while the session publishes as L. Built as amendment 23 and §6.4
+      read; the requester may prefer D until 4c.

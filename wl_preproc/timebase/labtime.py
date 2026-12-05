@@ -40,6 +40,12 @@ CLOCK_NAME = "clock.jsonl"
 # milliseconds or tens of milliseconds (amendment 20). An engineering
 # default, not a measurement.
 LAB_FIT_LIMIT_S = 0.010
+# The largest drift of a process's anchored clock against the host's that
+# still places its words, parts per million: two rows (a process shorter than
+# a pair's minute) always fit exactly, so a step between them shows only in
+# the rate (the final review's I1; as amendment 18's rig clock drift limit).
+# Clocks drift tens of ppm; 1000 is an engineering default.
+LAB_RATE_LIMIT_PPM = 1000.0
 _KINDS = ("open", "pair", "close")
 
 
@@ -153,7 +159,7 @@ def fit_process(process: int, rows: list[ClockRow]) -> ProcessMap | None:
     host = np.array([row.host for row in mine]) - mine[0].host
     rate, intercept = np.polyfit(at, host, 1)
     residual = float(np.max(np.abs(host - (rate * at + intercept))))
-    if residual > LAB_FIT_LIMIT_S:
+    if residual > LAB_FIT_LIMIT_S or abs(rate - 1.0) * 1e6 > LAB_RATE_LIMIT_PPM:
         return None
     # Back to absolute instants: host = rate * (at - at0) + intercept + host0.
     offset = float(intercept + mine[0].host - rate * mine[0].at)
@@ -200,7 +206,7 @@ def read_lab_timeline(session_dir: Path) -> LabTimeline | None:
         stretches[-1].append((float(row["at"]), row["word"]))
 
     maps = {process: fit_process(process, clock_rows) for process in by_process if process != 0}
-    zero = fit_process(0, clock_rows) if any(maps.values()) or maps else None
+    zero = fit_process(0, clock_rows) if maps else None
     unjoined = []
     placed: list[tuple[tuple[float, int], ...]] = []
     for process in sorted(by_process):
@@ -213,8 +219,9 @@ def read_lab_timeline(session_dir: Path) -> LabTimeline | None:
             unjoined.append(process)
             why = "its clock rows do not fit one line" if maps.get(process) is None else (
                 "process 0's clock rows do not fit one line")
-            problems.append(f"process {process}'s words are not placed: {why} within {LAB_FIT_LIMIT_S} s (a host "
-                            "clock stepped, or too few rows), so it cannot be joined to process 0")
+            problems.append(f"process {process}'s words are not placed: {why} within {LAB_FIT_LIMIT_S} s and "
+                            f"{LAB_RATE_LIMIT_PPM:g} ppm (a host clock stepped, or too few rows), so it cannot be "
+                            "joined to process 0")
             continue
         placed += [tuple((convert(at), word) for at, word in stretch) for stretch in by_process[process] if stretch]
     killed = sorted({row.process for row in clock_rows if row.kind == "open"}

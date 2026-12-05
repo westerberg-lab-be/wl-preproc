@@ -128,9 +128,15 @@ def test_a_loss_in_the_log_is_tier_d(daemon_module, prefix, tmp_path_factory):
         rows.insert(10, json.dumps({"after_n": 9, "lost": 1, "process": 0}, sort_keys=True))
         path.write_text("\n".join(rows) + "\n")
 
+    from wl_preproc.schema import core
+
     _recipe, _truth, key, _dir = _land(daemon_module, prefix, tmp_path_factory, mutate=lose)
     assert (timebase.SessionClock & key).fetch1("source") == "lab"
     assert (timebase.TimingProvenance & key).fetch1("tier") == "D"
+    # The final review's I2: the loss is said, in the session's record
+    # problems, which the listing flags.
+    problems = (core.RunRecordProblem & key).fetch("problem").tolist()
+    assert "xcon/words.jsonl: process 0 lost 1 word(s) after word 9" in problems
 
 
 def test_a_sync_box_that_recorded_part_is_tier_d_until_its_cross_check(daemon_module, prefix, tmp_path_factory):
@@ -154,7 +160,7 @@ def test_a_sync_box_that_recorded_part_is_tier_d_until_its_cross_check(daemon_mo
     _LANDED.append(key)
     daemon_module.run_once(prefix=prefix)
     source, reason = (timebase.SessionClock & key).fetch1("source", "reason")
-    assert source == "lab" and reason.endswith("not yet checked against the log (part 4b), so the session is tier D")
+    assert source == "lab" and reason.startswith("tier D until part 4b checks the sync box's part against the log; ")
     assert (timebase.TimingProvenance & key).fetch1("tier") == "D"
 
 
@@ -193,3 +199,30 @@ def test_its_file_is_written_on_lab_time(built, lab):
     assert built.description["quality"]["clock"] == "lab"
     assert built.description["quality"]["reference_source"] == "lab_time"
     assert built.description["quality"]["timing_tier"] == "L"
+
+
+def test_its_eye_tracker_and_camera_are_left_out_and_named(daemon_module, prefix, tmp_path_factory):
+    """The final review's C2: no system is placed on lab time (part 4a; the
+    cameras' host stamps are 4c), so a lab-time session's eye tracker and
+    camera, with no sync box log, are each left out and named
+    (`not_on_lab_time`), no job errs, and the session is still tier L."""
+    from tests.identities import new_animal as animal
+    from tests.schema.test_eye_populate import _land as land
+    from wl_preproc.schema import core, timebase
+    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
+    from wl_preproc.synth.session import generate_session
+
+    session = animal().session()
+    recipe = LAB_TIME_RECIPE.model_copy(update={"subject": session.subject, "session_id": session.session_id,
+                                                "systems": ("ohdpi", "bcam")})
+    root = tmp_path_factory.mktemp(session.subject)
+    generate_session(root, recipe)
+    key = land(root, recipe, session.session_datetime, acquisition_systems=recipe.systems)
+    _LANDED.append(key)
+    report = daemon_module.run_once(prefix=prefix)
+    assert not [error for error in report["errors"] if key["subject"] in str(error)]
+    assert (timebase.SessionClock & key).fetch1("source") == "lab"
+    reasons = {(row["system"], row["reason"]) for row in (core.RejectedSegment & key).to_dicts()}
+    assert {system for system, _ in reasons} == {"ohdpi", "bcam"}
+    assert {reason for _, reason in reasons} == {"not_on_lab_time"}
+    assert (timebase.TimingProvenance & key).fetch1("tier") == "L"
