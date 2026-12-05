@@ -334,6 +334,9 @@ class RigRecordSpec(BaseModel):
     # changed setting at each end, every other run from no config. Off by
     # default, so every existing profile is byte-identical.
     paradigms: bool = False
+    # Write wl-xcon's `demo` into `config.json`, as its `Demo.as_record`
+    # does for a demo session (the demo marking). Off by default.
+    demo: bool = False
     # Add wl-xcon's console settings shapes to C3's (design spec
     # `2026-11-28-console-settings-reader-design.md`, decision D5): each trial
     # line's training switch and each look's size, window and drawn

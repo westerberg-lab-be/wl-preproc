@@ -308,6 +308,16 @@ class ProbeInfo(_Frozen):
     sorted_runs: list[int] = []
 
 
+class DemoInfo(_Frozen):
+    """What stood in for the eye in a wl-xcon demo, the noise added to each of
+    its samples in degrees, and whether the light sensors' housings were
+    stand-ins; each null where not recorded."""
+
+    gaze: str | None
+    noise_deg: float | None
+    stand_in_housings: bool | None
+
+
 class NwbDescription(_Frozen):
     schema_version: Literal[3] = SCHEMA_VERSION
     identity: Identity
@@ -334,6 +344,11 @@ class NwbDescription(_Frozen):
     session_kind: Literal["training", "piloting", "recording"] | None = None
     calibration: RigCalibration | None = None
     accepted_warnings: list[AcceptedWarning] = []
+    # A demo: someone testing the chain end to end, a mouse standing in for
+    # the eye; never an animal's data. Null for a session that is not one, and
+    # absent from a description written before 2026-12-05 (design spec
+    # `2026-12-05-demo-marking-design.md` goal 5), added within version 3.
+    demo: DemoInfo | None = None
     # How many training records the file holds (design spec
     # `2026-10-18-training-records-and-backup-clock-design.md` section 3.2),
     # added within version 3: null for a session wl-xcon did not run.

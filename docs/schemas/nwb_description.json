@@ -308,6 +308,52 @@
       "title": "DatasetChecksum",
       "type": "object"
     },
+    "DemoInfo": {
+      "additionalProperties": false,
+      "description": "What stood in for the eye in a wl-xcon demo, the noise added to each of\nits samples in degrees, and whether the light sensors' housings were\nstand-ins; each null where not recorded.",
+      "properties": {
+        "gaze": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Gaze"
+        },
+        "noise_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Noise Deg"
+        },
+        "stand_in_housings": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Stand In Housings"
+        }
+      },
+      "required": [
+        "gaze",
+        "noise_deg",
+        "stand_in_housings"
+      ],
+      "title": "DemoInfo",
+      "type": "object"
+    },
     "EyeData": {
       "additionalProperties": false,
       "properties": {
@@ -1140,6 +1186,17 @@
     },
     "data_types": {
       "$ref": "#/$defs/DataTypes"
+    },
+    "demo": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DemoInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "identity": {
       "$ref": "#/$defs/Identity"

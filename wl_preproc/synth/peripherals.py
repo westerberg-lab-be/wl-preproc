@@ -414,6 +414,8 @@ def write_rig_runs(xcon_dir: Path, recipe: SessionRecipe, truth: GroundTruth) ->
         config["setup"] = RIG_SETUP
     if rig is not None:
         config["session_kind"] = rig.session_kind
+        if rig.demo:
+            config["demo"] = {"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}
         config["calibration"] = None if rig.calibration_id is None else {
             "id": rig.calibration_id, "standard": False, "measured_on": "2027-03-01", "cones": RIG_CONES}
         write_rig_warnings(xcon_dir, recipe, truth)

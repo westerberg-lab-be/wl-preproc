@@ -42,6 +42,25 @@ def _age_days(date_of_birth: datetime.date | None, session_datetime: datetime.da
     return None if date_of_birth is None else (session_datetime.date() - date_of_birth).days
 
 
+def demo_sentence(demo: dict) -> str:
+    """The sentence a demo's file ends its session description with: it is a
+    wl-xcon demo, not an animal's data, and what stood in for the eye (design
+    spec `2026-12-05-demo-marking-design.md` goal 4). Each part not recorded
+    is said to be so."""
+    head = "This session is a wl-xcon demo, not an animal's data: "
+    gaze, noise, housings = demo.get("gaze"), demo.get("noise_deg"), demo.get("stand_in_housings")
+    if gaze is None and noise is None and housings is None:
+        return (head + "what stood in for the eye is not recorded, nor the noise added to each sample, nor whether "
+                "the light sensors' housings were stand-ins.")
+    parts = [f"a {gaze} stood in for the eye" if gaze else "what stood in for the eye is not recorded",
+             f"with {noise:g} deg of noise added to each sample" if noise is not None
+             else "with noise not recorded"]
+    housings_text = ("the light sensors' housings were stand-ins" if housings
+                     else "the light sensors' housings were measured ones" if housings is False
+                     else "whether the light sensors' housings were stand-ins is not recorded")
+    return head + ", ".join(parts) + ", and " + housings_text + "."
+
+
 def _rig_record(record: dict | None) -> dict:
     """What wl-xcon's record says the session was, for selecting a dataset by
     kind: the calibration without its colour model, and each warning by its
@@ -151,5 +170,7 @@ def describe(data, *, status: str, n_critical: int, checksums: list[dict], built
                   *data.order_notes],
         "checksums": {"algorithm": "sha256", "datasets": checksums},
         **_rig_record(data.rig_record),
+        # A demo, or null (the demo marking, wl-xcon's XC-502).
+        "demo": session.get("demo"),
     }
     return NwbDescription.model_validate(description).model_dump(mode="json")

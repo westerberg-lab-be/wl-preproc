@@ -333,3 +333,33 @@ def test_the_description_echoes_the_ethics_approval():
     plain = describe_module.describe(_gathered(), status="written", n_critical=0, checksums=[CHECKSUM],
                                      built_at=datetime.datetime(2026, 12, 3, tzinfo=datetime.UTC))
     assert (plain["identity"]["ethics_approval"], plain["identity"]["nts_identifier"]) == (None, None)
+
+
+def test_a_demo_says_what_stood_in_for_the_eye():
+    """The demo marking (design spec `2026-12-05-demo-marking-design.md` goal 4)."""
+    from wl_preproc.nwb.describe import demo_sentence
+
+    assert demo_sentence({"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}) == (
+        "This session is a wl-xcon demo, not an animal's data: a mouse stood in for the eye, with 0.02 deg of "
+        "noise added to each sample, and the light sensors' housings were stand-ins.")
+    assert demo_sentence({"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": False}).endswith(
+        "and the light sensors' housings were measured ones.")
+    assert demo_sentence({"gaze": None, "noise_deg": None, "stand_in_housings": None}) == (
+        "This session is a wl-xcon demo, not an animal's data: what stood in for the eye is not recorded, nor the "
+        "noise added to each sample, nor whether the light sensors' housings were stand-ins.")
+
+
+def test_the_description_says_a_demo_and_a_session_that_is_not_says_null():
+    import dataclasses
+
+    from wl_preproc.contracts.nwb_description import NwbDescription
+    from wl_preproc.nwb import describe as describe_module
+
+    when = datetime.datetime(2026, 12, 5, tzinfo=datetime.UTC)
+    demo = {"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}
+    out = describe_module.describe(dataclasses.replace(_gathered(), session={**SESSION, "demo": demo}),
+                                   status="written", n_critical=0, checksums=[CHECKSUM], built_at=when)
+    assert out["demo"] == demo
+    NwbDescription.model_validate(out)
+    plain = describe_module.describe(_gathered(), status="written", n_critical=0, checksums=[CHECKSUM], built_at=when)
+    assert plain["demo"] is None
