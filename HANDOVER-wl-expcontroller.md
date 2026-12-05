@@ -681,3 +681,16 @@ On `feat/paradigms`, not merged. Built to your design at `ec4315fc`, ยง5.9 and ย
   - A field the new form should carry but omits is read as null and reported.
 - **Listed and published.** Each run's paradigm and config go in the session listing and in the NWB file's runs table.
 - **When your build lands,** we compare a real `runs.jsonl` against our fixtures. Any difference is a follow-up.
+
+# 2026-12-05: lab time, part 4a, built on your words.jsonl and clock.jsonl
+
+On `feat/lab-time`, not merged. It reads your two files as merged at `7c0845b6`.
+- **Rule 3:** with no clock from the sync box or the NI, a session with its own `config.json` and both files is timed
+  by the rig's anchored clock. t = 0 is process 0's `opened`.
+- **A resumed process** is joined through the host clock: a line fitted to its `open`, `pair` and `close` rows. It is
+  left unplaced and named if the line misses by more than 10 ms (a stepped host clock).
+- **Decoding** splits at every `lost` row, gap in `n`, and process boundary, as your W4 asks. Any loss, and a missing
+  `close` (a killed process), are said.
+- **t = 0's source** is `lab_time` where process 0's open row says synchronised, else `rig_clock`.
+- **Not yet:** the cross-check against a sync box that recorded part (4b), and the cameras by host stamps (4c).
+- **XC-625**, a held reading's widened `error`, is read as it comes. Please tell us before it changes.

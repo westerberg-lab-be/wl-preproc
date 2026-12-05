@@ -1429,3 +1429,38 @@ all, with their costs.
       decoded none, and 3b-3, unchanged, makes the eye tracker `unfittable` with `time_source` `none`, its file
       `unfitted_system` (66, decision 2), as `copy_noise` and `copy_flat` show. Cost if wrong: none; the outcome
       table's "absent: 3b-3 unchanged" governs.
+
+## Amendments, 2026-12-05, made while building part 4a, lab time
+
+*Built on `feat/lab-time` (plan `superpowers/plans/2026-12-05-lab-time.md`) on wl-xcon's files as merged at its
+`7c0845b6`, whose meanings the requester accepted as final on 2026-12-05. Built while the requester was away, ahead
+of wl-xcon's drawings revision (not yet merged): its merge is the requester's choice.*
+
+87. **Part 4 is split.**
+    - **4a, built here:** the rig's own clock keeps a session, through its timed event log and clock pairs.
+    - **4b:** the cross-check against a sync box that recorded part of a lab-time session (amendment 24's partial
+      case).
+    - **4c:** other computers' devices by host stamps (amendment 23), waiting on the camera fallback's shape.
+88. **Until 4b, a partial sync box is D.** A lab-time session whose sync box recorded any part is timed by lab time
+    and is tier D, and its clock's reason says the cross-check is part 4b. It is never claimed to agree unchecked.
+89. **Joining a resumed process.**
+    - **The fit:** each process's `open`, `pair` and `close` rows give a least-squares line from its anchored clock
+      to the host's (`timebase/labtime.py`), and an instant goes through it and process 0's inverse.
+    - **The limit:** a line whose largest residual passes `LAB_FIT_LIMIT_S` = 0.010 s (an engineering default:
+      lab time serves behaviour to milliseconds, amendment 20) gives that process no map. Its words are not placed,
+      and the session is D.
+90. **Every loss is D.** That is an overflow row, a gap in `n`, or a process with no map, as a sync box's lost words
+    in a measured run are. A killed process (an `open` with no `close`) is said; it loses at most its last trial's
+    words, with no trace in `n`.
+91. **Rule 3's reason.** It is "lab time: the sync box …, and …; the rig's timed event log keeps time". Where rule 3
+    does not apply, the refusal ends "and lab time needs the rig's xcon/words.jsonl, xcon/clock.jsonl and
+    config.json", short so a recorded refusal keeps it within its column.
+92. **Amendment 27, corrected, as wl-xcon asked.**
+    - The open is the `session opened` row's `now` (and `was`); the row has no `at`.
+    - A resumed process does write a row, `session resumed`.
+    - Lab time reads neither: `clock.jsonl`'s `open` row carries `opened`, the same reading.
+93. **What part 4a publishes.**
+    - **Tier and listing:** tier `L`; the listing's `clock` `lab` and `t0_source` `lab_time` or `rig_clock`.
+    - **The NWB file:** `processing/timebase` texts for lab time, `quality.clock` `lab` and `reference_source`
+      `lab_time`.
+    - **Systems:** no system is placed on lab time; each is left out and named (§6.4).

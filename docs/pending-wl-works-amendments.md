@@ -1,11 +1,31 @@
 # Amendments to wl-works
 
-**Twenty-two are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30, one 2026-12-01, one 2026-12-02, two 2026-12-03.** The earlier two
+**Twenty-three are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30, one 2026-12-01, one 2026-12-02, two 2026-12-03, one 2026-12-05.** The earlier two
 batches are closed; their records are kept below, because
 [`specs/2026-08-12-wl-preproc-design.md`](superpowers/specs/2026-08-12-wl-preproc-design.md)
 §14 items 10–11 point at it and a reference that dead-ends teaches nothing.
 
 ---
+
+# OPEN — lab time, part 4a: a session the sync box and the NI could not time is timed by the rig's own clock
+
+**Added by part 4a, lab time (2026-12-05).** Opened with the amendments "made while building part 4a" in
+[`specs/2026-10-18-training-records-and-backup-clock-design.md`](superpowers/specs/2026-10-18-training-records-and-backup-clock-design.md).
+**Shipped at that merge**, not before. In practice it serves a training rig whose sync box failed and which has no NI.
+
+- **The listing:**
+  - `clock` can now be `lab`;
+  - `tier` gains **`L`**: lab time kept the time, the rig's log decoding with no loss and every process joined;
+  - `t0_source` gains `lab_time` (t = 0 is the rig's open, its computer synchronised then); else `rig_clock`.
+  - `session_listing.json` is re-exported.
+- **L publishes as A to C do,** labelled with its clock (the design's decision 11).
+  - A lab-time session whose sync box recorded a part is `D` until that part's cross-check is built (part 4b).
+- **The NWB file:**
+  - its `session_start_time` is the rig's open;
+  - `GET /nwb`'s `quality.clock` can be `lab` and `quality.reference_source` `lab_time`, added within version 3.
+    `nwb_description.json` is re-exported.
+- **No other system is placed on lab time.** The eye tracker and the cameras need the camera fallback's host stamps
+  (part 4c).
 
 # OPEN — the ethics approval fields: each file states the ECD number and NTS identifier its request sent
 
