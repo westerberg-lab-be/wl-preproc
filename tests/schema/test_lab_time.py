@@ -20,6 +20,20 @@ def daemon_module(dj_conn, prefix):
     return daemon
 
 
+# Every session landed here, deleted once the module ends: a later module's
+# unrestricted reads (every timing row, say) must not meet them.
+_LANDED: list[dict] = []
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _delete_the_sessions(daemon_module):
+    yield
+    from wl_preproc.schema import pipeline
+
+    for key in _LANDED:
+        (pipeline.Session & key).delete(prompt=False)
+
+
 def _land(daemon_module, prefix, tmp_path_factory, mutate=None):
     """`LAB_TIME_RECIPE` for a new animal, generated, `mutate`d, landed by hand
     and passed; returns `(recipe, truth, key, session_dir)`."""
@@ -34,6 +48,7 @@ def _land(daemon_module, prefix, tmp_path_factory, mutate=None):
     if mutate is not None:
         mutate(root / recipe.session_id)
     key = land(root, recipe, session.session_datetime, acquisition_systems=recipe.systems)
+    _LANDED.append(key)
     daemon_module.run_once(prefix=prefix)
     return recipe, truth, key, root / recipe.session_id
 
@@ -133,6 +148,7 @@ def test_a_sync_box_that_recorded_part_is_tier_d_until_its_cross_check(daemon_mo
     generate_session(root, recipe)
     _cut_the_sync_box_log(root / recipe.session_id, 5.0)
     key = land(root, recipe, session.session_datetime, acquisition_systems=recipe.systems)
+    _LANDED.append(key)
     daemon_module.run_once(prefix=prefix)
     source, reason = (timebase.SessionClock & key).fetch1("source", "reason")
     assert source == "lab" and reason.endswith("not yet checked against the log (part 4b), so the session is tier D")

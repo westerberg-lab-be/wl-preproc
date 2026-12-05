@@ -603,7 +603,8 @@ class SystemTimebase(dj.Computed):
             return
 
         clock = clock_for(key, session_dir)
-        keeps_time = key["system"] == _KEEPS_TIME[clock.source]
+        # Under lab time no system keeps time: the rig's own clock does.
+        keeps_time = key["system"] == _KEEPS_TIME.get(clock.source)
         # 'barcode' under the sync box, because nothing in this pipeline is
         # trigger-timed yet. Whether the sync box can also trigger ohdpi's
         # frames is design spec section 12's open hardware question; until it
