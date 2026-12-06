@@ -20,6 +20,8 @@ batches are closed; their records are kept below, because
   - `session_listing.json` is re-exported.
 - **L publishes as A to C do,** labelled with its clock (the design's decision 11).
   - A lab-time session whose sync box recorded a part is `D` until that part's cross-check is built (part 4b).
+  - A lab-time session with an eye tracker or a camera is `D` until part 4c can place them (the requester's ruling
+    of 2026-12-06). So L is, for now, a session of the rig's records alone.
 - **The NWB file:**
   - its `session_start_time` is the rig's open;
   - `GET /nwb`'s `quality.clock` can be `lab` and `quality.reference_source` `lab_time`, added within version 3.

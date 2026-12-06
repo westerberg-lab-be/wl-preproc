@@ -972,8 +972,9 @@ Authorization: Bearer <token>
   - `subject`, `session_datetime` (naive, UTC), and `session_name`, the rig's `YYYY-MM-DD_NN`;
   - `tier`, the timing tier (`A` to `D`, or `N` where the NI kept the session's time, its codes hold
     every run and nothing failed, or **`L` since 2026-12-05 where lab time kept it**: the rig's own clock,
-    its timed event log decoding with no loss and every process of the rig joined, and no sync box having
-    recorded a part, whose cross-check is part 4b, so until then such a session is `D`; `D` quarantined),
+    its timed event log decoding with no loss and every process of the rig joined, no sync box having
+    recorded a part, whose cross-check is part 4b, and no other device having recorded (an eye tracker or a
+    camera, which lab time cannot place until part 4c), so until then such a session is `D`; `D` quarantined),
     or `null` until computed (under the NI, Intan is placed
     by its strobes, so a session with Intan can be `N`; where a sync box recorded part of the session, the
     NI's own barcodes place the box, the eye tracker and the cameras over that part, and the box's codes there

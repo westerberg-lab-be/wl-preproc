@@ -1490,3 +1490,8 @@ of wl-xcon's drawings revision (not yet merged): its merge is the requester's ch
     typed name and home paths), every word and clock row kept. Its first, unclosed sample also showed that a folder
     can be copied while its session is still open, so a missing `close` row is said as "killed, or its session is
     not yet closed".
+100. **The requester's ruling of 2026-12-06, answering amendment 98's second question: a device lab time cannot place
+    holds the session at tier D** until part 4c places it, as amendment 51 ruled for the NI. A lab-time session with
+    a recording in any system's folder but the sync box's is D, and its clock's reason says so first ("tier D until
+    part 4c places its devices (…) on lab time"). Its files are still left out and named (`not_on_lab_time`). L is
+    for now a session of the rig's records alone.

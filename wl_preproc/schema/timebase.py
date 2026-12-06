@@ -1431,9 +1431,14 @@ class TimingProvenance(dj.Computed):
             timeline = read_lab_timeline(session_dir)
             decode_errors = 0 if timeline is None else sum(
                 isinstance(event, DecodeError) for event in clock_for(session_key, session_dir).decoded())
+            from wl_preproc.timebase.clock import unplaced_devices
+
             partial_box = bool(find_recordings("syncbox", session_dir / "syncbox"))
+            # A device lab time cannot place holds the session at D until part
+            # 4c (the requester's ruling of 2026-12-06; amendment 51's rule).
             tier = "L" if (timeline is not None and not timeline.losses and not timeline.unjoined
-                           and decode_errors == 0 and not partial_box and not failed) else "D"
+                           and decode_errors == 0 and not partial_box and not unplaced_devices(session_dir)
+                           and not failed) else "D"
         elif under_the_ni:
             box_agrees = event_code_agreement is None or event_code_agreement >= agreement.AGREEMENT_THRESHOLD
             tier = "N" if ni_holds_every_run and not failed and decode_errors == 0 and box_agrees else "D"

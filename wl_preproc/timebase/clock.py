@@ -240,6 +240,16 @@ def _rig_record_of_this_animal(session_dir: Path, subject: str) -> bool:
     return isinstance(config, dict) and config.get("subject", subject) == subject
 
 
+def unplaced_devices(session_dir: Path) -> list[str]:
+    """Each system other than the sync box whose folder holds a recording:
+    under lab time none is placed (part 4a), so each holds the session at
+    tier D until part 4c (the requester's ruling of 2026-12-06)."""
+    from wl_preproc.contracts.paths import SYSTEMS
+
+    return sorted(system for system in SYSTEMS
+                  if system != "syncbox" and find_recordings(system, session_dir / system))
+
+
 def _lab_choice(session_dir: Path, subject: str, why: str, error: NoClock) -> Choice:
     """Rule 3, once rules 1 and 2 gave `error`: lab time where the session has
     its own rig record and the rig's timed event log with process 0's open;
@@ -249,6 +259,13 @@ def _lab_choice(session_dir: Path, subject: str, why: str, error: NoClock) -> Ch
             or labtime.read_lab_timeline(session_dir) is None:
         raise error
     reason = LAB_HOLDS.format(why=why, because=because)
+    # The requester's ruling of 2026-12-06: a device lab time cannot place
+    # (the eye tracker and cameras await their host stamps, part 4c) holds
+    # the session at tier D, as the NI's unplaceable devices do (amendment
+    # 51). First, so clipping keeps it.
+    devices = unplaced_devices(session_dir)
+    if devices:
+        reason = f"tier D until part 4c places its devices ({', '.join(devices)}) on lab time; " + reason
     if find_recordings("syncbox", session_dir / "syncbox"):
         # Decision 8: lab time keeps the whole session; the box's part is a
         # cross-check, part 4b, so until then the session is tier D. First,

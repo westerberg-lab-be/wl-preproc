@@ -201,11 +201,13 @@ def test_its_file_is_written_on_lab_time(built, lab):
     assert built.description["quality"]["timing_tier"] == "L"
 
 
-def test_its_eye_tracker_and_camera_are_left_out_and_named(daemon_module, prefix, tmp_path_factory):
-    """The final review's C2: no system is placed on lab time (part 4a; the
-    cameras' host stamps are 4c), so a lab-time session's eye tracker and
-    camera, with no sync box log, are each left out and named
-    (`not_on_lab_time`), no job errs, and the session is still tier L."""
+def test_its_eye_tracker_and_camera_are_left_out_named_and_hold_it_at_d(daemon_module, prefix, tmp_path_factory):
+    """The final review's C2, and the requester's ruling of 2026-12-06: no
+    system is placed on lab time (the cameras' host stamps are part 4c), so a
+    lab-time session's eye tracker and camera, with no sync box log, are each
+    left out and named (`not_on_lab_time`), no job errs, and the session is
+    tier D until part 4c can place them, as the NI's unplaceable devices are
+    (amendment 51); its clock's reason says so first."""
     from tests.identities import new_animal as animal
     from tests.schema.test_eye_populate import _land as land
     from wl_preproc.schema import core, timebase
@@ -225,4 +227,6 @@ def test_its_eye_tracker_and_camera_are_left_out_and_named(daemon_module, prefix
     reasons = {(row["system"], row["reason"]) for row in (core.RejectedSegment & key).to_dicts()}
     assert {system for system, _ in reasons} == {"ohdpi", "bcam"}
     assert {reason for _, reason in reasons} == {"not_on_lab_time"}
-    assert (timebase.TimingProvenance & key).fetch1("tier") == "L"
+    assert (timebase.TimingProvenance & key).fetch1("tier") == "D"
+    assert (timebase.SessionClock & key).fetch1("reason").startswith(
+        "tier D until part 4c places its devices (bcam, ohdpi) on lab time; ")
