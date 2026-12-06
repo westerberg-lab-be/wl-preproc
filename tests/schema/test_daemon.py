@@ -274,9 +274,11 @@ def test_run_once_reports_what_it_did(daemon_env, prefix, tmp_path):
     # `nwb_corrected` 2026-10-05 (`2026-10-05-subject-corrections-design.md`).
     assert set(baseline) == {
         "populated", "errors", "stale_jobs_reaped", "archived", "nwb", "nwb_published", "nwb_moved",
-        "nwb_corrected", "freed_skipped"
+        "nwb_corrected", "freed_skipped", "auto_reclaimed"
     }
     assert baseline["nwb_corrected"] is None
+    # Automatic reclamation is off unless asked (design spec `2026-12-06-auto-reclaim-design.md`).
+    assert baseline["auto_reclaimed"] is None
     assert isinstance(baseline["freed_skipped"], int)
     assert baseline["populated"] == first["populated"], (
         "the daemon does not reach a steady state: two consecutive idle passes "
