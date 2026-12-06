@@ -1,8 +1,11 @@
 # Where this build actually is
 
-**Last updated 2026-12-06**, describing `main` at `d0c19d1`: the merge of `feat/lab-time`, lab time, part 4a. The rig's
-own clock keeps a session that neither the sync box nor the NI recorded (`handoffs/2026-12-05-lab-time.md`). CI read off
-`d0c19d1` is green (`gh run view 47641881001`).
+**Last updated 2026-12-06**, describing `main` at `d0cb211`: the merge of `feat/auto-reclaim`. `wlxpp daemon --auto-reclaim`
+frees a session's scratch copy once every reclamation condition clears unforced and its canonicals have been published
+7 days, at most 5 a pass, through `free_session`, recorded as the daemon's (`handoffs/2026-12-06-auto-reclaim.md`).
+CI read off `d0cb211` is green (`gh run view 47669299553`). The full suite with every reference set passed 4001 on each
+interpreter, its one failure fixed in `bc6755c`.
+- **Earlier on 2026-12-06, `d0c19d1`, lab time, part 4a:** see below.
 - **Lab time, part 4a:**
   - A session with no NI recording, or whose SpikeGLX landed without one, and no sync box, is timed by the rig's
     host-clock lines: t = 0 at process 0's `opened`, resumed processes joined, stretches split at losses, tier L.
@@ -21,8 +24,6 @@ own clock keeps a session that neither the sync box nor the NI recorded (`handof
   wlx pipeline: import `wl_xpreproc`, command `wlxpp`, DataJoint prefix `wlxpp_`, environment `WLXPP_*`, `/etc/wlxpp`,
   the share marker `.wlxpp-archive-share`. `wl_preproc` stays one release as an alias of the same modules
   (`handoffs/2026-12-06-rename-xpreproc.md`). Dated specs, plans and handoffs keep the old name.
-- **Automatic reclamation (`d0cb211`):** `wlxpp daemon --auto-reclaim` frees what every condition clears unforced,
-  7 days after publication, 5 a pass (`handoffs/2026-12-06-auto-reclaim.md`).
 - **Next:**
   - the requester's design session for wl-xeval's and wl.works' asks (a light NWB reader, test files, the behaviour
     job over the lab link, requests without a name, units), chosen 2026-12-06 to follow the rename;
