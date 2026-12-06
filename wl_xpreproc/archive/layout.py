@@ -38,7 +38,7 @@ cheap" -- and a mismatch on any declared file quarantines the session in
 `ingest/watcher.py` before `landing.land_session` runs, which is before this
 plan's archival trigger can run at all.
 
-"Ordinarily" is carrying real weight in that paragraph. `wlpp ingest
+"Ordinarily" is carrying real weight in that paragraph. `wlxpp ingest
 --no-verify` (`cli/main.py`) skips the comparison outright: `verify_session`
 then returns `Integrity.SKIPPED` with an empty mismatch list, which
 `watcher.py`'s own `if mismatches:` cannot tell apart from a session that was
@@ -51,7 +51,7 @@ where that decision belonged and did not yet exist -- it exists now.
 (Controller ruling B), so a `SKIPPED` (or `declared_only`) session is never
 handed to `archive_session` by the daemon's own automatic pass. That closes
 this asymmetry for the AUTOMATIC path specifically, and only that path:
-`wlpp archive` run by hand against a session directory still does not
+`wlxpp archive` run by hand against a session directory still does not
 consult `integrity` at all (`cli/main.py`'s `archive` dispatch resolves its
 key from the session's manifest, not from the `Ingestion` row), so a shape
 truncation this module cannot see can still reach `bulk_streams` that way.
@@ -59,7 +59,7 @@ So: a `time.dat` whose size disagrees with what the acquisition system
 declared for it -- 4-byte-aligned or not -- cannot reach `bulk_streams`
 through a session that was actually verified and archived automatically. It
 still can through one that opted out of verification and is archived by a
-human running `wlpp archive` directly.
+human running `wlxpp archive` directly.
 
 **The asymmetry with SpikeGLX is real, though, and worth naming rather than
 hiding behind the ingest backstop.** SpikeGLX's shape is checked against

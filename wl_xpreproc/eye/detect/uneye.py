@@ -176,7 +176,7 @@ OVERLAP_SAMPLES = 500
 def _unet(network):
     """The vendored `UNet` with `network`'s weights, in evaluation mode, loaded
     once per network: `DNN.predict` reloads them on every call."""
-    cached = getattr(network, "_wlpp_unet", None)
+    cached = getattr(network, "_wlxpp_unet", None)
     if cached is None:
         import torch
 
@@ -186,7 +186,7 @@ def _unet(network):
         cached = UNet(weights["c7.weight"].shape[0], network.ks, network.mp)
         cached.load_state_dict(weights)
         cached.eval()
-        network._wlpp_unet = cached
+        network._wlxpp_unet = cached
     return cached
 
 

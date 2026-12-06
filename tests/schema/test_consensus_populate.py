@@ -111,7 +111,7 @@ def daemon_module(dj_conn, prefix):
     own. It would buy nothing even if they did not: the suite's shared `t_`
     database already has those rows from two other modules' fixtures, which
     is exactly the condition that made finding H1 invisible. The proof is
-    `test_a_real_wlpp_daemon_pass_writes_agreement_rows_registering_nothing_itself`
+    `test_a_real_wlxpp_daemon_pass_writes_agreement_rows_registering_nothing_itself`
     below, in a virgin prefix in a virgin process.
     """
     from wl_xpreproc import daemon
@@ -987,7 +987,7 @@ print("PROBE " + json.dumps({
 """
 
 
-def test_a_real_wlpp_daemon_pass_writes_agreement_rows_registering_nothing_itself(
+def test_a_real_wlxpp_daemon_pass_writes_agreement_rows_registering_nothing_itself(
     dj_conn, tmp_path
 ):
     """Finding H1's shape, asked of this table specifically: does `wlxpp
@@ -1001,7 +1001,7 @@ def test_a_real_wlpp_daemon_pass_writes_agreement_rows_registering_nothing_itsel
     1. Nothing registers a SECOND `eye_detection` paramset, so every session
        has one detector and no pair exists. That is finding H1 exactly, one
        table further along, and it is not covered by
-       `test_a_real_wlpp_daemon_invocation_registers_the_detection_paramsets`
+       `test_a_real_wlxpp_daemon_invocation_registers_the_detection_paramsets`
        -- that one counts paramset rows, which is a necessary condition and
        not this one.
     2. `consensus.DetectorAgreement` is absent from `daemon._computed_tables()`

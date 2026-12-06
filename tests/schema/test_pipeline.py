@@ -58,8 +58,8 @@ def test_the_default_prefix_builds_the_schema_names_the_spec_names(monkeypatch):
 
     Every `activate()` interpolates `f"{prefix}lab"` with **no separator in the
     f-string**, so the prefix has to carry one. It did not until 2026-08-14 —
-    the default was `"wlxpp"`, which builds `wlpplab`, `wlppsubject`,
-    `wlppcore` and six more. Nothing on this branch could see it: the whole
+    the default was `"wlxpp"`, which builds `wlxpplab`, `wlxppsubject`,
+    `wlxppcore` and six more. Nothing on this branch could see it: the whole
     suite runs at `prefix="t_"`, which supplies its own separator, so the
     production default was never once exercised. The first `wlxpp daemon` in the
     lab would have created nine wrongly-named databases, and renaming a schema

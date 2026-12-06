@@ -134,6 +134,8 @@ def _trace(seed: int, start: tuple[float, float], steps, masked, samples: int = 
     return np.round(gaze, _DECIMALS), available
 
 
+# Every version's "about" names the package wl-preproc, as when it was published: the files are
+# never edited, and wl-xcon holds copies (the rename to wl-xpreproc, 2026-12-06, left them).
 def build_v1() -> dict:
     """v1: every input with what this code makes of it today."""
     traces = []
@@ -150,7 +152,7 @@ def build_v1() -> dict:
     return {
         "version": VERSION,
         "geometry": "per-axis",
-        "about": "wl-xpreproc's Engbert-Kliegl saccade detector as of v1: gaze in degrees per axis, velocity per axis "
+        "about": "wl-preproc's Engbert-Kliegl saccade detector as of v1: gaze in degrees per axis, velocity per axis "
                  "(velocity.py), the median scale and elliptic test (engbert_kliegl.py), an interval's size between "
                  "its first and last samples by hypot (measure.amplitude). Samples are evenly spaced at fs_hz from "
                  "t = 0. available: null where a detector may label, else the label the mask gave. A run is "
@@ -267,7 +269,7 @@ def build_v2(v1: dict, v1_sha256: str, companion: dict, companion_sha256: str) -
         "version": 2,
         "geometry": TRUE_ANGLE,
         "derived_from": {"v1.json": v1_sha256, "v1-thresholds.json": companion_sha256},
-        "about": "wl-xpreproc's Engbert-Kliegl saccade detector in true visual angle (design spec "
+        "about": "wl-preproc's Engbert-Kliegl saccade detector in true visual angle (design spec "
                  "2026-10-30-true-angle-saccades-design.md). Gaze is in degrees per axis; a position (x, y) is the "
                  "direction normalize(tan x, tan y, 1). available: null where a detector may label, else the label "
                  "the mask gave. velocity_deg_s: for each sample n, samples n-2..n+2 in the "
@@ -433,7 +435,7 @@ def build_v3(v2: dict, v2_sha256: str) -> dict:
         "version": 3,
         "geometry": TRUE_ANGLE,
         "derived_from": {"v2.json": v2_sha256},
-        "about": "wl-xpreproc's Engbert-Kliegl saccade detector in true visual angle, carrying a run across a short "
+        "about": "wl-preproc's Engbert-Kliegl saccade detector in true visual angle, carrying a run across a short "
                  "loss of data (design spec 2026-11-06-eye-lost-data-and-region-design.md): v2's traces, read from "
                  "v2.json, and six of its own, each v1's centre-horizontal step with a loss or a blink inside it, "
                  "at its take-off or at its landing. "
@@ -515,7 +517,7 @@ def build_v4(v3: dict, v3_sha256: str) -> dict:
         "version": 4,
         "geometry": TRUE_ANGLE,
         "derived_from": {"v3.json": v3_sha256},
-        "about": "wl-xpreproc's Engbert-Kliegl saccade detector in true visual angle, carrying a run across a short "
+        "about": "wl-preproc's Engbert-Kliegl saccade detector in true visual angle, carrying a run across a short "
                  "loss of data and joining to it a run that moves on from its landing (handoff "
                  "2026-11-19-two-eye-label.md): v3's traces, read from v3.json, and six of its own, each v1's "
                  "centre-horizontal step landing in a short loss and the eye moving on after it, at once or a "

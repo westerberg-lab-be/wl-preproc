@@ -1,4 +1,4 @@
-"""One wlpp process at a time builds, corrects, publishes and moves NWB files
+"""One wlxpp process at a time builds, corrects, publishes and moves NWB files
 (the final review of NWB publishing, M4).
 
 `daemon.run_once`'s own docstring says nothing enforces a single runner, and
@@ -23,7 +23,7 @@ from collections.abc import Iterator
 
 
 class Busy(Exception):
-    """Another wlpp process holds a stage's lock."""
+    """Another wlxpp process holds a stage's lock."""
 
 
 # Each lock's name in a message, and what is left to the process holding it.
@@ -33,7 +33,7 @@ _LOCKS = {"nwb": ("NWB", "the NWB stages are"), "listing": ("listing", "the list
 def lock_name(prefix: str, what: str = "nwb") -> str:
     """One lock per database prefix: a test suite's and a deployment's do
     not collide. MySQL allows 64 characters."""
-    return f"wlpp_{what}_{prefix}"[:64]
+    return f"wlxpp_{what}_{prefix}"[:64]
 
 
 @contextlib.contextmanager
@@ -45,7 +45,7 @@ def exclusive(prefix: str, what: str = "nwb") -> Iterator[None]:
     connection = dj.conn()
     name = lock_name(prefix, what)
     if connection.query("SELECT GET_LOCK(%s, 0)", args=(name,)).fetchone()[0] != 1:
-        raise Busy(f"another wlpp process holds the {label} lock {name}; {left} left to it")
+        raise Busy(f"another wlxpp process holds the {label} lock {name}; {left} left to it")
     try:
         yield
     finally:

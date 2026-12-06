@@ -53,9 +53,9 @@ detector registered, since one detector is zero pairs, and every detector's
 default, since `DetectionQuality` blends nothing while one is missing. That
 call reaches production through `daemon._PARAMSET_MODULES`, and
 `tests/schema/test_consensus_populate.py::
-test_a_real_wlpp_daemon_pass_writes_agreement_rows_registering_nothing_itself`
+test_a_real_wlxpp_daemon_pass_writes_agreement_rows_registering_nothing_itself`
 and `tests/schema/test_detection_quality_populate.py::
-test_a_real_wlpp_daemon_pass_writes_quality_rows_registering_nothing_itself`
+test_a_real_wlxpp_daemon_pass_writes_quality_rows_registering_nothing_itself`
 are what fail if it stops.
 """
 

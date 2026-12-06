@@ -587,7 +587,7 @@ print("PROBE " + json.dumps({"rows": len(rows), "traces": sorted({row["trace"] f
 """
 
 
-def test_a_real_wlpp_daemon_pass_writes_main_sequence_rows_registering_nothing_itself(dj_conn, tmp_path):
+def test_a_real_wlxpp_daemon_pass_writes_main_sequence_rows_registering_nothing_itself(dj_conn, tmp_path):
     """`wlxpp daemon`, the real entry point, against a prefix where nothing has
     ever registered a paramset: one row for each trace of each detector. It
     fails if the table is not a daemon stage, runs before the detections, or

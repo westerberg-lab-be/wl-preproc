@@ -442,7 +442,7 @@ def register_default_paramsets() -> dict[str, dict[str, int]]:
     fixtures, which is precisely why the gap was invisible; the end-to-end
     proof that production now closes it is
     `tests/schema/test_daemon.py::
-    test_a_real_wlpp_daemon_invocation_registers_the_detection_paramsets`,
+    test_a_real_wlxpp_daemon_invocation_registers_the_detection_paramsets`,
     which runs the real CLI against a virgin prefix in a subprocess rather
     than registering anything itself.
 

@@ -1313,7 +1313,7 @@ def test_a_leftover_annotated_after_its_move_is_left_for_a_person(activation, mo
 
 
 
-def test_a_second_wlpp_process_leaves_the_nwb_stages_alone(activation, daemon_module, prefix, slow_share,
+def test_a_second_wlxpp_process_leaves_the_nwb_stages_alone(activation, daemon_module, prefix, slow_share,
                                                             fast_share, tmp_path_factory, capsys):
     """The final review's M4. A daemon pass that outlives its cron interval,
     or `wlxpp nwb build` beside a pass, would publish, move and record the

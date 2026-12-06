@@ -824,7 +824,7 @@ print("PROBE " + json.dumps(counts))
 """
 
 
-def test_a_real_wlpp_daemon_invocation_registers_the_detection_paramsets(dj_conn):
+def test_a_real_wlxpp_daemon_invocation_registers_the_detection_paramsets(dj_conn):
     """Finding H1's own acceptance test: `wlxpp daemon`, the real CLI entry
     point, against a database where nothing has ever registered a paramset.
 

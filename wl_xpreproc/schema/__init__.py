@@ -4,7 +4,7 @@
 ``DEFAULT_PREFIX`` carries its own separator. Every ``activate()`` in this
 package interpolates it as ``f"{prefix}lab"``, ``f"{prefix}core"`` and so on —
 there is no separator in those f-strings — so a prefix without a trailing
-separator produces ``wlpplab``, not the ``wlxpp_lab`` design spec section 3
+separator produces ``wlxpplab``, not the ``wlxpp_lab`` design spec section 3
 names. That defect shipped and was invisible for the whole of 1c-1: the suite
 runs at ``prefix="t_"``, which carries its own separator, so the default was
 never exercised by anything. The first production ``wlxpp daemon`` would have

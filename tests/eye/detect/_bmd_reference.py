@@ -122,7 +122,7 @@ def binary(*, lambda0: float, lambda1: float, sigma0_cap: float = float("inf"),
     if include:
         flags.append(f"-I{include}")
     key = hashlib.sha1(repr((header, cpp, flags)).encode()).hexdigest()[:12]
-    build = root / "_wlpp_build" / key
+    build = root / "_wlxpp_build" / key
     exe = build / "bmd"
     if exe.exists():
         return exe

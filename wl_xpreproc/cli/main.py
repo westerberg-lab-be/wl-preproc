@@ -244,7 +244,7 @@ def main(argv: list[str] | None = None) -> int:
 
     daemon_p = subparsers.add_parser("daemon", help="run the populate daemon once")
     # DEFAULT_PREFIX, not a second literal: the prefix carries its own
-    # separator and a copy here is exactly how `wlpplab` would come back.
+    # separator and a copy here is exactly how `wlxpplab` would come back.
     daemon_p.add_argument("--prefix", default=DEFAULT_PREFIX)
     # All three OPTIONAL, unlike `archive_p`'s own `--nas-root`/`--host`/
     # `--share` below -- Controller ruling F. `archive_session` needs all
