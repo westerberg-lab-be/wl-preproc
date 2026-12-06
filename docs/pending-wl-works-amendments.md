@@ -1,11 +1,28 @@
 # Amendments to wl-works
 
-**Twenty-two are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30, one 2026-12-01, one 2026-12-02, two 2026-12-03.** The earlier two
+**Twenty-three are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30, one 2026-12-01, one 2026-12-02, two 2026-12-03, one 2026-12-05.** The earlier two
 batches are closed; their records are kept below, because
 [`specs/2026-08-12-wl-preproc-design.md`](superpowers/specs/2026-08-12-wl-preproc-design.md)
 §14 items 10–11 point at it and a reference that dead-ends teaches nothing.
 
 ---
+
+# OPEN — the demo marking: a demo says it is one, in the listing and in its NWB file
+
+**Added by the demo marking (2026-12-05).** Opened with
+[`specs/2026-12-05-demo-marking-design.md`](superpowers/specs/2026-12-05-demo-marking-design.md), which builds wl-xcon's
+XC-502 on the requester's ruling of 2026-11-14. **Shipped at that merge**, not before.
+
+- **What a demo is:** someone testing the chain end to end, with a mouse standing in for the eye, on the test monkey
+  `REFERENCE`. It is landed, timed and built like any session and never refused, and it is never an animal's data.
+- **`SessionEntry` gains `demo`.** It is null for a session that is not a demo; otherwise it is `{gaze, noise_deg,
+  stand_in_housings}`, each part null where wl-xcon's record could not be read for it. `session_listing.json` is
+  re-exported.
+- **A demo's NWB file** ends its session description with a sentence saying it is a wl-xcon demo and what stood in for
+  the eye.
+- **`GET /nwb`'s description gains `demo`**, the same object or null, added within version 3. It is absent from a
+  description written before. `nwb_description.json` is re-exported.
+- **We suggest** you show a demo as one wherever you list a session, so none is read as an animal's data.
 
 # OPEN — the ethics approval fields: each file states the ECD number and NTS identifier its request sent
 

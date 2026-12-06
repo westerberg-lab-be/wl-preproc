@@ -627,3 +627,24 @@ def test_a_rig_record_with_paradigms_writes_each_runs_paradigm_and_config():
                           for run in others)
     _recipe, plain = runs_of(RigRecordSpec())
     assert not any(run.new_form for run in plain.runs)
+
+
+def test_a_rig_record_of_a_demo_writes_the_demo_key():
+    """The demo marking: `RigRecordSpec.demo` writes wl-xcon's `demo` into
+    `config.json`, as its `Demo.as_record` does; without it, no key."""
+    import tempfile
+    from pathlib import Path
+
+    from wl_preproc.synth.peripherals import write_rig_runs
+    from wl_preproc.synth.recipe import RigRecordSpec, SessionRecipe
+
+    def config_of(rig):
+        recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "runs": True, "rig_record": rig.model_dump()})
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "xcon").mkdir()
+            write_rig_runs(Path(directory) / "xcon", recipe, build_timeline(recipe))
+            return json.loads((Path(directory) / "xcon" / "config.json").read_text())
+
+    assert config_of(RigRecordSpec(demo=True))["demo"] == {"gaze": "mouse", "noise_deg": 0.02,
+                                                           "stand_in_housings": True}
+    assert "demo" not in config_of(RigRecordSpec())

@@ -19,7 +19,10 @@ neither field: not recorded, which is not a problem. A record whose
 
 **The record is `config.json`.** A session without one was not run by wl-xcon,
 and has none, whatever else its `xcon/` folder holds.
-"""
+
+**A demo** (wl-xcon's XC-502): a `config.json` carrying `demo` is a demo, its
+`RigDemo` what stood in for the eye (design spec
+`2026-12-05-demo-marking-design.md`)."""
 
 from __future__ import annotations
 
@@ -84,6 +87,40 @@ class RigWarning:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class RigDemo:
+    """A demo session's record of what it is (wl-xcon's XC-502, its demo mode
+    section 3.7; design spec `2026-12-05-demo-marking-design.md`): what stood
+    in for the eye, the noise added to each of its samples in degrees, and
+    whether the field's light sensors' housings were stand-ins. Each is None
+    where it could not be read."""
+
+    gaze: str | None
+    noise_deg: float | None
+    stand_in_housings: bool | None
+
+
+def _demo(value: object, problems: list[str]) -> RigDemo:
+    """`config.json`'s `demo`: its presence alone marks a demo, so what it
+    holds can null a part, never unmark it."""
+    if not isinstance(value, dict):
+        problems.append(f"{CONFIG_NAME}: `demo` is not an object, so the session is a demo whose parts are not "
+                        "recorded")
+        return RigDemo(gaze=None, noise_deg=None, stand_in_housings=None)
+    gaze, noise, housings = value.get("gaze"), value.get("noise_deg"), value.get("stand_in_housings")
+    if gaze is not None and (not isinstance(gaze, str) or not gaze):
+        problems.append(f"{CONFIG_NAME}: `demo.gaze` is not non-empty text, so it is read as null")
+        gaze = None
+    if noise is not None and (isinstance(noise, bool) or not isinstance(noise, (int, float))
+                              or not math.isfinite(noise)):
+        problems.append(f"{CONFIG_NAME}: `demo.noise_deg` is not a finite number, so it is read as null")
+        noise = None
+    if housings is not None and not isinstance(housings, bool):
+        problems.append(f"{CONFIG_NAME}: `demo.stand_in_housings` is not true or false, so it is read as null")
+        housings = None
+    return RigDemo(gaze=gaze, noise_deg=None if noise is None else float(noise), stand_in_housings=housings)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class RigSession:
     kind: str | None
     calibration: RigCalibration | None
@@ -93,6 +130,8 @@ class RigSession:
     # it is kept but its problem.
     of_this_session: bool = True
     setup: RigSetup | None = None
+    # Present only for a demo (wl-xcon's XC-502).
+    demo: RigDemo | None = None
 
 
 def _text(value: object) -> str | None:
@@ -175,6 +214,7 @@ def read_rig_session(session_dir: Path, subject: str) -> RigSession | None:
         kind = None
     calibration = _calibration(config.get("calibration"), problems)
     setup = _setup(config.get("setup"), problems)
+    demo = _demo(config["demo"], problems) if "demo" in config else None
     warnings = []
     record = xcon / WARNINGS_NAME
     lines = record.read_text(encoding="utf-8").splitlines() if record.is_file() else []
@@ -191,4 +231,4 @@ def read_rig_session(session_dir: Path, subject: str) -> RigSession | None:
             continue
         warnings.append(_warning(row, number_of_line))
     return RigSession(kind=kind, calibration=calibration, warnings=tuple(warnings), problems=tuple(problems),
-                      setup=setup)
+                      setup=setup, demo=demo)

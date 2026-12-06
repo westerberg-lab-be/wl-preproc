@@ -1096,6 +1096,14 @@ def gather(activation_key: dict) -> Gathered:
     rig_record = _rig_record(session_key, {row["run_number"] for row in run_rows})
     if rig_record is not None:
         condition_notes += rig_record["change_notes"]
+    # A demo says it is one, at the end of its description (the demo marking).
+    demo = next(({"gaze": row["gaze"], "noise_deg": row["noise_deg"],
+                  "stand_in_housings": None if row["stand_in_housings"] is None else bool(row["stand_in_housings"])}
+                 for row in (core.SessionDemo & session_key).to_dicts()), None)
+    if demo is not None:
+        from wl_preproc.nwb.describe import demo_sentence
+
+        description += " " + demo_sentence(demo)
     return Gathered(
         session={
             "identifier": identifier_for(key, session_id),
@@ -1110,6 +1118,7 @@ def gather(activation_key: dict) -> Gathered:
             "description": description,
             "reference_time": clock["reference_time"],
             "experimenter": requested_by or None,
+            "demo": demo,
             "ethics_approval": ethics_approval,
             "nts_identifier": nts_identifier,
             "subject": _subject(key["subject"]),

@@ -731,7 +731,11 @@ Authorization: Bearer <token>
     reads unchanged. **Within version 3, since 2026-12-03** (design spec
     `2026-12-03-ethics-approval-design.md`): the `identity`'s `ethics_approval` and `nts_identifier`, what the
     file's `protocol` states, as its request sent them: null where not sent, and absent from a description
-    written before 2026-12-03, which reads as null. The exported schema refuses fields and
+    written before 2026-12-03, which reads as null. **Within version 3, since 2026-12-05** (design spec
+    `2026-12-05-demo-marking-design.md`): `demo`, as `GET /sessions` lists it, null for a session that is
+    not a demo and absent from a description written before; a demo's file also ends its session
+    description with a sentence saying it is a wl-xcon demo, not an animal's data, and what stood in for the
+    eye. The exported schema refuses fields and
     values it does not know, so a copy validated against must take these. Read `schema_version`,
     and ignore fields you do not know.
 
@@ -1035,6 +1039,13 @@ Authorization: Bearer <token>
     box), never the token or its issuer. A session wl-xcon did not run, one whose record predates
     its engine build B, and one read before this host carried them (2026-10-14) list null, null and
     `[]` alike;
+  - `demo`, **since 2026-12-05** (design spec `2026-12-05-demo-marking-design.md`; wl-xcon's XC-502):
+    null for a session that is not a demo. A demo is someone testing the chain end to end with a mouse
+    standing in for the eye, on the test monkey `REFERENCE`. It is landed, timed and built like any
+    session, never refused, and it is never an animal's data. Its `demo` is `gaze` (what stood in for
+    the eye, `mouse`), `noise_deg` (the noise added to each of its samples, in degrees) and
+    `stand_in_housings` (whether the light sensors' housings were stand-ins). Each part is null where
+    wl-xcon's `config.json` could not be read for it, and that is flagged as a `rig_record_problem`;
   - `training_records`, how many of wl-xcon's training records the session has (design spec
     `2026-10-18-training-records-and-backup-clock-design.md` §3.4): its `parameter_changes`, and of
     its console controls its `pauses` (a person's) and `manual_rewards`, and `system_pauses`, the

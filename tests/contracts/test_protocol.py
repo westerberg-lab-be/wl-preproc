@@ -750,3 +750,13 @@ def test_a_bundle_takes_an_ethics_approval_and_an_nts_identifier():
         for bad in ("", "  ", "x" * 65):
             with pytest.raises(ValidationError):
                 MetadataBundle.model_validate(_bundle(**{name: bad}))
+
+
+def test_a_listed_session_takes_its_demo():
+    """The demo marking: `SessionEntry.demo`, null by default."""
+    from wl_preproc.contracts.protocol import ListedDemo, SessionEntry
+
+    assert SessionEntry.model_fields["demo"].default is None
+    assert ListedDemo.model_validate({"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}).gaze == "mouse"
+    with pytest.raises(ValidationError):
+        ListedDemo.model_validate({"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True, "eye": "left"})

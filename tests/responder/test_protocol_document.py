@@ -19,7 +19,8 @@ def _section(heading: str) -> str:
 
 
 def test_every_field_a_listed_session_carries_is_named_in_the_protocol():
-    from wl_preproc.contracts.protocol import (ListedActor, ListedCalibration, ListedMontage, ListedMontageProbe,
+    from wl_preproc.contracts.protocol import (ListedActor, ListedCalibration, ListedDemo, ListedMontage,
+                                               ListedMontageProbe,
                                                ListedReopen, ListedRetiredGroup, ListedRetiredMontage,
                                                ListedRun, ListedSharedGroup, ListedTrainingRecords, ListedWarning,
                                                SessionEntry)
@@ -28,7 +29,7 @@ def test_every_field_a_listed_session_carries_is_named_in_the_protocol():
     missing = sorted(f"{model.__name__}.{name}"
                      for model in (SessionEntry, ListedRun, ListedWarning, ListedCalibration, ListedActor,
                                    ListedTrainingRecords, ListedMontage, ListedMontageProbe, ListedSharedGroup,
-                                   ListedRetiredMontage, ListedRetiredGroup, ListedReopen)
+                                   ListedRetiredMontage, ListedRetiredGroup, ListedReopen, ListedDemo)
                      for name in model.model_fields if f"`{name}`" not in section)
     assert missing == []
 
@@ -115,3 +116,9 @@ def test_the_descriptions_ethics_fields_are_named_in_the_protocol():
     gains two fields within version 3, and the section says so."""
     section = _section("`GET /nwb`")
     assert "`ethics_approval`" in section and "`nts_identifier`" in section
+
+
+def test_the_demo_is_named_in_both_sections():
+    """The demo marking: `GET /sessions` lists `demo`, and `GET /nwb`'s
+    description carries it within version 3."""
+    assert "`demo`" in _section("`GET /nwb`") and "`stand_in_housings`" in _section("`GET /sessions`")
