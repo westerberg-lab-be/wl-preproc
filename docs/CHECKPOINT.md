@@ -1,16 +1,26 @@
 # Where this build actually is
 
-**Last updated 2026-12-05**, describing `main` at `c44e0a7`: the merge of `feat/ethics-approval`, each NWB file states
-the ECD number and NTS identifier its request sent (`handoffs/2026-12-03-ethics-approval.md`). CI read off `c44e0a7` is
-green on both interpreters, 3931 passed on each with 39 skipped and 1 xfailed (`gh run view 47414307380`).
-- **The ethics approval fields:**
+**Last updated 2026-12-06**, describing `main` at `f1c1cf8`: the merge of `feat/demo-marking`, a demo says it is one in
+everything published from it (wl-xcon's XC-502; `handoffs/2026-12-05-demo-marking.md`). CI read off `f1c1cf8` is green on
+both interpreters, 3948 passed on each with 39 skipped and 1 xfailed (`gh run view 47624738586`).
+- **The demo marking:**
+  - `config.json`'s `demo` marks a demo by its presence. It is stored in `core.SessionDemo`, listed as
+    `SessionEntry.demo`, and named in `GET /nwb`'s description. A demo's file ends its session description with a
+    sentence saying it is a wl-xcon demo, not an animal's data, and what stood in for the eye. A demo is processed as
+    any session, never refused.
+  - The full suite with every reference set passed 3982 on each interpreter at `7b1ffa4`, but for
+    `test_land_without`'s known `LATER` flake.
+- **Next:**
+  - lab time, part 4a (on `feat/lab-time`, with the requester's ruling that an unplaceable device holds the session
+    at D);
+  - automatic reclamation (on `feat/auto-reclaim`);
+  - then the rename to **wl-xpreproc**, decided 2026-12-06 and coordinated with wl-orchestrator;
+  - wl-xcon's drawings revision when it merges.
+- **The ethics approval fields (`c44e0a7`, CI green, run 47414307380, 3931 on each):**
   - wl.works' request may send `ethics_approval` (the ECD number) and `nts_identifier`, each 1 to 64 characters. Each
     file states its own request's as its `protocol` (`ECD <a>; NTS <b>`, only the parts sent), and `GET /nwb`'s
     `identity` echoes both. Correcting a written file waits for wl.works' 20b-1c.
   - The full suite with every reference set passed 3967 on each interpreter at `e7c52af`.
-- **Next:** the demo marking (XC-502, b8); wl-xcon's drawings revision when it merges; lab time once wl-xcon writes its
-  words and clock files; the gaze-calibration code and a real paradigm-build `runs.jsonl` when wl-xcon's paradigms build
-  ends. Automatic reclamation stays queued.
 - **Paradigms (`7051ea2`, CI green, run 47196144448, 3922 on each):**
   - `TaskTypeCode` 1-7 are retired (the PI's ruling, wl-xcon's paradigm design answer 5b): a code is wl-xtasks'
     (100-255) or 0, named by the rig's record, never here. A whole calibration block is one carrying the
