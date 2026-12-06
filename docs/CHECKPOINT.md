@@ -1,8 +1,11 @@
 # Where this build actually is
 
-**Last updated 2026-12-06**, describing `main` at `d0c19d1`: the merge of `feat/lab-time`, lab time, part 4a. The rig's
-own clock keeps a session that neither the sync box nor the NI recorded (`handoffs/2026-12-05-lab-time.md`). CI read off
-`d0c19d1` is green (`gh run view 47641881001`).
+**Last updated 2026-12-06**, describing `main` at `d0cb211`: the merge of `feat/auto-reclaim`. `wlpp daemon --auto-reclaim`
+frees a session's scratch copy once every reclamation condition clears unforced and its canonicals have been published
+7 days, at most 5 a pass, through `free_session`, recorded as the daemon's (`handoffs/2026-12-06-auto-reclaim.md`).
+CI read off `d0cb211` is green (`gh run view 47669299553`). The full suite with every reference set passed 4001 on each
+interpreter, its one failure fixed in `bc6755c`.
+- **Earlier on 2026-12-06, `d0c19d1`, lab time, part 4a:** see below.
 - **Lab time, part 4a:**
   - A session with no NI recording, or whose SpikeGLX landed without one, and no sync box, is timed by the rig's
     host-clock lines: t = 0 at process 0's `opened`, resumed processes joined, stretches split at losses, tier L.
@@ -18,8 +21,7 @@ own clock keeps a session that neither the sync box nor the NI recorded (`handof
   - The full suite with every reference set passed 3982 on each interpreter at `7b1ffa4`, but for
     `test_land_without`'s known `LATER` flake.
 - **Next:**
-  - automatic reclamation (on `feat/auto-reclaim`);
-  - then the rename to **wl-xpreproc**, decided 2026-12-06 and coordinated with wl-orchestrator;
+  - the rename to **wl-xpreproc**, decided 2026-12-06 and coordinated with wl-orchestrator;
   - wl-xcon's drawings revision when it merges.
 - **The ethics approval fields (`c44e0a7`, CI green, run 47414307380, 3931 on each):**
   - wl.works' request may send `ethics_approval` (the ECD number) and `nts_identifier`, each 1 to 64 characters. Each

@@ -167,10 +167,12 @@ status:
     everything published from it (f1c1cf8; docs/handoffs/2026-12-05-demo-marking.md).
     The rig's own clock keeps a session neither the sync box nor the NI
     recorded: lab time, part 4a (d0c19d1; docs/handoffs/2026-12-05-lab-time.md).
-    Next, automatic reclamation (built, awaiting merge); then the rename to
-    wl-xpreproc (decided 2026-12-06).
+    The daemon frees a session's scratch copy once it is safe, opt-in
+    (d0cb211; docs/handoffs/2026-12-06-auto-reclaim.md). Next, the rename to
+    wl-xpreproc (decided 2026-12-06, on feat/rename-xpreproc).
     Fine-tuning U'n'Eye waits for hand-labelled lab data.
-    Done: lab time, part 4a (d0c19d1). Before it,
+    Done: automatic reclamation (d0cb211). Before it,
+    lab time, part 4a (d0c19d1). Before it,
     the demo marking (f1c1cf8). Before it,
     the ethics approval fields (c44e0a7). Before it,
     paradigms (7051ea2). Before it,
@@ -371,8 +373,9 @@ status:
   # Was `7051ea2` until the ethics approval merge `c44e0a7` on 2026-12-03.
   # Was `c44e0a7` until the demo marking's merge `f1c1cf8` on 2026-12-06.
   # Was `f1c1cf8` until lab time's merge `d0c19d1` on 2026-12-06.
+  # Was `d0c19d1` until automatic reclamation's merge `d0cb211` on 2026-12-06.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "d0c19d1"
+  describes: "d0cb211"
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and
