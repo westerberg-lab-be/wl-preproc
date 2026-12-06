@@ -165,10 +165,13 @@ status:
     number and NTS identifier its request sent (c44e0a7;
     docs/handoffs/2026-12-03-ethics-approval.md). A demo says it is one in
     everything published from it (f1c1cf8; docs/handoffs/2026-12-05-demo-marking.md).
-    Next, lab time, part 4a, and automatic reclamation (both built, awaiting
-    merge); then the rename to wl-xpreproc (decided 2026-12-06).
+    The rig's own clock keeps a session neither the sync box nor the NI
+    recorded: lab time, part 4a (d0c19d1; docs/handoffs/2026-12-05-lab-time.md).
+    Next, automatic reclamation (built, awaiting merge); then the rename to
+    wl-xpreproc (decided 2026-12-06).
     Fine-tuning U'n'Eye waits for hand-labelled lab data.
-    Done: the demo marking (f1c1cf8). Before it,
+    Done: lab time, part 4a (d0c19d1). Before it,
+    the demo marking (f1c1cf8). Before it,
     the ethics approval fields (c44e0a7). Before it,
     paradigms (7051ea2). Before it,
     the older minors (b0d0c40). Before it,
@@ -367,8 +370,9 @@ status:
   # Was `b0d0c40` until the paradigms merge `7051ea2` on 2026-12-03.
   # Was `7051ea2` until the ethics approval merge `c44e0a7` on 2026-12-03.
   # Was `c44e0a7` until the demo marking's merge `f1c1cf8` on 2026-12-06.
+  # Was `f1c1cf8` until lab time's merge `d0c19d1` on 2026-12-06.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "f1c1cf8"
+  describes: "d0c19d1"
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and

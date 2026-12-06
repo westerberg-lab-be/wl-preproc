@@ -1,8 +1,15 @@
 # Where this build actually is
 
-**Last updated 2026-12-06**, describing `main` at `f1c1cf8`: the merge of `feat/demo-marking`, a demo says it is one in
-everything published from it (wl-xcon's XC-502; `handoffs/2026-12-05-demo-marking.md`). CI read off `f1c1cf8` is green on
-both interpreters, 3948 passed on each with 39 skipped and 1 xfailed (`gh run view 47624738586`).
+**Last updated 2026-12-06**, describing `main` at `d0c19d1`: the merge of `feat/lab-time`, lab time, part 4a. The rig's
+own clock keeps a session that neither the sync box nor the NI recorded (`handoffs/2026-12-05-lab-time.md`). CI read off
+`d0c19d1` is green (`gh run view 47641881001`).
+- **Lab time, part 4a:**
+  - A session with no NI recording, or whose SpikeGLX landed without one, and no sync box, is timed by the rig's
+    host-clock lines: t = 0 at process 0's `opened`, resumed processes joined, stretches split at losses, tier L.
+  - A session holding any device lab time cannot yet place (an eye tracker, a camera) stays at tier D until part 4c,
+    the requester's ruling of 2026-12-06 (amendment 100), and its clock's reason says so first.
+  - wl-xcon's real lab-time sessions are fixtures (`tests/fixtures/xcon_lab_time/`).
+- **Earlier on 2026-12-06, `f1c1cf8`:** the demo marking (CI green, 3948 on each interpreter).
 - **The demo marking:**
   - `config.json`'s `demo` marks a demo by its presence. It is stored in `core.SessionDemo`, listed as
     `SessionEntry.demo`, and named in `GET /nwb`'s description. A demo's file ends its session description with a
@@ -11,8 +18,6 @@ both interpreters, 3948 passed on each with 39 skipped and 1 xfailed (`gh run vi
   - The full suite with every reference set passed 3982 on each interpreter at `7b1ffa4`, but for
     `test_land_without`'s known `LATER` flake.
 - **Next:**
-  - lab time, part 4a (on `feat/lab-time`, with the requester's ruling that an unplaceable device holds the session
-    at D);
   - automatic reclamation (on `feat/auto-reclaim`);
   - then the rename to **wl-xpreproc**, decided 2026-12-06 and coordinated with wl-orchestrator;
   - wl-xcon's drawings revision when it merges.
