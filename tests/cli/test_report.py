@@ -1056,3 +1056,16 @@ def test_the_report_says_which_yaml_loader_parses_camera_sidecars(scanned, monke
     root, prefix = scanned("yaml1")
     section = _section(build_report(root, prefix=prefix), "Disk")
     assert section.count("Camera sidecars are parsed with ") == 1
+
+
+def test_the_report_names_automatic_reclamation(scanned):
+    """The final review's I4 (design spec `2026-12-06-auto-reclaim-design.md`
+    goal 5): the daily report carries both automatic-reclamation sections,
+    with "- none" where empty, and what is due but not freed."""
+    from wl_preproc.cli.report import build_report
+
+    root, prefix = scanned("rptauto1")
+    body = build_report(root, prefix=prefix)
+    for heading in ("## Freed automatically (24 h) —", "## Waiting on the grace before automatic freeing —",
+                    "## Due for automatic freeing, not freed —"):
+        assert heading in body, body

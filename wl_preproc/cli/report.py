@@ -1760,6 +1760,23 @@ def _restart_line(row: dict) -> str:
     return head + "logged no barcode, so nothing in it is timed"
 
 
+def _auto_reclaim_lines(at: datetime.datetime, *, prefix: str = DEFAULT_PREFIX) -> list[str]:
+    """Automatic reclamation's sections (design spec
+    `2026-12-06-auto-reclaim-design.md` goal 5): what the daemon freed in the
+    last day, what waits on its grace, with the day each becomes free, and
+    what is due but was not freed, with its latest refusal."""
+    from wl_preproc.archive.auto_reclaim import due, report_lines, waiting
+    from wl_preproc.ingest import landing
+    from wl_preproc.schema import archive
+
+    archive.activate(prefix=prefix)
+    since = landing.to_naive_utc(at - datetime.timedelta(hours=24))
+    freed = (archive.ScratchReclamation & {"freed_by": "daemon"}
+             & f"reclaimed_at > '{since:%Y-%m-%d %H:%M:%S}'").to_dicts(order_by="reclaimed_at")
+    now = landing.to_naive_utc(at)
+    return report_lines(freed, waiting(now, prefix=prefix), due(now, prefix=prefix))
+
+
 def build_report(
     root: Path,
     prefix: str = DEFAULT_PREFIX,
@@ -1921,6 +1938,9 @@ def build_report(
             "are not counted above -- nothing on scratch is checked into this list "
             "until `wlpp archive` runs on it._"
         ]
+    # Automatic reclamation's sections follow the blocked list and its note
+    # (design spec `2026-12-06-auto-reclaim-design.md` goal 5).
+    lines += [""] + _auto_reclaim_lines(at, prefix=prefix)
 
     # Design spec section 3.2: "somebody has to tell the rig it is safe" --
     # the rig holds its own copy until THIS line says the archive verified,

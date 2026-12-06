@@ -611,17 +611,14 @@ def test_a_commit_failing_after_the_rename_puts_the_session_back(landed, prefix,
     _untouched(session_dir, key, before)
 
 
-def test_the_daemon_never_frees_a_session():
-    """Ruling 1: a person frees scratch, for now. A source scan in the shape
-    of `tests/schema/test_guardrails.py`'s own, because the rule is about
-    what the daemon's code must never contain.
-
-    The daemon may import exactly one name from `archive/scratch.py`:
-    `currently_freed`, the read-only lookup it uses to SKIP freed sessions
-    (the requester's decision of 2026-09-26). Anything else from that module
-    -- above all `free_session` -- would be the daemon reaching for deletion.
-    This used to forbid the module outright, which was right until the daemon
-    had a reason to read from it."""
+def test_the_daemon_frees_only_through_automatic_reclamation():
+    """Ruling 1 was that a person frees scratch; the requester's ruling of
+    2026-11-21 (automatic reclamation, design spec
+    `2026-12-06-auto-reclaim-design.md`) lets the daemon free what is safe,
+    opt-in. A source scan: the daemon names neither `free_session` nor
+    `archive.scratch` beyond `currently_freed`, and reaches freeing only
+    through `archive.auto_reclaim`, only under `--auto-reclaim` with a NAS
+    root (the final review's I3)."""
     import re
 
     import wl_preproc.daemon as daemon
@@ -630,7 +627,10 @@ def test_the_daemon_never_frees_a_session():
     assert "free_session" not in source
     imported = re.findall(r"from wl_preproc\.archive\.scratch import ([^\n]+)", source)
     assert imported == ["currently_freed"], imported
-    assert "archive.scratch." not in source  # no attribute access around the import
+    assert "archive.scratch." not in source
+    assert re.findall(r"from wl_preproc\.archive\.auto_reclaim import ([^\n]+)", source) == [
+        "auto_reclaim as free_eligible"]
+    assert "if enabled and nas_root is not None:" in source
 
 
 # -- wlpp rehydrate ------------------------------------------------------------
@@ -1200,3 +1200,67 @@ def test_two_sessions_recorded_at_one_path_are_named_and_chosen_by_subject(
         assert _files(first_dir) == first_files
     finally:
         (pipeline.Session & {"subject": "rhambB"}).delete(prompt=False)
+
+
+# -- Automatic reclamation, end to end (design spec `2026-12-06-auto-reclaim-design.md`) ----
+
+
+def _published_canonical(key, prefix, *, days_ago: float):
+    """A canonical over the session's one montage, its NWB written and last
+    published `days_ago` days before now, naive UTC as stored."""
+    import datetime
+
+    from wl_preproc.nwb.publish import record_change
+    from wl_preproc.schema import core, request
+    from wl_preproc.schema import nwb as nwb_schema
+
+    request.activate(prefix=prefix)
+    nwb_schema.activate(prefix=prefix)
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    core.Montage.insert1({**key, "montage_id": 1, "start_s": 0.0, "end_s": 10.0}, skip_duplicates=True)
+    activation = {**key, "montage_id": 1, "activation_id": 0}
+    request.Request.insert1({"idempotency_key": f"{key['subject']}-auto", "task_type": "neural",
+                             "origin": "wl_works", "payload": {}, "requested_at": now})
+    request.Activation.insert1({**activation, "role": "canonical", "request_key": f"{key['subject']}-auto",
+                                "created_at": now})
+    nwb_schema.NwbFile.insert1({**activation, "status": "written", "built_at": now})
+    seq = record_change(activation, "published", {"tier": "slow", "host": "vault", "share": "cold",
+                                                  "path": f"nwb/{key['subject']}.nwb", "n_bytes": 1})
+    nwb_schema.NwbChange.update1({"change_seq": seq, "changed_at": now - datetime.timedelta(days=days_ago)})
+
+
+def test_the_daemon_frees_an_eligible_session_end_to_end(landed, prefix):
+    """The final review's C1: through the real `free_session`, with the
+    share root as a person's `wlpp reclaim` gives it, an archived, timed,
+    unforced session published 8 days ago is freed, its directory gone and
+    its row the daemon's."""
+    from wl_preproc.archive.auto_reclaim import auto_reclaim
+    from wl_preproc.schema import archive
+
+    session_dir, key = landed("arend1")
+    nas_root = _archive(session_dir, prefix)
+    _timing(key, prefix, tier="A")
+    _published_canonical(key, prefix, days_ago=8)
+    freed, errors = auto_reclaim(nas_root, prefix=prefix)
+    assert errors == [] and [row["subject"] for row in freed] == ["arend1"]
+    assert not session_dir.exists()
+    assert (archive.ScratchReclamation & key).fetch1("freed_by") == "daemon"
+
+
+def test_a_session_rehydrated_waits_its_grace_again(landed, prefix):
+    """The final review's I2: a session a person restored is not freed again
+    until a grace has passed since its rehydration."""
+    from wl_preproc.archive.auto_reclaim import eligible
+
+    import datetime
+
+    session_dir, key = landed("arend2")
+    nas_root = _archive(session_dir, prefix)
+    _timing(key, prefix, tier="A")
+    _published_canonical(key, prefix, days_ago=30)
+    assert _reclaim(session_dir, nas_root, prefix) == 0
+    assert _rehydrate(session_dir, nas_root, prefix) == 0
+    now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    assert key["subject"] not in [k["subject"] for k in eligible(now, prefix=prefix)]
+    later = now + datetime.timedelta(days=8)
+    assert key["subject"] in [k["subject"] for k in eligible(later, prefix=prefix)]

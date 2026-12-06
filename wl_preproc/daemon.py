@@ -980,6 +980,22 @@ def _archive_stage(
     return archived, errors
 
 
+def _auto_reclaim_stage(nas_root: Path | None, *, enabled: bool, prefix: str) -> tuple[int | None, list[str]]:
+    """Automatic reclamation (design spec `2026-12-06-auto-reclaim-design.md`):
+    off unless asked, and only with the NAS whose proof it frees from. Returns
+    how many were freed (None when off) and its error lines; a failure is an
+    error line, never an exception out of the pass, as every stage here."""
+    if enabled and nas_root is not None:
+        from wl_preproc.archive.auto_reclaim import auto_reclaim as free_eligible
+
+        try:
+            freed_now, reclaim_errors = free_eligible(nas_root, prefix=prefix)
+        except Exception as error:  # noqa: BLE001 -- a failing stage must not stop the others
+            return 0, [f"auto-reclaim: {type(error).__name__}: {error}"]
+        return len(freed_now), reclaim_errors
+    return None, []
+
+
 def run_once(
     prefix: str = DEFAULT_PREFIX,
     nas_root: Path | None = None,
@@ -988,6 +1004,7 @@ def run_once(
     nwb_root: Path | None = None,
     nwb_slow=None,
     nwb_fast=None,
+    auto_reclaim: bool = False,
 ) -> dict:
     """One pass of the runner. Returns what it did, for the daily report.
 
@@ -1230,6 +1247,9 @@ def run_once(
         )
         errors.extend(archive_errors)
 
+    auto_reclaimed, reclaim_errors = _auto_reclaim_stage(nas_root, enabled=auto_reclaim, prefix=prefix)
+    errors.extend(reclaim_errors)
+
     return {
         "populated": populated,
         "errors": errors,
@@ -1239,6 +1259,8 @@ def run_once(
         "nwb_published": nwb_published,
         "nwb_moved": nwb_moved,
         "nwb_corrected": nwb_corrected,
+        # Sessions freed by `--auto-reclaim` this pass; None when it is off.
+        "auto_reclaimed": auto_reclaimed,
         # How many sessions were freed, and so skipped, when the pass began --
         # a count, so a skip never reads as an all-clear.
         "freed_skipped": freed_skipped,

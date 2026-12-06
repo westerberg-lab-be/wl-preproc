@@ -1160,7 +1160,12 @@ session already stored. `wlpp nwb build` takes no zone at all: it reads the stor
       (timebase.ClockReference & {'subject': '<subject>', 'session_datetime': '<session_datetime>'}).delete_quick()"
     wlpp daemon --nidq-timezone America/New_York …
 
-A session whose scratch copy was freed is skipped by the daemon, so rehydrate it first with
+**Since 2026-12-06 the daemon can free a session's scratch copy itself** (`wlpp daemon --auto-reclaim`, design spec
+`2026-12-06-auto-reclaim-design.md`). It is off unless asked, and needs `--nas-root`. It frees
+at most five sessions a pass, each only where every reclamation condition passes unforced (no hold, not tier D) and
+every current montage's canonical has been published for seven days, the longest-published first, through the same
+checks `wlpp reclaim` makes; each is recorded as freed by the daemon. The daily report lists what it freed and what
+waits on its grace. A session whose scratch copy was freed is skipped by the daemon, so rehydrate it first with
 `wlpp rehydrate --session <session folder> --nas-root <mount>`, then delete the row and run the pass.
 
 Until that pass, the session lists `t0_datetime` and `t0_source` as null and its NWB files wait.
