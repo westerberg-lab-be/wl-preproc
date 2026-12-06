@@ -1429,3 +1429,69 @@ all, with their costs.
       decoded none, and 3b-3, unchanged, makes the eye tracker `unfittable` with `time_source` `none`, its file
       `unfitted_system` (66, decision 2), as `copy_noise` and `copy_flat` show. Cost if wrong: none; the outcome
       table's "absent: 3b-3 unchanged" governs.
+
+## Amendments, 2026-12-05, made while building part 4a, lab time
+
+*Built on `feat/lab-time` (plan `superpowers/plans/2026-12-05-lab-time.md`) on wl-xcon's files as merged at its
+`7c0845b6`, whose meanings the requester accepted as final on 2026-12-05. Built while the requester was away, ahead
+of wl-xcon's drawings revision (not yet merged): its merge is the requester's choice.*
+
+87. **Part 4 is split.**
+    - **4a, built here:** the rig's own clock keeps a session, through its timed event log and clock pairs.
+    - **4b:** the cross-check against a sync box that recorded part of a lab-time session (amendment 24's partial
+      case).
+    - **4c:** other computers' devices by host stamps (amendment 23), waiting on the camera fallback's shape.
+88. **Until 4b, a partial sync box is D.** A lab-time session whose sync box recorded any part is timed by lab time
+    and is tier D, and its clock's reason says the cross-check is part 4b. It is never claimed to agree unchecked.
+89. **Joining a resumed process.**
+    - **The fit:** each process's `open`, `pair` and `close` rows give a least-squares line from its anchored clock
+      to the host's (`timebase/labtime.py`), and an instant goes through it and process 0's inverse.
+    - **The limit:** a line whose largest residual passes `LAB_FIT_LIMIT_S` = 0.010 s (an engineering default:
+      lab time serves behaviour to milliseconds, amendment 20) gives that process no map. Its words are not placed,
+      and the session is D.
+90. **Every loss is D.** That is an overflow row, a gap in `n`, or a process with no map, as a sync box's lost words
+    in a measured run are. A killed process (an `open` with no `close`) is said; it loses at most its last trial's
+    words, with no trace in `n`.
+91. **Rule 3's reason.** It is "lab time: the sync box …, and …; the rig's timed event log keeps time". Where rule 3
+    does not apply, the refusal ends "and lab time needs the rig's xcon/words.jsonl, xcon/clock.jsonl and
+    config.json", short so a recorded refusal keeps it within its column.
+92. **Amendment 27, corrected, as wl-xcon asked.**
+    - The open is the `session opened` row's `now` (and `was`); the row has no `at`.
+    - A resumed process does write a row, `session resumed`.
+    - Lab time reads neither: `clock.jsonl`'s `open` row carries `opened`, the same reading.
+93. **What part 4a publishes.**
+    - **Tier and listing:** tier `L`; the listing's `clock` `lab` and `t0_source` `lab_time` or `rig_clock`.
+    - **The NWB file:** `processing/timebase` texts for lab time, `quality.clock` `lab` and `reference_source`
+      `lab_time`.
+    - **Systems:** no system is placed on lab time; each is left out and named (§6.4).
+94. **Rule 3 is for a session no NI recorded** (the final review's C1, amendment 21's own words). Only "there is no NI
+    recording" and "SpikeGLX was landed without" go on to rule 3. An NI that recorded but does not hold every run, or
+    cannot be read, stays a refusal for a person ("lab time does not time a session an NI recorded"): lab time never
+    times neural data (amendment 20).
+95. **No system is placed on lab time, and none fails it** (the final review's C2). `core.Segment.make` writes each of
+    a system's files as rejected, `not_on_lab_time`, without reading the sync box's log. The session's tier is
+    unchanged by them.
+96. **A short process's step** (the final review's I1). A process with only two clock rows (open and close, less
+    than a pair's minute apart) always fits exactly, so its line's rate is bounded too: past `LAB_RATE_LIMIT_PPM`
+    = 1000 it has no map, as amendment 18's rig clock drift limit.
+97. **Lab time's problems are said** (the final review's I2). Each loss, unjoined process, torn line and killed
+    process is a `core.RunRecordProblem`, which the listing flags, first so the cap keeps them.
+98. **Two questions for the requester**, recorded here, not ruled:
+    - **A resumed session's training records** (amendment 22: "joined through their maps"): `core.RigClock` still
+      fits one line across processes, so a resumed process's changes and controls timed through the fit stay
+      untimed. This is deferred to 4b.
+    - **Every device left out, the session tier L.** Amendment 51 ruled, for the NI, that a device with no way onto
+      the clock makes the session D until a later part places it. Under lab time before 4c, the eye tracker and the
+      cameras have no way on, and are left out while the session publishes as L. Built as amendment 23 and §6.4
+      read; the requester may prefer D until 4c.
+99. **wl-xcon's own sessions are the reference fixtures** (`tests/fixtures/xcon_lab_time/`). There are two real,
+    closed pop-out sessions from its paradigms branch at `f9be72dd`, sent 2026-12-05: a Mac (source `none`) and
+    wh-dws0 (chrony, synchronised). Each is timed whole, with its five trials. They are scrubbed of a person (the
+    typed name and home paths), every word and clock row kept. Its first, unclosed sample also showed that a folder
+    can be copied while its session is still open, so a missing `close` row is said as "killed, or its session is
+    not yet closed".
+100. **The requester's ruling of 2026-12-06, answering amendment 98's second question: a device lab time cannot place
+    holds the session at tier D** until part 4c places it, as amendment 51 ruled for the NI. A lab-time session with
+    a recording in any system's folder but the sync box's is D, and its clock's reason says so first ("tier D until
+    part 4c places its devices (…) on lab time"). Its files are still left out and named (`not_on_lab_time`). L is
+    for now a session of the rig's records alone.

@@ -82,7 +82,7 @@ _BY_THE_NIS_BARCODES = frozenset({"syncbox", "ohdpi", "bcam"})
 # fill it: an unread constant whose name asserts "pending" is the same false
 # claim in a second place. What it held, and which phase ended the wait, is
 # recorded on the column itself.
-_TIER_ENUM = "enum('A','B','C','D','N')"
+_TIER_ENUM = "enum('A','B','C','D','N','L')"
 
 # Whether this system's clock was actually fitted, and if not, why not. Every
 # (system, session) gets exactly one row, including the ones that could not be
@@ -192,8 +192,8 @@ class SessionClock(dj.Imported):
     def make_insert(self, key: dict, choice, reason: str | None, inputs: str) -> None:
         """The clock, its refusal cleared; or, where none can time it, its
         refusal recorded in place of any earlier one, and nothing here: the
-        session is asked again on the next pass, so one part 4 can time is
-        timed once it exists, and its events stage says why on each pass
+        session is asked again on the next pass, so one a clock can time once
+        its files arrive is timed then, and its events stage says why on each pass
         (part 3a's final review, I3, amendment 37)."""
         if choice is None:
             ClockRefusal.insert1({**key, "reason": reason, "inputs": inputs}, replace=True)
@@ -233,7 +233,7 @@ class ClockReference(dj.Computed):
     -> pipeline.event.BehaviorRecording
     ---
     reference_time   : datetime(6)  # naive UTC
-    reference_source : enum('barcode','manifest','rig_clock','nidq_meta')
+    reference_source : enum('barcode','manifest','rig_clock','nidq_meta','lab_time')
     started_at_difference_s = null : double  # (s) started_at minus the source's time; null under the NI where none gave one
     """
 
@@ -603,7 +603,8 @@ class SystemTimebase(dj.Computed):
             return
 
         clock = clock_for(key, session_dir)
-        keeps_time = key["system"] == _KEEPS_TIME[clock.source]
+        # Under lab time no system keeps time: the rig's own clock does.
+        keeps_time = key["system"] == _KEEPS_TIME.get(clock.source)
         # 'barcode' under the sync box, because nothing in this pipeline is
         # trigger-timed yet. Whether the sync box can also trigger ohdpi's
         # frames is design spec section 12's open hardware question; until it
@@ -1083,6 +1084,9 @@ class TimingProvenance(dj.Computed):
         session_dir = Path((ingest.Ingestion & session_key).fetch1("session_dir"))
         clocks = (SessionClock & session_key).to_dicts()
         under_the_ni = bool(clocks) and clocks[0]["source"] == "nidq"
+        # Lab time (part 4a): no system carries a barcode on the rig's clock,
+        # so each system is left out and named, never failed (section 6.4).
+        under_lab = bool(clocks) and clocks[0]["source"] == "lab"
 
         # Under the NI's clock a file whose barcodes the NI did not record is
         # left out and named, not failed, and so is a system whose every file
@@ -1093,14 +1097,14 @@ class TimingProvenance(dj.Computed):
         # nothing is outside it (the plan's decision 2), whatever a file's
         # reason says.
         outside = [row for row in rejected
-                   if under_the_ni and row["reason"] == segments.OUTSIDE_COVERED_SPAN]
+                   if under_lab or (under_the_ni and row["reason"] == segments.OUTSIDE_COVERED_SPAN)]
         left_out = {
             fit["system"] for fit in fits
             if fit["fit_status"] == "unfittable" and fit["time_source"] == "barcode"
             and any(row["system"] == fit["system"] for row in outside)
             and all(row["reason"] == segments.OUTSIDE_COVERED_SPAN
                     for row in rejected if row["system"] == fit["system"])
-        }
+        } | ({fit["system"] for fit in fits if fit["fit_status"] == "unfittable"} if under_lab else set())
 
         # A timing check failed if any present system could not be fitted, or
         # if any file was rejected. Both are failures of THIS phase's own
@@ -1129,7 +1133,7 @@ class TimingProvenance(dj.Computed):
         # bridged session earns its tier within this check (decision 3), and
         # one whose box was down through a run with no NI to fill it is D.
         bridged: SyncBoxSession | None = None
-        if "syncbox" in system_names and not under_the_ni:
+        if "syncbox" in system_names and not under_the_ni and not under_lab:
             runs = measured_runs(session_key)
             try:
                 session = bridges.bridged_session(session_dir)
@@ -1416,7 +1420,26 @@ class TimingProvenance(dj.Computed):
             n_strobe_witnesses=n_strobe_witnesses,
             decode_errors=decode_errors,
         )
-        if under_the_ni:
+        if under_lab:
+            # Tier L (amendment 24): the log decodes, lost nothing, every
+            # process is joined, and no sync box recorded a part, whose
+            # cross-check is part 4b; any of these failing is D.
+            from wl_preproc.contracts.events import DecodeError
+            from wl_preproc.timebase.extract import find_recordings
+            from wl_preproc.timebase.labtime import read_lab_timeline
+
+            timeline = read_lab_timeline(session_dir)
+            decode_errors = 0 if timeline is None else sum(
+                isinstance(event, DecodeError) for event in clock_for(session_key, session_dir).decoded())
+            from wl_preproc.timebase.clock import unplaced_devices
+
+            partial_box = bool(find_recordings("syncbox", session_dir / "syncbox"))
+            # A device lab time cannot place holds the session at D until part
+            # 4c (the requester's ruling of 2026-12-06; amendment 51's rule).
+            tier = "L" if (timeline is not None and not timeline.losses and not timeline.unjoined
+                           and decode_errors == 0 and not partial_box and not unplaced_devices(session_dir)
+                           and not failed) else "D"
+        elif under_the_ni:
             box_agrees = event_code_agreement is None or event_code_agreement >= agreement.AGREEMENT_THRESHOLD
             tier = "N" if ni_holds_every_run and not failed and decode_errors == 0 and box_agrees else "D"
         else:
@@ -1426,7 +1449,7 @@ class TimingProvenance(dj.Computed):
             {
                 **key,
                 "tier": tier,
-                "n_barcodes_emitted": None if under_the_ni else emitted,
+                "n_barcodes_emitted": None if under_the_ni or under_lab else emitted,
                 "n_systems_aligned": len(aligned),
                 "n_segments": len(segment_rows),
                 "n_rejected_segments": len(rejected),

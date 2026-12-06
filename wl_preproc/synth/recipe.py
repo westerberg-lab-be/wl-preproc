@@ -484,6 +484,17 @@ class SessionRecipe(BaseModel):
     # `2026-11-06-eye-lost-data-and-region-design.md` section 7). On by
     # default, so every synthetic session with runs is masked at its field.
     setup_recorded: bool = True
+    # Write wl-xcon's timed event log and clock pairs (`xcon/words.jsonl`,
+    # `xcon/clock.jsonl`, at its `7c0845b6`), every code of the timeline on
+    # the rig's anchored clock: lab time's inputs (part 4a). Off by default,
+    # so every existing profile is byte-identical.
+    lab_time: bool = False
+    # Seconds added to the synthetic rig's anchored clock and its host clock
+    # (`peripherals.rig_clock`, `write_lab_time`): under lab time the rig's
+    # open is the file's start, which nwbinspector calls critical when it is
+    # in the future, as `SYNTH_EPOCH` is. Zero by default, so every existing
+    # profile is byte-identical.
+    rig_clock_shift_s: float = 0.0
 
     # How many neurons this session contains. Zero is legal and is what every
     # timing-only fixture wants: Phase 1c's recipes care about barcodes and
@@ -912,6 +923,22 @@ NI_INTAN_RECIPE = SessionRecipe(
     }
 )
 
+# Lab time keeps time (part 4a): no sync box and no NI, the rig's own timed
+# event log and clock pairs.
+LAB_TIME_RECIPE = SessionRecipe(
+    **{
+        **CI_RECIPE.model_dump(),
+        "systems": (),
+        "runs": True,
+        "rig_record": RigRecordSpec().model_dump(),
+        "lab_time": True,
+        # The rig opens 800 days before SYNTH_EPOCH, in the past.
+        "rig_clock_shift_s": -800 * 86400.0,
+        "session_id": "2027-03-14_21",
+        "seed": 20270321,
+    }
+)
+
 # Recipes keyed by the CLI's own --profile name (wl_preproc/cli/main.py), so
 # a caller that wants "the ci recipe" or "the stim recipe" has one place to
 # look it up by name rather than importing three constants and building the
@@ -925,4 +952,5 @@ RECIPES: dict[str, SessionRecipe] = {
     "spatial": SPATIAL_RECIPE,
     "ni-clock": NI_CLOCK_RECIPE,
     "ni-intan": NI_INTAN_RECIPE,
+    "lab-time": LAB_TIME_RECIPE,
 }

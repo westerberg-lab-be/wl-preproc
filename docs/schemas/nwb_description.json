@@ -745,7 +745,8 @@
           "default": "syncbox",
           "enum": [
             "syncbox",
-            "nidq"
+            "nidq",
+            "lab"
           ],
           "title": "Clock",
           "type": "string"
@@ -775,7 +776,8 @@
             "barcode",
             "manifest",
             "rig_clock",
-            "nidq_meta"
+            "nidq_meta",
+            "lab_time"
           ],
           "title": "Reference Source",
           "type": "string"

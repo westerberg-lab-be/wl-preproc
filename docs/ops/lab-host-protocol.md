@@ -975,7 +975,11 @@ Authorization: Bearer <token>
 - **Each session:**
   - `subject`, `session_datetime` (naive, UTC), and `session_name`, the rig's `YYYY-MM-DD_NN`;
   - `tier`, the timing tier (`A` to `D`, or `N` where the NI kept the session's time, its codes hold
-    every run and nothing failed; `D` quarantined), or `null` until computed (under the NI, Intan is placed
+    every run and nothing failed, or **`L` since 2026-12-05 where lab time kept it**: the rig's own clock,
+    its timed event log decoding with no loss and every process of the rig joined, no sync box having
+    recorded a part, whose cross-check is part 4b, and no other device having recorded (an eye tracker or a
+    camera, which lab time cannot place until part 4c), so until then such a session is `D`; `D` quarantined),
+    or `null` until computed (under the NI, Intan is placed
     by its strobes, so a session with Intan can be `N`; where a sync box recorded part of the session, the
     NI's own barcodes place the box, the eye tracker and the cameras over that part, and the box's codes there
     are checked against the NI's, so such a session can be `N` too; under the NI the eye tracker may also be
@@ -1053,12 +1057,15 @@ Authorization: Bearer <token>
     NWB file, never listed. Null for a session wl-xcon did not run; a session read before this host
     carried them (2026-10-18) lists zeros;
   - `clock`, which clock kept the session's time: `syncbox`, `nidq` (built since part
-    3b-1) or `lab` (part 4, not built yet), or null until the daemon has chosen it;
+    3b-1) or `lab` (built since part 4a, 2026-12-05: the rig's own clock, by its timed event log), or null
+    until the daemon has chosen it;
   - `t0_datetime`, the wall-clock time of session t = 0, ISO-8601, naive UTC like `session_datetime`
     but kept to the microsecond, and `t0_source`, where it came from: `barcode` (the sync box's first
     barcode), `rig_clock` (the rig's clock fitted to the recording) or `nidq_meta` (the first NI file's
     creation time), each only within 60 s of the manifest's `started_at`, else `manifest` (`started_at`
-    itself, which `session_datetime` is). Worked out once by the daemon, after the session's event codes
+    itself, which `session_datetime` is); **under lab time** (`clock` `lab`, since 2026-12-05) t = 0 is the
+    rig's open, and `t0_source` is `lab_time` where the rig's computer was synchronised then, else
+    `rig_clock`, whatever `started_at` says. Worked out once by the daemon, after the session's event codes
     are read, and the value every NWB file of the session built since it was stored starts at
     (`timebase.ClockReference`'s `reference_time`, which the NWB file's timebase table calls `reference_datetime`); a file built before a session was re-timed keeps
     the value it was built with (see below). Both are null until it is stored. It is what places a

@@ -88,7 +88,8 @@ def test_a_session_no_clock_can_time_records_none(landed):
     key, session_dir = landed()
     shutil.rmtree(session_dir / "syncbox")
     shutil.rmtree(session_dir / "spikeglx")
-    with pytest.raises(NoClock, match="the sync box recorded no log, and there is no NI recording; lab time is part 4"):
+    with pytest.raises(NoClock, match="the sync box recorded no log, and there is no NI recording; and lab time needs the rig's "
+                                      "xcon/words.jsonl"):
         clock_for(key)
     assert not len(timebase.SessionClock & key)
 
@@ -311,7 +312,7 @@ def test_a_session_landed_without_its_sync_box_is_never_timed_by_it(landed):
 
 def test_a_daemon_pass_leaves_a_session_without_a_clock_untouched_until_it_has_one(daemon_module, prefix, landed):
     """Part 3a's final review, I3: a session no clock built so far can time
-    (lab time is part 4) has none. A pass must not write it a tier-D timing
+    (no sync box, no NI and no lab-time log) has none. A pass must not write it a tier-D timing
     record from checks that never ran, nor park any of its jobs in `error`,
     where nothing retries them once its clock exists; its events stage says
     why, on each pass."""
@@ -359,7 +360,7 @@ def _ni_that_does_not_hold(landed):
 
 
 _NI_REASON = ("the sync box recorded no log, and the NI's codes do not: run 1's trial 2 does not end in its codes; "
-              "lab time is part 4, so no clock built yet can time this session")
+              "lab time does not time a session an NI recorded")
 
 
 def test_a_session_no_clock_can_time_reports_its_reason_and_is_not_decoded_again(daemon_module, prefix, landed,

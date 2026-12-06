@@ -1,0 +1,2 @@
+{"at": 1796487149.956462, "at_local": "2026-12-05 17:12:29 CET local", "by": {"kind": "box", "name": "Typed Name"}, "event_code": null, "kind": "stop", "run": 0, "trial_index": 5}
+{"at": 1796487220.015703, "at_local": "2026-12-05 17:13:40 CET local", "by": {"kind": "box", "name": "Typed Name"}, "event_code": 4129, "kind": "end", "run": 0, "trial_index": 5}

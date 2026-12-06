@@ -125,6 +125,13 @@ OUTSIDE_COVERED_SPAN = "outside_covered_span"
 # 78). Why it was refused is `timebase.SystemTimebase.Copy`'s `refusal`.
 NO_ANALOG_MATCH = "no_analog_match"
 
+# Not a verdict `classify_segment` can reach either: under lab time (part 4a;
+# design spec `2026-10-18-training-records-and-backup-clock-design.md`
+# amendments 21-23 and 87) the rig's own clock keeps time and no system is
+# placed on it, every file being left out and named, not failed (section
+# 6.4). Its cameras and eye tracker come by their host stamps, part 4c.
+NOT_ON_LAB_TIME = "not_on_lab_time"
+
 #: Every reason `RejectedSegment.reason` can hold, and where each is
 #: decided. `TOO_SHORT` and `NO_BARCODE` come from `classify_segment`.
 #: `UNFITTED_SYSTEM` is decided per SYSTEM, above the file, when no rate fit
@@ -145,7 +152,7 @@ NO_ANALOG_MATCH = "no_analog_match"
 #: barcodes do not place it; `Segment.make` writes it for its file.
 REJECTION_REASONS: frozenset[str] = frozenset(
     {TOO_SHORT, NO_BARCODE, UNFITTED_SYSTEM, GAP_CORRUPTED, NO_SHARED_BARCODE, NI_RESTARTED,
-     NO_STROBE_ANCHOR, OUTSIDE_COVERED_SPAN, NO_ANALOG_MATCH}
+     NO_STROBE_ANCHOR, OUTSIDE_COVERED_SPAN, NO_ANALOG_MATCH, NOT_ON_LAB_TIME}
 )
 
 

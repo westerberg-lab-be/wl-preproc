@@ -1,0 +1,3 @@
+{"kind": "open", "process": 0, "at": 1796487184.983891, "host": 1796487184.9838922, "spread": 4.76837158203125e-07, "sync": {"source": "chrony", "synchronized": true, "offset": 0.000689302, "error": 0.008561995499999999, "read_at": 1796487184.9838912}, "opened": 1796487184.983759}
+{"kind": "pair", "process": 0, "at": 1796487245.4430888, "host": 1796487245.44309, "spread": 4.76837158203125e-07, "sync": {"source": "chrony", "synchronized": true, "offset": null, "error": 0.008561995499999999, "read_at": 1796487184.9838884}}
+{"kind": "close", "process": 0, "at": 1796487257.5443966, "host": 1796487257.5443978, "spread": 9.5367431640625e-07, "sync": {"source": "chrony", "synchronized": true, "offset": 0.000678036, "error": 0.0086329555, "read_at": 1796487257.544397}}

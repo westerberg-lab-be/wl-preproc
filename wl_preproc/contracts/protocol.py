@@ -966,7 +966,7 @@ class SessionEntry(BaseModel):
     subject: str
     session_datetime: datetime.datetime
     session_name: str
-    tier: Literal["A", "B", "C", "D", "N"] | None
+    tier: Literal["A", "B", "C", "D", "N", "L"] | None
     rejected_segments: list[RejectedFile]
     runs: list[ListedRun]
     segments: list[ListedSegment]
@@ -995,7 +995,7 @@ class SessionEntry(BaseModel):
     # manifest's started_at) may be up to 60 s off it. Null until stored (the
     # requester's choice of 2026-11-24).
     t0_datetime: datetime.datetime | None = None
-    t0_source: Literal["barcode", "rig_clock", "nidq_meta", "manifest"] | None = None
+    t0_source: Literal["barcode", "rig_clock", "nidq_meta", "manifest", "lab_time"] | None = None
     # The montages and shared groups the stored derivation made from the
     # positions at `positions_seq`: null unless `positions_status` is `placed`
     # or `not_needed` (design spec `2026-11-24-montages-design.md` section 4.5).

@@ -204,7 +204,7 @@ def test_a_landed_without_spikeglx_is_not_the_clock(tmp_path):
     from wl_preproc.timebase.clock import NoClock, choose
 
     with pytest.raises(NoClock, match=r"the sync box recorded no log, and SpikeGLX was landed without by J\. W\.; "
-                                      r"lab time is part 4"):
+                                      r"and lab time needs the rig's xcon/words\.jsonl"):
         choose(_session(tmp_path, "ni-clock"), "pico", {"spikeglx": "J. W."})
 
 
@@ -219,7 +219,7 @@ def test_neither_clock_holds_the_runs_is_no_clock(tmp_path):
     message = str(raised.value)
     assert "the sync box does not: run 2's trial 4 does not end in its codes" in message
     assert "the NI's codes do not: run 1's trial 2 does not end in its codes" in message
-    assert "lab time is part 4" in message
+    assert "lab time does not time a session an NI recorded" in message
 
 
 def test_no_sync_box_log_and_no_ni_is_no_clock(tmp_path):
@@ -230,7 +230,8 @@ def test_no_sync_box_log_and_no_ni_is_no_clock(tmp_path):
     session_dir = _session(tmp_path)
     shutil.rmtree(session_dir / "syncbox")
     shutil.rmtree(session_dir / "spikeglx")
-    with pytest.raises(NoClock, match="the sync box recorded no log, and there is no NI recording; lab time is part 4"):
+    with pytest.raises(NoClock, match="the sync box recorded no log, and there is no NI recording; and lab time needs "
+                                      "the rig's xcon/words.jsonl"):
         choose(session_dir, "pico")
 
 
@@ -508,14 +509,14 @@ def test_an_unknown_zone_is_refused_at_the_daemon(name, zone, capsys):
     assert zone.NIDQ_TIMEZONE is None
 
 
-def test_a_clock_is_one_of_the_sources_and_lab_time_is_not_built_yet(tmp_path):
-    """`SOURCES` is what `timebase.SessionClock` declares; lab time (part 4)
-    is declared and not built, and says so rather than answering as another
-    clock."""
+def test_a_clock_is_one_of_the_sources_and_lab_time_without_its_log_says_so(tmp_path):
+    """`SOURCES` is what `timebase.SessionClock` declares. Lab time is built
+    (part 4a): a lab clock whose session has no timed event log says so when
+    asked, rather than answering as another clock."""
     from wl_preproc.timebase.clock import Clock, NoClock
 
-    with pytest.raises(NoClock, match="lab time is not built yet"):
-        Clock(source="lab", session_dir=tmp_path)
+    with pytest.raises(NoClock, match="lab time's clock has no timed event log"):
+        Clock(source="lab", session_dir=tmp_path).codes()
     with pytest.raises(ValueError, match="not a clock"):
         Clock(source="rhs", session_dir=tmp_path)
 
@@ -699,3 +700,142 @@ def test_an_error_choosing_a_clock_is_a_recorded_refusal(monkeypatch, caplog):
     assert choice is None and inputs == "digest"
     assert reason.startswith("choosing its clock failed: KeyError")
     assert any(record.exc_info for record in caplog.records if record.levelno == logging.WARNING)
+
+
+
+# --- Lab time, part 4a (the plan `2026-12-05-lab-time.md`, Task 2) -----------
+
+LAB_OPENED = 1_800_000_000.25
+
+
+def _lab_files(session_dir, words=((0.0, 1), (0.5, 2)), *, synchronized=True, lost_after=None):
+    """`xcon/words.jsonl` and `xcon/clock.jsonl` for one process opened at
+    `LAB_OPENED`, its words at `(session seconds, word)`, as wl-xcon writes
+    them (its `7c0845b6`)."""
+    import json
+
+    xcon = session_dir / "xcon"
+    xcon.mkdir(exist_ok=True)
+    rows = [json.dumps({"at": LAB_OPENED + t, "n": n, "process": 0, "word": w}, sort_keys=True)
+            for n, (t, w) in enumerate(words)]
+    if lost_after is not None:
+        rows.insert(lost_after + 1, json.dumps({"after_n": lost_after, "lost": 2, "process": 0}, sort_keys=True))
+    (xcon / "words.jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    sync = {"source": "chrony", "synchronized": synchronized, "offset": 0.0002, "error": 0.005, "read_at": LAB_OPENED}
+    last = max(t for t, _ in words)
+    clock = [{"kind": "open", "process": 0, "at": LAB_OPENED, "host": LAB_OPENED + 0.0004, "spread": 1e-6,
+              "sync": sync, "opened": LAB_OPENED},
+             {"kind": "close", "process": 0, "at": LAB_OPENED + last, "host": LAB_OPENED + 0.0004 + last,
+              "spread": 1e-6, "sync": sync}]
+    (xcon / "clock.jsonl").write_text("".join(json.dumps(row) + "\n" for row in clock), encoding="utf-8")
+
+
+def _lab_session(tmp_path, **lab):
+    import shutil
+
+    from wl_preproc.contracts.paths import SYSTEMS
+
+    # The rig's records alone: any other device's recording would hold the
+    # session at D until part 4c (amendment 100), and its clock's reason say so.
+    session_dir = _session(tmp_path, runs=True)
+    for system in SYSTEMS:
+        shutil.rmtree(session_dir / system, ignore_errors=True)
+    _lab_files(session_dir, **lab)
+    return session_dir
+
+
+def test_no_sync_box_and_no_ni_with_the_rigs_log_is_lab_time(tmp_path):
+    from wl_preproc.timebase.clock import Choice, choose
+
+    assert choose(_lab_session(tmp_path), "pico") == Choice(
+        source="lab", reason="lab time: the sync box recorded no log, and there is no NI recording; the rig's timed "
+                             "event log keeps time")
+
+
+def test_lab_time_needs_the_rigs_own_record(tmp_path):
+    from wl_preproc.timebase.clock import NoClock, choose
+
+    session_dir = _lab_session(tmp_path)
+    (session_dir / "xcon" / "config.json").unlink()
+    with pytest.raises(NoClock, match="lab time needs the rig's xcon/words.jsonl"):
+        choose(session_dir, "pico")
+
+
+def test_a_sync_box_that_holds_every_run_stays_the_clock_beside_the_lab_files(tmp_path):
+    from wl_preproc.timebase.clock import choose
+
+    session_dir = _session(tmp_path, runs=True)
+    _lab_files(session_dir)
+    assert choose(session_dir, "pico").source == "syncbox"
+
+
+def test_the_lab_clock_answers_from_the_rigs_log(tmp_path):
+    from wl_preproc.timebase.clock import Clock
+
+    clock = Clock(source="lab", session_dir=_lab_session(tmp_path, words=((0.0, 1), (0.5, 2), (2.0, 4))))
+    assert [word for _, word in clock.codes()] == [1, 2, 4]
+    assert [t for t, _ in clock.codes()] == pytest.approx([0.0, 0.5, 2.0], abs=1e-9)
+    assert clock.barcode_reference() == {} and clock.covered_span() is None
+    assert [event.code for event in clock.decoded()] == [1, 2, 4]
+
+
+def test_the_lab_clocks_decoding_splits_at_a_loss(tmp_path):
+    """A loss starts a new stretch, decoded on its own (wl-xcon's W4): an
+    escape before it never takes the words after it."""
+    from wl_preproc.contracts.events import DecodeError, Escape
+    from wl_preproc.timebase.clock import Clock
+
+    words = ((0.0, int(Escape.TRIAL_NUMBER)), (0.1, 7), (1.0, 3))
+    clock = Clock(source="lab", session_dir=_lab_session(tmp_path, words=words, lost_after=0))
+    first, *rest = clock.decoded()
+    assert isinstance(first, DecodeError) and first.reason == "truncated TRIAL_NUMBER payload"
+    assert [event.code for event in rest] == [7, 3]
+
+
+@pytest.mark.parametrize(("synchronized", "source"), [(True, "lab_time"), (False, "rig_clock"), (None, "rig_clock")])
+def test_the_lab_clocks_t0_is_the_rigs_open(tmp_path, synchronized, source):
+    from wl_preproc.timebase.clock import Clock
+
+    clock = Clock(source="lab", session_dir=_lab_session(tmp_path, synchronized=synchronized))
+    reference = clock.wall_reference(datetime.datetime(2027, 1, 1, tzinfo=datetime.UTC))
+    assert reference["reference_time"] == datetime.datetime.fromtimestamp(LAB_OPENED, tz=datetime.UTC)
+    assert reference["source"] == source
+
+
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_lab_time_never_times_a_session_an_ni_recorded(tmp_path, unreadable):
+    """The final review's C1: rule 3 applies only where no NI recorded the
+    session (amendment 21); lab time never times neural data (amendment
+    20). An NI that recorded but does not hold every run, or cannot be read,
+    stays a refusal for a person, the rig's log present or not."""
+    from wl_preproc.timebase.clock import NoClock, choose
+
+    session_dir = _session(tmp_path, runs=True)
+    _cut_the_sync_box_log(session_dir, 12.0)
+    if unreadable:
+        from wl_preproc.timebase.clock import nidq_files
+
+        for path in nidq_files(session_dir):
+            with path.open("ab") as handle:
+                handle.write(b"\0\0")  # one int16 more: a sample split across channels
+    else:
+        _cut_the_ni(session_dir, 5.0)
+    _lab_files(session_dir)
+    with pytest.raises(NoClock, match="lab time does not time a session an NI recorded"):
+        choose(session_dir, "pico")
+
+
+
+def test_a_device_lab_time_cannot_place_is_named_first_in_the_reason(tmp_path):
+    """Amendment 100: an eye tracker's recording beside the rig's log holds
+    the session at D, and the clock's reason opens by saying so."""
+    import shutil
+
+    from wl_preproc.timebase.clock import choose
+
+    session_dir = _session(tmp_path, runs=True)
+    shutil.rmtree(session_dir / "syncbox")
+    shutil.rmtree(session_dir / "spikeglx")
+    _lab_files(session_dir)
+    reason = choose(session_dir, "pico").reason
+    assert reason.startswith("tier D until part 4c places its devices (") and "lab time:" in reason

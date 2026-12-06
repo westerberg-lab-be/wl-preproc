@@ -13,8 +13,12 @@ which clock that is, chosen once by `choose` when a stage first asks
 **Part 3b-1: the sync box, else the NI** (amendments 41-48 and 50). The sync
 box keeps time unless its log ends before the session's last run does with no
 later segment (amendment 42); otherwise SpikeGLX's NI does, where its codes
-hold every run (`timebase/holding.py`); otherwise nothing built yet can, and
-lab time is part 4."""
+hold every run (`timebase/holding.py`).
+
+**Part 4a: otherwise lab time** (amendments 21-23). The rig's own clock keeps
+the time, through its timed event log and clock pairs
+(`timebase/labtime.py`), where the session has its own rig record and both
+files; otherwise nothing can time it, and the reason says what is missing."""
 
 from __future__ import annotations
 
@@ -38,7 +42,7 @@ from wl_preproc.contracts.paths import XCON_DIRNAME
 from wl_preproc.events import rigruns, rigtrials
 from wl_preproc.events.rigruns import RigRuns, read_rig_runs
 from wl_preproc.events.rigtrials import RigRecord, read_rig_trials
-from wl_preproc.timebase import segments
+from wl_preproc.timebase import labtime, segments
 from wl_preproc.timebase._nidq_meta import read_nidq_meta
 from wl_preproc.timebase.extract import find_recordings
 from wl_preproc.timebase.holding import unheld, unreached_end
@@ -97,6 +101,13 @@ SYNC_BOX_REACHES_END = "the sync box's codes decode SESSION_END, and there is no
 SYNC_BOX_RESTARTED = ("the sync box restarted within the session; it stays the clock, and timebase.SyncBoxSegment "
                       "records how each later clock was placed")
 NI_HOLDS = "the NI's codes hold every run the rig recorded; the sync box {why}"
+# Rule 3 (part 4a, amendment 21): lab time keeps a session neither the sync
+# box nor the NI can, and what it needs when it cannot.
+LAB_HOLDS = "lab time: the sync box {why}, and {because}; the rig's timed event log keeps time"
+# Short, since a refusal's reason is kept in a column of 255
+# (`timebase.ClockRefusal`): the timed event log and clock pairs, and the
+# rig's record of this animal.
+LAB_NEEDS = "lab time needs the rig's xcon/words.jsonl, xcon/clock.jsonl and config.json"
 # What a stage asking inside its own transaction is told when choosing would
 # decode the NI there (amendment 43): the daemon records every session's
 # clock first, outside any stage's transaction (`daemon._first_tables`).
@@ -108,7 +119,7 @@ REASON_WIDTH = 255
 # rather than reused (the final review's I2). Bump it whenever `choose`, or
 # anything it reads a session through (`timebase/holding.py`, the NI's
 # reader, the sync box's), changes which clock it chooses or why.
-CHOICE_RULES = "bridges"
+CHOICE_RULES = "lab-time"
 
 
 def clipped(reason: str, width: int = REASON_WIDTH) -> str:
@@ -206,19 +217,71 @@ def _sync_box_choice(session_dir: Path, landed_without: Mapping[str, str], rig_r
     return None, f"does not: {sentence}"
 
 
-def _no_clock(session_dir: Path, why: str, because: str) -> NoClock:
-    return NoClock(f"{session_dir}: the sync box {why}, and {because}; lab time is part 4, so no clock built yet "
-                   "can time this session")
+def _no_clock(session_dir: Path, why: str, because: str, *, no_ni: bool) -> NoClock:
+    """Rules 1 and 2 give no clock: the sync box's reason and the NI's. Rule 3
+    may follow only where no NI recorded the session (`no_ni`; amendment 21:
+    lab time never times neural data, amendment 20), so the refusal says
+    what lab time needs there, and that it does not time this session
+    otherwise. `because` is kept for rule 3's reason (the final review's
+    C1)."""
+    lab = f"and {LAB_NEEDS}" if no_ni else "lab time does not time a session an NI recorded"
+    error = NoClock(f"{session_dir}: the sync box {why}, and {because}; {lab}")
+    error.because = because if no_ni else None
+    return error
+
+
+def _rig_record_of_this_animal(session_dir: Path, subject: str) -> bool:
+    """A `config.json` naming this animal, or naming none (amendment 21: a
+    lab-time session has its own rig record)."""
+    try:
+        config = json.loads((session_dir / XCON_DIRNAME / rigruns.CONFIG_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(config, dict) and config.get("subject", subject) == subject
+
+
+def unplaced_devices(session_dir: Path) -> list[str]:
+    """Each system other than the sync box whose folder holds a recording:
+    under lab time none is placed (part 4a), so each holds the session at
+    tier D until part 4c (the requester's ruling of 2026-12-06)."""
+    from wl_preproc.contracts.paths import SYSTEMS
+
+    return sorted(system for system in SYSTEMS
+                  if system != "syncbox" and find_recordings(system, session_dir / system))
+
+
+def _lab_choice(session_dir: Path, subject: str, why: str, error: NoClock) -> Choice:
+    """Rule 3, once rules 1 and 2 gave `error`: lab time where the session has
+    its own rig record and the rig's timed event log with process 0's open;
+    else `error`, which already says what lab time needs."""
+    because = getattr(error, "because", None)
+    if because is None or not _rig_record_of_this_animal(session_dir, subject) \
+            or labtime.read_lab_timeline(session_dir) is None:
+        raise error
+    reason = LAB_HOLDS.format(why=why, because=because)
+    # The requester's ruling of 2026-12-06: a device lab time cannot place
+    # (the eye tracker and cameras await their host stamps, part 4c) holds
+    # the session at tier D, as the NI's unplaceable devices do (amendment
+    # 51). First, so clipping keeps it.
+    devices = unplaced_devices(session_dir)
+    if devices:
+        reason = f"tier D until part 4c places its devices ({', '.join(devices)}) on lab time; " + reason
+    if find_recordings("syncbox", session_dir / "syncbox"):
+        # Decision 8: lab time keeps the whole session; the box's part is a
+        # cross-check, part 4b, so until then the session is tier D. First,
+        # so clipping keeps it (the final review's M1).
+        reason = "tier D until part 4b checks the sync box's part against the log; " + reason
+    return Choice(source="lab", reason=clipped(reason))
 
 
 def _ni_files(session_dir: Path, landed_without: Mapping[str, str], why: str) -> list[Path]:
     """Rule 2's NI files, or `NoClock` where there is no NI to decode: SpikeGLX
     landed without (decision 8), or no NI recording. Read without decoding."""
     if "spikeglx" in landed_without:
-        raise _no_clock(session_dir, why, f"SpikeGLX was landed without by {landed_without['spikeglx']}")
+        raise _no_clock(session_dir, why, f"SpikeGLX was landed without by {landed_without['spikeglx']}", no_ni=True)
     files = nidq_files(session_dir)
     if not files:
-        raise _no_clock(session_dir, why, "there is no NI recording")
+        raise _no_clock(session_dir, why, "there is no NI recording", no_ni=True)
     return files
 
 
@@ -234,12 +297,15 @@ def _ni_choice(session_dir: Path, landed_without: Mapping[str, str], rig_runs: R
             decoded += decode_stream(nidq_codes(path))
         except ValueError as error:
             # Recorded first, so the reason survives its column's width.
+            # The NI's reason first, so it survives its column's width.
             unreadable = str(error).replace(f"{session_dir}/", "")
-            raise NoClock(f"{session_dir}: the NI's codes cannot be read: {unreadable}; and the sync box {why}: lab "
-                          "time is part 4, so no clock built yet can time this session") from error
+            refusal = NoClock(f"{session_dir}: the NI's codes cannot be read: {unreadable}; and the sync box {why}; "
+                              "lab time does not time a session an NI recorded")
+            refusal.because = None
+            raise refusal from error
     sentence = unheld(decoded, rig_runs, rig_trials)
     if sentence is not None:
-        raise _no_clock(session_dir, why, f"the NI's codes do not: {sentence}")
+        raise _no_clock(session_dir, why, f"the NI's codes do not: {sentence}", no_ni=False)
     return Choice(source="nidq", reason=clipped(NI_HOLDS.format(why=why)))
 
 
@@ -254,13 +320,19 @@ def choose(session_dir: Path, subject: str, landed_without: Mapping[str, str] = 
     (amendment 42), or it restarted within the session. **Rule 2:**
     otherwise the NI keeps time, if SpikeGLX was not landed without and its
     codes hold every run; its codes are decoded only
-    here, when rule 1 fails. **Otherwise** `NoClock`, naming both reasons:
-    lab time is part 4."""
+    here, when rule 1 fails. **Rule 3** (part 4a): otherwise lab time, where
+    the session has its own rig record and the rig's timed event log.
+    **Otherwise** `NoClock`, naming every reason."""
     rig_runs, rig_trials = _rig_record(session_dir, subject)
     choice, why = _sync_box_choice(session_dir, landed_without, rig_runs, rig_trials)
     if choice is not None:
         return choice
-    return _ni_choice(session_dir, landed_without, rig_runs, rig_trials, why)
+    try:
+        return _ni_choice(session_dir, landed_without, rig_runs, rig_trials, why)
+    except NotRecordedYet:
+        raise
+    except NoClock as error:
+        return _lab_choice(session_dir, subject, why, error)
 
 
 def choice_inputs(session_dir: Path, subject: str, landed_without: Mapping[str, str], *,
@@ -276,7 +348,8 @@ def choice_inputs(session_dir: Path, subject: str, landed_without: Mapping[str, 
     xcon = session_dir / XCON_DIRNAME
     paths = [*find_recordings("syncbox", session_dir / "syncbox"),
              *(path for nidq in nidq_files(session_dir) for path in (nidq, nidq.with_suffix(".meta"))),
-             xcon / rigruns.RECORD_NAME, xcon / rigruns.CONFIG_NAME, xcon / rigtrials.RECORD_NAME]
+             xcon / rigruns.RECORD_NAME, xcon / rigruns.CONFIG_NAME, xcon / rigtrials.RECORD_NAME,
+             xcon / labtime.WORDS_NAME, xcon / labtime.CLOCK_NAME]
 
     def stat(path: Path) -> list:
         try:
@@ -334,7 +407,11 @@ def choose_landed(session_dir: Path, subject: str, landed_without: Mapping[str, 
         return choose(session_dir, subject, landed_without)
     choice, why = _sync_box_choice(session_dir, landed_without, *_rig_record(session_dir, subject))
     if choice is None:
-        _ni_files(session_dir, landed_without, why)
+        try:
+            _ni_files(session_dir, landed_without, why)
+        except NoClock as error:
+            # No NI to decode, so rule 3 needs nothing a transaction forbids.
+            return _lab_choice(session_dir, subject, why, error)
         raise NotRecordedYet(NOT_RECORDED_YET)
     return choice
 
@@ -479,7 +556,11 @@ def ni_barcodes(session_dir: Path) -> dict[int, float]:
 @dataclasses.dataclass(frozen=True)
 class Clock:
     """A session's clock, as `timebase.SessionClock` chose it: one of
-    `SOURCES`. The sync box's and the NI's are built; lab time's is part 4.
+    `SOURCES`.
+
+    **Under lab time** (part 4a, amendment 21), session t = 0 is the rig's
+    open, and its codes are the rig's timed event log, in stretches split at
+    each loss (`timebase/labtime.py`). No system carries a barcode on it.
 
     **Under the NI** (amendment 50), session t = 0 is the first NI file's
     first sample (`nidq_files`), and its codes are that file's. A later NI
@@ -491,8 +572,6 @@ class Clock:
     def __post_init__(self) -> None:
         if self.source not in SOURCES:
             raise ValueError(f"{self.source!r} is not a clock: a session's clock is one of {', '.join(SOURCES)}")
-        if self.source == "lab":
-            raise NoClock("lab time is not built yet (part 4)")
 
     def barcode_reference(self) -> dict[int, float]:
         """Barcode value -> session seconds: how a system carrying the sync
@@ -501,6 +580,8 @@ class Clock:
         file's, gap-clear, value -> NI seconds; empty where it decoded none."""
         if self.source == "nidq":
             return ni_barcodes(self.session_dir)
+        if self.source == "lab":
+            return {}
         return segments.session_reference(self.session_dir)
 
     def covered_span(self) -> tuple[float, float] | None:
@@ -520,7 +601,15 @@ class Clock:
             if not files:
                 raise NoClock(f"{self.session_dir}: the NI's clock has no NI recording")
             return nidq_codes(files[0])
+        if self.source == "lab":
+            return [pair for stretch in self._lab().stretches for pair in stretch]
         return syncbox_codes(self.session_dir)
+
+    def _lab(self) -> labtime.LabTimeline:
+        timeline = labtime.read_lab_timeline(self.session_dir)
+        if timeline is None:
+            raise NoClock(f"{self.session_dir}: lab time's clock has no timed event log with process 0's open")
+        return timeline
 
     def decoded(self) -> list[DecodedEvent]:
         """The session's codes decoded, the stream the events stage and the
@@ -533,6 +622,10 @@ class Clock:
         session with one clock is its codes decoded as one stream."""
         if self.source == "nidq":
             return decode_stream(self.codes())
+        if self.source == "lab":
+            # Each stretch on its own (wl-xcon's W4), merged by session time.
+            events = [event for stretch in self._lab().stretches for event in decode_stream(list(stretch))]
+            return sorted(events, key=lambda event: event.time_s)
         return _bridged_syncbox(self.session_dir).decoded()
 
     def wall_reference(self, started_at: datetime.datetime, rig_at_zero: float | None = None) -> dict:
@@ -547,6 +640,16 @@ class Clock:
         read."""
         if self.source == "nidq":
             return ni_reference_from(started_at, rig_at_zero, self._ni_file_created())
+        if self.source == "lab":
+            # The rig's open, on its anchored clock (amendment 21): lab time
+            # where the clock pairs show its computer synchronised then.
+            timeline = self._lab()
+            opened = datetime.datetime.fromtimestamp(timeline.opened, tz=datetime.timezone.utc)
+            started_at = aware_utc(started_at)
+            return {"reference_time": opened,
+                    "source": "lab_time" if timeline.synchronized_at_open else "rig_clock",
+                    "manifest_started_at": started_at,
+                    "started_at_difference_s": (started_at - opened).total_seconds()}
         reference = self.barcode_reference()
         return reference_from(min(reference, key=reference.get), started_at)
 
