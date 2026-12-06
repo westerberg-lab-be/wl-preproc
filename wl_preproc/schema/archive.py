@@ -96,6 +96,22 @@ class ScratchReclamation(dj.Manual):
 
 
 @schema
+class AutoReclaimRefusal(dj.Manual):
+    definition = """
+    # A session the daemon's automatic reclamation tried to free and
+    # `archive/scratch.py::free_session` refused (design spec
+    # `2026-12-06-auto-reclaim-design.md`; the final review's I1). The daemon
+    # skips it for a grace after its latest refusal, so a session refused on
+    # every pass never holds the queue, and the daily report names it.
+    # Key: (subject, session_datetime, refused_at).
+    -> pipeline.Session
+    refused_at : datetime
+    ---
+    reason     : varchar(1000)
+    """
+
+
+@schema
 class ScratchRehydration(dj.Manual):
     definition = """
     # A session restored from its NAS artifact to its recorded

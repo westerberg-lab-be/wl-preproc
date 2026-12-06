@@ -980,6 +980,22 @@ def _archive_stage(
     return archived, errors
 
 
+def _auto_reclaim_stage(nas_root: Path | None, *, enabled: bool, prefix: str) -> tuple[int | None, list[str]]:
+    """Automatic reclamation (design spec `2026-12-06-auto-reclaim-design.md`):
+    off unless asked, and only with the NAS whose proof it frees from. Returns
+    how many were freed (None when off) and its error lines; a failure is an
+    error line, never an exception out of the pass, as every stage here."""
+    if enabled and nas_root is not None:
+        from wl_preproc.archive.auto_reclaim import auto_reclaim as free_eligible
+
+        try:
+            freed_now, reclaim_errors = free_eligible(nas_root, prefix=prefix)
+        except Exception as error:  # noqa: BLE001 -- a failing stage must not stop the others
+            return 0, [f"auto-reclaim: {type(error).__name__}: {error}"]
+        return len(freed_now), reclaim_errors
+    return None, []
+
+
 def run_once(
     prefix: str = DEFAULT_PREFIX,
     nas_root: Path | None = None,
@@ -1231,15 +1247,8 @@ def run_once(
         )
         errors.extend(archive_errors)
 
-    # Automatic reclamation (design spec `2026-12-06-auto-reclaim-design.md`):
-    # off unless asked, and only with the NAS whose proof it frees from.
-    auto_reclaimed: int | None = None
-    if auto_reclaim and nas_root is not None:
-        from wl_preproc.archive.auto_reclaim import auto_reclaim as free_eligible
-
-        freed_now, reclaim_errors = free_eligible(nas_root, prefix=prefix)
-        auto_reclaimed = len(freed_now)
-        errors.extend(reclaim_errors)
+    auto_reclaimed, reclaim_errors = _auto_reclaim_stage(nas_root, enabled=auto_reclaim, prefix=prefix)
+    errors.extend(reclaim_errors)
 
     return {
         "populated": populated,

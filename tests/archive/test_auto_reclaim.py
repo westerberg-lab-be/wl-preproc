@@ -62,6 +62,7 @@ def ready(dj_conn, prefix):
     for key in keys:
         (nwb_schema.NwbFile & key).delete(prompt=False)
         (pipeline.Session & key).delete(prompt=False)
+        (request.Request & {"idempotency_key": f"{key['subject']}-k"}).delete(prompt=False)
 
 
 def _eligible(prefix, **kwargs):
@@ -84,7 +85,9 @@ def test_a_re_publication_inside_the_grace_restarts_it(ready, prefix):
 
 
 @pytest.mark.parametrize(("subject", "extra"), [("ar3tier", {"tier": "D"}), ("ar3hold", {"hold": "hold"}),
-                                                 ("ar3force", {"tier": "D", "hold": "force"})])
+                                                 ("ar3force", {"tier": "D", "hold": "force"}),
+                                                 # The final review's M1: a force alone, every condition passing.
+                                                 ("ar3forca", {"hold": "force"})])
 def test_tier_d_held_and_forced_stay_manual(ready, prefix, subject, extra):
     """The requester's ruling of 2026-11-21; Review Focus 1: a force clears
     tier D for a person's `wlpp reclaim`, never for the daemon."""
@@ -125,12 +128,16 @@ def test_auto_reclaim_frees_through_free_session_and_leaves_a_refusal(monkeypatc
             raise scratch.Refused("a file changed on scratch since archiving")
         return 1234
 
-    monkeypatch.setattr(auto_reclaim, "eligible", lambda now, prefix: [first, second])
+    monkeypatch.setattr(auto_reclaim, "eligible", lambda now, prefix, limit: [first, second])
+    monkeypatch.setattr("wl_preproc.archive.stage.share_unreachable", lambda root: None)
+    recorded = []
+    monkeypatch.setattr(auto_reclaim, "_record_refusal", lambda key, now, reason: recorded.append(key["subject"]))
     monkeypatch.setattr(scratch, "free_session", free)
     monkeypatch.setattr(scratch, "recorded_session_dir", lambda key, prefix: tmp_path / key["subject"])
     freed, errors = auto_reclaim.auto_reclaim(tmp_path, prefix="x", now=NOW)
     assert calls == [("ar6a", "daemon"), ("ar6b", "daemon")]
     assert freed == [{**second, "bytes_freed": 1234}]
+    assert recorded == ["ar6a"]
     assert errors == [f"auto-reclaim ar6a {NOW}: refused: a file changed on scratch since archiving"]
 
 
@@ -156,3 +163,61 @@ def test_the_report_lines_say_what_was_freed_and_what_waits():
         "- `nano` @ 2027-05-20 09:00 — free from 2027-06-04"]
     assert report_lines([], []) == ["## Freed automatically (24 h) — 0", "", "- none", "",
                                     "## Waiting on the grace before automatic freeing — 0", "", "- none"]
+
+
+
+def test_a_refused_session_is_recorded_skipped_for_its_grace_and_others_freed(monkeypatch, tmp_path, ready, prefix):
+    """The final review's I1: a session `free_session` refuses is recorded
+    and skipped for a grace, so it never holds the queue, and the pass walks
+    on until five are freed."""
+    from wl_preproc.archive import auto_reclaim, scratch
+    from wl_preproc.schema import archive
+
+    for n, days in enumerate((30, 20, 10)):
+        ready(f"ar8s{n}", days)
+    calls = []
+
+    def free(session_dir, key, nas_root, *, prefix, freed_by):
+        calls.append(key["subject"])
+        if key["subject"] == "ar8s0":
+            raise scratch.Refused("a file changed on scratch since archiving")
+        return 1
+
+    monkeypatch.setattr(scratch, "free_session", free)
+    monkeypatch.setattr(scratch, "recorded_session_dir", lambda key, prefix: tmp_path / key["subject"])
+    monkeypatch.setattr("wl_preproc.archive.stage.share_unreachable", lambda root: None)
+    freed, errors = auto_reclaim.auto_reclaim(tmp_path, prefix=prefix, now=NOW, limit=1)
+    assert [c for c in calls if c.startswith("ar8s")] == ["ar8s0", "ar8s1"]
+    assert [row["subject"] for row in freed] == ["ar8s1"] and len(errors) == 1
+    assert len(archive.AutoReclaimRefusal & {"subject": "ar8s0"}) == 1
+    assert "ar8s0" not in [k["subject"] for k in auto_reclaim.eligible(NOW, prefix=prefix)]
+
+
+def test_an_unreachable_share_frees_nothing_and_says_so(monkeypatch, tmp_path):
+    """The final review's M5: as `_archive_stage` does."""
+    from wl_preproc.archive import auto_reclaim
+
+    monkeypatch.setattr("wl_preproc.archive.stage.share_unreachable", lambda root: "the share is not mounted")
+    monkeypatch.setattr(auto_reclaim, "eligible", lambda *a, **k: pytest.fail("nothing is read"))
+    assert auto_reclaim.auto_reclaim(tmp_path, prefix="x", now=NOW) == (
+        [], ["auto-reclaim: the share is not mounted; nothing freed"])
+
+
+def test_the_daemons_stage_is_off_unless_asked_and_never_sinks_the_pass(monkeypatch, tmp_path):
+    """The final review's I4 and M3: off, or without a NAS root, nothing runs
+    and the count is None; on, it frees; a failure is an error line, never an
+    exception out of the pass."""
+    from wl_preproc import daemon
+    from wl_preproc.archive import auto_reclaim
+
+    monkeypatch.setattr(auto_reclaim, "auto_reclaim", lambda root, *, prefix: ([{"subject": "a"}], ["one refused"]))
+    assert daemon._auto_reclaim_stage(tmp_path, enabled=False, prefix="x") == (None, [])
+    assert daemon._auto_reclaim_stage(None, enabled=True, prefix="x") == (None, [])
+    assert daemon._auto_reclaim_stage(tmp_path, enabled=True, prefix="x") == (1, ["one refused"])
+
+    def broken(root, *, prefix):
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(auto_reclaim, "auto_reclaim", broken)
+    assert daemon._auto_reclaim_stage(tmp_path, enabled=True, prefix="x") == (
+        0, ["auto-reclaim: RuntimeError: the database went away"])

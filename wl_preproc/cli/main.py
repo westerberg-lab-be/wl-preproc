@@ -640,8 +640,10 @@ def main(argv: list[str] | None = None) -> int:
                 "archive before deleting anything."
             )
             return 2
-        # A person frees scratch; the daemon never does (2026-09-26
-        # rehydration design, section 0, ruling 1). Everything that must be
+        # A person frees scratch here; the daemon frees only with
+        # --auto-reclaim, only what every condition clears unforced, and
+        # through the same `free_session` (design spec
+        # `2026-12-06-auto-reclaim-design.md`). Everything that must be
         # true before deleting is checked inside `free_session`, not here, so
         # no caller can skip it.
         try:

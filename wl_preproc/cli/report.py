@@ -1761,10 +1761,11 @@ def _restart_line(row: dict) -> str:
 
 
 def _auto_reclaim_lines(at: datetime.datetime, *, prefix: str = DEFAULT_PREFIX) -> list[str]:
-    """Automatic reclamation's two sections (design spec
+    """Automatic reclamation's sections (design spec
     `2026-12-06-auto-reclaim-design.md` goal 5): what the daemon freed in the
-    last day, and what waits on its grace, with the day each becomes free."""
-    from wl_preproc.archive.auto_reclaim import report_lines, waiting
+    last day, what waits on its grace, with the day each becomes free, and
+    what is due but was not freed, with its latest refusal."""
+    from wl_preproc.archive.auto_reclaim import due, report_lines, waiting
     from wl_preproc.ingest import landing
     from wl_preproc.schema import archive
 
@@ -1772,7 +1773,8 @@ def _auto_reclaim_lines(at: datetime.datetime, *, prefix: str = DEFAULT_PREFIX) 
     since = landing.to_naive_utc(at - datetime.timedelta(hours=24))
     freed = (archive.ScratchReclamation & {"freed_by": "daemon"}
              & f"reclaimed_at > '{since:%Y-%m-%d %H:%M:%S}'").to_dicts(order_by="reclaimed_at")
-    return report_lines(freed, waiting(landing.to_naive_utc(at), prefix=prefix))
+    now = landing.to_naive_utc(at)
+    return report_lines(freed, waiting(now, prefix=prefix), due(now, prefix=prefix))
 
 
 def build_report(

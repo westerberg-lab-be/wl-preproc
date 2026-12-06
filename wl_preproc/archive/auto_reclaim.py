@@ -50,8 +50,11 @@ def published_since(session_key: dict) -> datetime.datetime | None:
 
 def _ready(*, prefix: str) -> list[tuple[datetime.datetime, dict]]:
     """Every session archived and not freed whose canonicals are published
-    and every reclamation condition passes unforced, with when its canonicals
-    were last published, the longest-published first."""
+    and every reclamation condition passes unforced, with when its grace
+    starts, the longest-waiting first. The grace starts at its canonicals'
+    latest publication, or at its latest rehydration where that is later: a
+    session a person restored stays restored for a grace (the final review's
+    I2)."""
     from wl_preproc.archive import reclaim
     from wl_preproc.archive.scratch import currently_freed
     from wl_preproc.schema import archive, pipeline
@@ -68,8 +71,19 @@ def _ready(*, prefix: str) -> list[tuple[datetime.datetime, dict]]:
         predicate = reclaim.reclaim_conditions(key, len(archive.ArchiveVerification & key), prefix=prefix)
         if predicate.forced or not all(condition.passed for condition in predicate.conditions):
             continue
+        rehydrated = (archive.ScratchRehydration & key).to_arrays("rehydrated_at")
+        if len(rehydrated):
+            since = max(since, max(rehydrated))
         ready.append((since, key))
     return sorted(ready, key=lambda pair: pair[0])
+
+
+def _last_refusal(key: dict) -> dict | None:
+    """The session's latest `AutoReclaimRefusal`, or None."""
+    from wl_preproc.schema import archive
+
+    rows = (archive.AutoReclaimRefusal & key).to_dicts(order_by="refused_at DESC", limit=1)
+    return rows[0] if rows else None
 
 
 def waiting(now: datetime.datetime, *, prefix: str = DEFAULT_PREFIX,
@@ -80,10 +94,12 @@ def waiting(now: datetime.datetime, *, prefix: str = DEFAULT_PREFIX,
     return [(key, since + grace) for since, key in _ready(prefix=prefix) if now - since < grace]
 
 
-def report_lines(freed: list[dict], waiting_rows: list[tuple[dict, datetime.datetime]]) -> list[str]:
-    """The daily report's two sections: the daemon's freeings of the last day
-    (`ScratchReclamation` rows, `freed_by` `daemon`), and the sessions
-    waiting on their grace."""
+def report_lines(freed: list[dict], waiting_rows: list[tuple[dict, datetime.datetime]],
+                 due_rows: list[tuple[dict, str | None]] | None = None) -> list[str]:
+    """The daily report's sections: the daemon's freeings of the last day
+    (`ScratchReclamation` rows, `freed_by` `daemon`), the sessions waiting on
+    their grace, and, where `due_rows` is given, those past it that a pass
+    left (the final review's M4), each with its latest refusal."""
     lines = [f"## Freed automatically (24 h) — {len(freed)}", ""]
     lines += [f"- `{row['subject']}` @ {row['session_datetime']:%Y-%m-%d %H:%M} — "
               f"{row['bytes_freed'] / 1024**3:.1f} GiB, at {row['reclaimed_at']:%Y-%m-%d %H:%M}"
@@ -91,41 +107,85 @@ def report_lines(freed: list[dict], waiting_rows: list[tuple[dict, datetime.date
     lines += ["", f"## Waiting on the grace before automatic freeing — {len(waiting_rows)}", ""]
     lines += [f"- `{key['subject']}` @ {key['session_datetime']:%Y-%m-%d %H:%M} — free from {free_on:%Y-%m-%d}"
               for key, free_on in waiting_rows] or ["- none"]
+    if due_rows is not None:
+        lines += ["", f"## Due for automatic freeing, not freed — {len(due_rows)}", ""]
+        lines += [f"- `{key['subject']}` @ {key['session_datetime']:%Y-%m-%d %H:%M} — "
+                  + (f"refused: {reason}" if reason else "waiting for a pass under the per-pass limit")
+                  for key, reason in due_rows] or ["- none"]
     return lines
 
 
-def eligible(now: datetime.datetime, *, prefix: str = DEFAULT_PREFIX, grace_days: int = AUTO_RECLAIM_GRACE_DAYS,
-             limit: int = AUTO_RECLAIM_PER_PASS) -> list[dict]:
-    """The sessions the daemon may free now (`now` naive UTC), the
-    longest-published first, at most `limit`: archived, not freed, published
-    `grace_days` ago, and every reclamation condition passing unforced. Each
-    condition is asked with the session's own verifications as its expected
-    files; `free_session` counts them again from the scratch copy before
-    freeing anything."""
+def _record_refusal(key: dict, now: datetime.datetime, reason: str) -> None:
+    """Record that `free_session` refused the session at `now`."""
+    from wl_preproc.schema import archive
+
+    archive.AutoReclaimRefusal.insert1({**key, "refused_at": now, "reason": reason[:1000]})
+
+
+def due(now: datetime.datetime, *, prefix: str = DEFAULT_PREFIX,
+        grace_days: int = AUTO_RECLAIM_GRACE_DAYS) -> list[tuple[dict, str | None]]:
+    """The sessions past their grace and not freed, each with the reason its
+    latest refusal gave, or None: after a pass, these are what it left (over
+    the per-pass limit, or refused), for the daily report."""
     grace = datetime.timedelta(days=grace_days)
-    return [key for since, key in _ready(prefix=prefix) if now - since >= grace][:limit]
+    return [(key, (_last_refusal(key) or {}).get("reason"))
+            for since, key in _ready(prefix=prefix) if now - since >= grace]
 
 
-def auto_reclaim(nas_root: Path, *, prefix: str = DEFAULT_PREFIX,
-                 now: datetime.datetime | None = None) -> tuple[list[dict], list[str]]:
-    """Free each `eligible` session through `free_session`, recorded as the
-    daemon's. Returns what was freed (`{**key, "bytes_freed"}`) and a line per
-    refusal or error: a session `free_session` refuses is left for the next
-    pass, and the others are still freed."""
+def eligible(now: datetime.datetime, *, prefix: str = DEFAULT_PREFIX, grace_days: int = AUTO_RECLAIM_GRACE_DAYS,
+             limit: int | None = AUTO_RECLAIM_PER_PASS) -> list[dict]:
+    """The sessions the daemon may free now (`now` naive UTC), the
+    longest-waiting first, at most `limit` (None: all): archived, not freed,
+    past their grace, every reclamation condition passing unforced, and not
+    refused by `free_session` within a grace. Each condition is asked with the
+    session's own verifications as its expected files; `free_session` counts
+    them again from the scratch copy before freeing anything."""
+    grace = datetime.timedelta(days=grace_days)
+    keys = []
+    for since, key in _ready(prefix=prefix):
+        if now - since < grace:
+            continue
+        refusal = _last_refusal(key)
+        if refusal is not None and now - refusal["refused_at"] < grace:
+            continue
+        keys.append(key)
+    return keys if limit is None else keys[:limit]
+
+
+def auto_reclaim(nas_root: Path, *, prefix: str = DEFAULT_PREFIX, now: datetime.datetime | None = None,
+                 limit: int = AUTO_RECLAIM_PER_PASS) -> tuple[list[dict], list[str]]:
+    """Free `eligible` sessions through `free_session`, recorded as the
+    daemon's, walking the longest-waiting first until `limit` are freed.
+    Returns what was freed (`{**key, "bytes_freed"}`) and a line per refusal
+    or error. A session `free_session` refuses is recorded and skipped for a
+    grace, so it never holds the queue, and the others are still freed. An
+    unreachable share frees nothing, as archiving does not write to one.
+
+    `nas_root` is the share root a person gives `wlpp reclaim`: the artifact's
+    recorded path already starts with its subject (the final review's C1)."""
+    from wl_preproc.archive import stage
     from wl_preproc.archive.scratch import Refused, free_session, recorded_session_dir
-    from wl_preproc.archive.stage import nas_root_for_subject
 
+    unreachable = stage.share_unreachable(nas_root)
+    if unreachable is not None:
+        return [], [f"auto-reclaim: {unreachable}; nothing freed"]
     now = now or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     freed, errors = [], []
-    for key in eligible(now, prefix=prefix):
+    for key in eligible(now, prefix=prefix, limit=None):
+        if len(freed) >= limit:
+            break
+        where = f"auto-reclaim {key['subject']} {key['session_datetime']}"
         try:
             session_dir = Path(recorded_session_dir(key, prefix=prefix))
-            bytes_freed = free_session(session_dir, key, nas_root_for_subject(nas_root, key), prefix=prefix,
-                                       freed_by="daemon")
+            bytes_freed = free_session(session_dir, key, nas_root, prefix=prefix, freed_by="daemon")
         except Refused as error:
-            errors.append(f"auto-reclaim {key['subject']} {key['session_datetime']}: refused: {error}")
+            errors.append(f"{where}: refused: {error}")
+            try:
+                _record_refusal(key, now, str(error))
+            except Exception as record_error:  # noqa: BLE001 -- the pass goes on; the refusal is still a line
+                errors.append(f"{where}: refusal not recorded: {type(record_error).__name__}: {record_error}")
         except Exception as error:  # noqa: BLE001 -- one session's failure never stops the others
-            errors.append(f"auto-reclaim {key['subject']} {key['session_datetime']}: {type(error).__name__}: {error}")
+            errors.append(f"{where}: {type(error).__name__}: {error}")
         else:
             freed.append({**key, "bytes_freed": bytes_freed})
     return freed, errors

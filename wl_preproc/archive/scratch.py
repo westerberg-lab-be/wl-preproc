@@ -8,9 +8,13 @@ back in is always moved through `root/.<name><suffix>/<name>`: the root's
 child is the dot directory, which holds no manifest of its own, and the
 watcher never sees the session inside it (design section 1, fact 4).
 
-**A person frees scratch.** Nothing in `daemon.py` calls `free_session`
-(design section 0, ruling 1; `tests/cli/test_reclaim_and_rehydrate.py::
-test_the_daemon_never_frees_a_session`).
+**Who frees scratch.** A person, by `wlpp reclaim`; and, opt-in, the daemon
+with `--auto-reclaim`, which reaches `free_session` only through
+`archive/auto_reclaim.py` and only for what every condition clears unforced
+(design section 0, ruling 1, revised by the requester's ruling of 2026-11-21;
+design spec `2026-12-06-auto-reclaim-design.md`;
+`tests/cli/test_reclaim_and_rehydrate.py::
+test_the_daemon_frees_only_through_automatic_reclamation`).
 """
 
 from __future__ import annotations
