@@ -48,14 +48,10 @@ def published_since(session_key: dict) -> datetime.datetime | None:
     return max(times)
 
 
-def eligible(now: datetime.datetime, *, prefix: str = DEFAULT_PREFIX, grace_days: int = AUTO_RECLAIM_GRACE_DAYS,
-             limit: int = AUTO_RECLAIM_PER_PASS) -> list[dict]:
-    """The sessions the daemon may free now (`now` naive UTC), the
-    longest-published first, at most `limit`: archived, not freed, published
-    `grace_days` ago, and every reclamation condition passing unforced. Each
-    condition is asked with the session's own verifications as its expected
-    files; `free_session` counts them again from the scratch copy before
-    freeing anything."""
+def _ready(*, prefix: str) -> list[tuple[datetime.datetime, dict]]:
+    """Every session archived and not freed whose canonicals are published
+    and every reclamation condition passes unforced, with when its canonicals
+    were last published, the longest-published first."""
     from wl_preproc.archive import reclaim
     from wl_preproc.archive.scratch import currently_freed
     from wl_preproc.schema import archive, pipeline
@@ -67,13 +63,47 @@ def eligible(now: datetime.datetime, *, prefix: str = DEFAULT_PREFIX, grace_days
         if (key["subject"], key["session_datetime"]) in freed:
             continue
         since = published_since(key)
-        if since is None or now - since < datetime.timedelta(days=grace_days):
+        if since is None:
             continue
         predicate = reclaim.reclaim_conditions(key, len(archive.ArchiveVerification & key), prefix=prefix)
         if predicate.forced or not all(condition.passed for condition in predicate.conditions):
             continue
         ready.append((since, key))
-    return [key for _since, key in sorted(ready, key=lambda pair: pair[0])[:limit]]
+    return sorted(ready, key=lambda pair: pair[0])
+
+
+def waiting(now: datetime.datetime, *, prefix: str = DEFAULT_PREFIX,
+            grace_days: int = AUTO_RECLAIM_GRACE_DAYS) -> list[tuple[dict, datetime.datetime]]:
+    """The sessions every condition clears that wait only on their grace, each
+    with when it becomes free, for the daily report."""
+    grace = datetime.timedelta(days=grace_days)
+    return [(key, since + grace) for since, key in _ready(prefix=prefix) if now - since < grace]
+
+
+def report_lines(freed: list[dict], waiting_rows: list[tuple[dict, datetime.datetime]]) -> list[str]:
+    """The daily report's two sections: the daemon's freeings of the last day
+    (`ScratchReclamation` rows, `freed_by` `daemon`), and the sessions
+    waiting on their grace."""
+    lines = [f"## Freed automatically (24 h) — {len(freed)}", ""]
+    lines += [f"- `{row['subject']}` @ {row['session_datetime']:%Y-%m-%d %H:%M} — "
+              f"{row['bytes_freed'] / 1024**3:.1f} GiB, at {row['reclaimed_at']:%Y-%m-%d %H:%M}"
+              for row in freed] or ["- none"]
+    lines += ["", f"## Waiting on the grace before automatic freeing — {len(waiting_rows)}", ""]
+    lines += [f"- `{key['subject']}` @ {key['session_datetime']:%Y-%m-%d %H:%M} — free from {free_on:%Y-%m-%d}"
+              for key, free_on in waiting_rows] or ["- none"]
+    return lines
+
+
+def eligible(now: datetime.datetime, *, prefix: str = DEFAULT_PREFIX, grace_days: int = AUTO_RECLAIM_GRACE_DAYS,
+             limit: int = AUTO_RECLAIM_PER_PASS) -> list[dict]:
+    """The sessions the daemon may free now (`now` naive UTC), the
+    longest-published first, at most `limit`: archived, not freed, published
+    `grace_days` ago, and every reclamation condition passing unforced. Each
+    condition is asked with the session's own verifications as its expected
+    files; `free_session` counts them again from the scratch copy before
+    freeing anything."""
+    grace = datetime.timedelta(days=grace_days)
+    return [key for since, key in _ready(prefix=prefix) if now - since >= grace][:limit]
 
 
 def auto_reclaim(nas_root: Path, *, prefix: str = DEFAULT_PREFIX,

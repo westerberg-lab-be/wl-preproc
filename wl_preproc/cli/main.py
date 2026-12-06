@@ -258,6 +258,11 @@ def main(argv: list[str] | None = None) -> int:
     # downstream (`nas_root_for_subject`, `record_archive_outcome`) does path
     # arithmetic on it.
     daemon_p.add_argument("--nas-root", type=Path, default=None)
+    # Automatic reclamation (design spec `2026-12-06-auto-reclaim-design.md`):
+    # off by default; frees at most 5 sessions a pass, each 7 days after its
+    # canonical was published, through `free_session`.
+    daemon_p.add_argument("--auto-reclaim", action="store_true",
+                          help="free sessions whose every reclamation check passes, 7 days after publication")
     daemon_p.add_argument("--host", default=None)
     daemon_p.add_argument("--share", default=None)
     # Optional like `--nas-root`: absent, the NWB builder stage is skipped
@@ -848,6 +853,9 @@ def main(argv: list[str] | None = None) -> int:
         from wl_preproc.nwb.publish import Share
 
         _set_nidq_timezone(parser, args)
+        if args.auto_reclaim and args.nas_root is None:
+            # It frees only what the NAS's artifact is proven to hold.
+            parser.error("--auto-reclaim needs --nas-root: a session is freed only from its proven archive")
         shares = {}
         if args.nwb_fast_headroom_gb is not None and args.nwb_fast_headroom_gb < 0:
             parser.error("--nwb-fast-headroom-gb cannot be negative")
@@ -875,10 +883,13 @@ def main(argv: list[str] | None = None) -> int:
         report = run_once(
             prefix=args.prefix, nas_root=args.nas_root, host=args.host, share=args.share,
             nwb_root=args.nwb_root, nwb_slow=shares.get("slow"), nwb_fast=shares.get("fast"),
+            auto_reclaim=args.auto_reclaim,
         )
         print(f"populated: {report['populated']}")
         print(f"stale jobs reaped: {report['stale_jobs_reaped']}")
         print(f"freed sessions skipped: {report['freed_skipped']}")
+        if report.get("auto_reclaimed") is not None:
+            print(f"freed automatically: {report['auto_reclaimed']}")
         # `None`, not `0`: `run_once` returns `None` specifically when
         # archival was never configured, so this is never collapsed into the
         # same line a genuinely-ran-and-found-nothing pass would print --

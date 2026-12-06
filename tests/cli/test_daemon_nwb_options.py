@@ -75,3 +75,28 @@ def test_an_unknown_detector_is_refused_by_every_command_that_takes_one(command,
     # (the older minors' full suite, test_daemon_takes_with_detector).
     assert main([*command, "--with-detector", "no-such-detector"]) == 2
     assert "no-such-detector" in capsys.readouterr().err
+
+
+def test_auto_reclaim_is_off_unless_asked_and_needs_the_nas(monkeypatch, capsys):
+    """Automatic reclamation (design spec `2026-12-06-auto-reclaim-design.md`):
+    `--auto-reclaim` reaches the pass; it frees from the NAS's proof, so it
+    needs `--nas-root`."""
+    from wl_preproc import daemon
+    from wl_preproc.cli.main import main
+
+    seen = []
+
+    def fake_run_once(**kwargs):
+        seen.append(kwargs.get("auto_reclaim"))
+        return {"populated": 0, "stale_jobs_reaped": 0, "freed_skipped": 0, "archived": None, "nwb": None,
+                "nwb_published": None, "nwb_moved": None, "nwb_corrected": None, "auto_reclaimed": None,
+                "errors": []}
+
+    monkeypatch.setattr(daemon, "run_once", fake_run_once)
+    monkeypatch.setattr("wl_preproc.eye.detect.registry.unavailable_detectors", lambda: {})
+    assert main(["daemon"]) == 0 and seen == [False]
+    with pytest.raises(SystemExit) as raised:
+        main(["daemon", "--auto-reclaim"])
+    assert raised.value.code == 2
+    assert "--auto-reclaim needs --nas-root" in capsys.readouterr().err
+    assert main(["daemon", "--auto-reclaim", "--nas-root", "/tmp/nas"]) == 0 and seen[-1] is True

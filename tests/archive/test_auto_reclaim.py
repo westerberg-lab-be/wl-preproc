@@ -108,3 +108,51 @@ def test_free_session_records_who_freed():
 
     assert inspect.signature(free_session).parameters["freed_by"].default == "person"
     assert "freed_by" in archive.ScratchReclamation.heading.secondary_attributes
+
+
+def test_auto_reclaim_frees_through_free_session_and_leaves_a_refusal(monkeypatch, tmp_path):
+    """Review Focus 3: a session `free_session` refuses is a line and is left;
+    the others are still freed, recorded as the daemon's."""
+    from wl_preproc.archive import auto_reclaim, scratch
+
+    first = {"subject": "ar6a", "session_datetime": NOW}
+    second = {"subject": "ar6b", "session_datetime": NOW}
+    calls = []
+
+    def free(session_dir, key, nas_root, *, prefix, freed_by):
+        calls.append((key["subject"], freed_by))
+        if key is first:
+            raise scratch.Refused("a file changed on scratch since archiving")
+        return 1234
+
+    monkeypatch.setattr(auto_reclaim, "eligible", lambda now, prefix: [first, second])
+    monkeypatch.setattr(scratch, "free_session", free)
+    monkeypatch.setattr(scratch, "recorded_session_dir", lambda key, prefix: tmp_path / key["subject"])
+    freed, errors = auto_reclaim.auto_reclaim(tmp_path, prefix="x", now=NOW)
+    assert calls == [("ar6a", "daemon"), ("ar6b", "daemon")]
+    assert freed == [{**second, "bytes_freed": 1234}]
+    assert errors == [f"auto-reclaim ar6a {NOW}: refused: a file changed on scratch since archiving"]
+
+
+def test_a_session_inside_its_grace_is_waiting_with_the_day_it_becomes_free(ready, prefix):
+    from wl_preproc.archive.auto_reclaim import waiting
+
+    ready("ar7wait", 3)
+    found = {key["subject"]: free_on for key, free_on in waiting(NOW, prefix=prefix)}
+    assert found["ar7wait"] == NOW - datetime.timedelta(days=3) + datetime.timedelta(days=7)
+
+
+def test_the_report_lines_say_what_was_freed_and_what_waits():
+    from wl_preproc.archive.auto_reclaim import report_lines
+
+    freed = [{"subject": "pico", "session_datetime": datetime.datetime(2027, 5, 1, 9, 0),
+              "reclaimed_at": datetime.datetime(2027, 6, 1, 3, 0), "bytes_freed": 3 * 1024**3}]
+    waiting = [({"subject": "nano", "session_datetime": datetime.datetime(2027, 5, 20, 9, 0)},
+                datetime.datetime(2027, 6, 4, 10, 0))]
+    assert report_lines(freed, waiting) == [
+        "## Freed automatically (24 h) — 1", "",
+        "- `pico` @ 2027-05-01 09:00 — 3.0 GiB, at 2027-06-01 03:00",
+        "", "## Waiting on the grace before automatic freeing — 1", "",
+        "- `nano` @ 2027-05-20 09:00 — free from 2027-06-04"]
+    assert report_lines([], []) == ["## Freed automatically (24 h) — 0", "", "- none", "",
+                                    "## Waiting on the grace before automatic freeing — 0", "", "- none"]
