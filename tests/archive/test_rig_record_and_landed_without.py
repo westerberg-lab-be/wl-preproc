@@ -12,12 +12,12 @@ import datetime
 import pytest
 import yaml
 
-from wl_preproc.archive.stage import archive_session
-from wl_preproc.archive.verify import verify_store
-from wl_preproc.contracts.done import blake3_file
-from wl_preproc.contracts.paths import SessionLayout
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.archive.stage import archive_session
+from wl_xpreproc.archive.verify import verify_store
+from wl_xpreproc.contracts.done import blake3_file
+from wl_xpreproc.contracts.paths import SessionLayout
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 def _session(tmp_path):
@@ -38,7 +38,7 @@ def _expect_the_rigs_record(layout):
 
 
 def _landed_without(key, system, session_dir, prefix):
-    from wl_preproc.schema import ingest
+    from wl_xpreproc.schema import ingest
 
     ingest.activate(prefix=prefix)
     ingest.LandedWithout.insert1({**key, "system": system, "actor": "J. W.", "reason": "r",
@@ -60,8 +60,8 @@ def test_a_session_with_only_the_rigs_record_lands_verified_and_archives(tmp_pat
     so nothing is lost. It is deleted afterwards: it has no clock."""
     import shutil
 
-    from wl_preproc.ingest.watcher import Outcome, scan_once
-    from wl_preproc.schema import ingest, pipeline
+    from wl_xpreproc.ingest.watcher import Outcome, scan_once
+    from wl_xpreproc.schema import ingest, pipeline
 
     layout = _session(tmp_path)
     text = layout.manifest_path.read_text().replace(f"subject: {CI_RECIPE.subject}", "subject: arcrig2")
@@ -92,7 +92,7 @@ def test_a_corrupt_marker_of_a_system_landed_without_does_not_stop_the_archive(t
 def test_partial_files_of_a_system_landed_without_are_stored_as_they_are(tmp_path, dj_conn, prefix):
     """A SpikeGLX transfer that stalled can leave a `.bin` without its `.meta`:
     stored byte for byte, never laid out as a stream it cannot be."""
-    from wl_preproc.archive.verify import stored_paths
+    from wl_xpreproc.archive.verify import stored_paths
 
     layout = _session(tmp_path)
     meta = next(layout.system_dir("spikeglx").rglob("*.meta"))
@@ -108,7 +108,7 @@ def test_partial_files_of_a_system_landed_without_are_stored_as_they_are(tmp_pat
 def test_a_partial_intan_recording_of_a_system_landed_without_is_stored_as_it_is(tmp_path, dj_conn, prefix):
     """An RHS transfer that stalled can leave `amplifier.dat` without its
     `time.dat`: stored byte for byte too."""
-    from wl_preproc.archive.verify import stored_paths
+    from wl_xpreproc.archive.verify import stored_paths
 
     layout = _session(tmp_path)
     amplifier = layout.system_dir("rhs") / "amplifier.dat"
@@ -124,7 +124,7 @@ def test_a_partial_intan_recording_of_a_system_landed_without_is_stored_as_it_is
 @pytest.fixture(autouse=True)
 def _forget_what_was_landed_without(dj_conn, prefix):
     yield
-    from wl_preproc.schema import ingest
+    from wl_xpreproc.schema import ingest
 
     ingest.activate(prefix=prefix)
     (ingest.LandedWithout & "subject in ('arcwvd1', 'arcwvd2', 'arcwvd3')").delete(prompt=False)

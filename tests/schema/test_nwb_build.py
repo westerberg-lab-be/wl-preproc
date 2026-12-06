@@ -18,8 +18,8 @@ _SUBJECT = "nwbstep1"
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
-    from wl_preproc.schema import detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import detect
 
     daemon.activate_all(prefix=prefix)
     detect.register_default_paramsets()
@@ -31,8 +31,8 @@ def _request(key, idempotency_key, montage, runs, run_numbers=None):
     (`tests/positions.py::seed_montage`): call it after the session's last daemon pass before `accept()`. The
     session records no ephys, so the daemon derived it `not_needed`, and the derivation keeps that status."""
     from tests.positions import listed_seq, seed_montage
-    from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
-    from wl_preproc.schema import core
+    from wl_xpreproc.contracts.protocol import JobRequest, MetadataBundle
+    from wl_xpreproc.schema import core
 
     seed_montage(key, montage, status=(core.MontageDerivation & key).fetch1("positions_status"))
     selection = {"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC),
@@ -56,7 +56,7 @@ def _montage(runs):
 def _derivative(session_key, runs, prefix, run):
     """The one-run derivative over `run`. `accept` returns the activation it
     already holds for a run set, so every caller gets the same one."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     return accept(_request(session_key, f"nwbstep1-run-{run['run_number']}", _montage(runs), runs,
                            run_numbers=[run["run_number"]]), prefix=prefix)
@@ -82,9 +82,9 @@ def activation(daemon_module, prefix, tmp_path_factory):
     critical. Returns `(session_key, activation_key, runs)`, the runs as
     wl.works sends them."""
     from tests.schema.test_detect_populate import TRIAL_DURATION_S, _build_stepped_session
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
 
     split = [{"task_type": SyntheticTask.RF_MAP, "n_trials": n, "trial_duration_s": TRIAL_DURATION_S} for n in (3, 2)]
     session_key, _segment, _onsets = _build_stepped_session(
@@ -106,7 +106,7 @@ def activation(daemon_module, prefix, tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def built(activation, tmp_path_factory):
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     _session_key, key, _runs = activation
     return build(key, tmp_path_factory.mktemp("nwb"))
@@ -133,8 +133,8 @@ def _built_with_nickname(activation, tmp_path_factory, nickname):
     `nickname`; the subject's row is restored after."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import pipeline
 
     _session_key, key, _runs = activation
     restrict = {"subject": _SUBJECT}
@@ -189,7 +189,7 @@ def _forget_request(session_key, montage_id, *request_keys):
     """Drop what a test's own requests left, so the stage tests that count
     the session's activations are unmoved: its montage (and with it its
     activations) and the requests."""
-    from wl_preproc.schema import core, request
+    from wl_xpreproc.schema import core, request
 
     (core.Montage & {**session_key, "montage_id": montage_id}).delete(prompt=False)
     for request_key in request_keys:
@@ -199,8 +199,8 @@ def _forget_request(session_key, montage_id, *request_keys):
 def test_a_marked_run_is_marked_in_its_file(activation, prefix, tmp_path_factory):
     """Design spec `2026-11-24-wl-works-requests-design.md` section 4.1: the
     file's runs table and description carry the marks of its own request."""
-    from wl_preproc.nwb.build import build
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.responder.jobs import accept
 
     session_key, _key, runs = activation
     montage = {**_montage(runs), "montage_id": 5}
@@ -216,8 +216,8 @@ def test_a_marked_run_is_marked_in_its_file(activation, prefix, tmp_path_factory
 def test_each_file_reads_its_own_requests_marks(activation, prefix, tmp_path_factory):
     """Review focus 2: the replacement, sent unmarked, builds a file reading
     none; the first file's marks are unchanged."""
-    from wl_preproc.nwb.build import build
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.responder.jobs import accept
 
     session_key, _key, runs = activation
     montage = {**_montage(runs), "montage_id": 6}
@@ -243,9 +243,9 @@ def test_the_file_leaves_out_what_ends_before_it_starts(activation, prefix, tmp_
     the three and names each in its notes."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.build import build
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
 
     session_key, _key, runs = activation
     first, second = sorted(runs, key=lambda r: r["run_number"])
@@ -310,8 +310,8 @@ def test_the_file_places_t0_as_stored(activation, tmp_path_factory):
     start time, and in what `record` stores."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import timebase
 
     session_key, key, _runs = activation
     stored = (timebase.ClockReference & session_key).fetch1()
@@ -339,7 +339,7 @@ def test_runs_blocks_trials_and_events_carry_the_tables_times(activation, built)
     are the measured ones inside them; each trial carries its run."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     session_key, _key, runs = activation
     with NWBHDF5IO(str(built.path), "r") as handle:
@@ -373,7 +373,7 @@ def test_the_trials_carry_the_rigs_conditions_and_settings(activation, built):
     conditions table's, never a trials column."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.synth.peripherals import rig_condition
+    from wl_xpreproc.synth.peripherals import rig_condition
 
     with NWBHDF5IO(str(built.path), "r") as handle:
         nwb = handle.read()
@@ -390,8 +390,8 @@ def test_the_trials_carry_the_rigs_conditions_and_settings(activation, built):
 def test_the_description_describes_the_file(activation, built):
     """Design spec `2026-09-29-nwb-publishing-design.md` section 2, on the
     synthetic session: what is in the file, by what actually ran."""
-    from wl_preproc.contracts.nwb_description import NwbDescription
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.contracts.nwb_description import NwbDescription
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     description = built.description
     NwbDescription.model_validate(description)
@@ -414,7 +414,7 @@ def test_the_description_describes_the_file(activation, built):
 def test_the_eye_is_on_session_time_and_every_detector_is_there(activation, built):
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     with NWBHDF5IO(str(built.path), "r") as handle:
         nwb = handle.read()
@@ -432,7 +432,7 @@ def test_the_eye_is_on_session_time_and_every_detector_is_there(activation, buil
 
 
 def test_every_dataset_is_checksummed_and_a_rebuild_matches(activation, built, tmp_path_factory):
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     _session_key, key, _runs = activation
     with h5py.File(built.path) as handle:
@@ -485,8 +485,8 @@ def test_a_derivative_holds_only_its_own_run(activation, prefix, tmp_path_factor
     inside it or on its ends, and nothing from the other run."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.build import build
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.responder.jobs import accept
 
     session_key, _key, runs = activation
     second = max(runs, key=lambda r: r["start_s"])
@@ -516,9 +516,9 @@ def test_an_eye_event_that_crosses_its_runs_end_keeps_its_true_end(activation, b
     saccade, and restored after."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.build import build
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
 
     session_key, _key, runs = activation
     first, second = sorted(runs, key=lambda r: r["start_s"])
@@ -557,8 +557,8 @@ def test_an_activation_with_no_runs_is_refused(activation, tmp_path_factory):
     """`accept()` refuses a montage whose window holds no measured run, so
     such an activation is written here directly. It is left in place: the
     daemon stage's test below finds it refused."""
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import core
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import core
 
     session_key, _key, runs = activation
     end = max(r["end_s"] for r in runs) + 1.0
@@ -577,8 +577,8 @@ def test_an_eye_without_calibration_is_left_out_and_the_rest_is_built(activation
     description says which eye is missing."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import eye as eye_schema
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import eye as eye_schema
 
     real = eye_schema._map_from_row
     monkeypatch.setattr(eye_schema, "_map_from_row", lambda row: None if row["eye"] == "right" else real(row))
@@ -601,8 +601,8 @@ def test_a_session_without_an_eye_recording_is_built_without_one(activation, mon
     modules."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb import gather
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb import gather
+    from wl_xpreproc.nwb.build import build
 
     monkeypatch.setattr(gather, "_eye", lambda *args: None)
     _session_key, key, _runs = activation
@@ -618,8 +618,8 @@ def test_a_session_without_an_eye_recording_is_built_without_one(activation, mon
 def test_the_stage_skips_a_freed_session(activation, tmp_path_factory):
     """A freed session's files are gone from scratch; the stage records
     nothing for it until it is rehydrated, like every other stage."""
-    from wl_preproc.nwb.build import run_stage
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.build import run_stage
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, _runs = activation
     before = len(nwb_schema.NwbFile & session_key)
@@ -634,12 +634,12 @@ def test_the_stage_skips_a_freed_session(activation, tmp_path_factory):
 
 def test_the_command_builds_once_and_rebuilds_only_when_its_row_is_deleted(activation, prefix, tmp_path_factory,
                                                                           capsys):
-    """`wlpp nwb build` records what it wrote, refuses to overwrite a
+    """`wlxpp nwb build` records what it wrote, refuses to overwrite a
     recorded activation and says how to rebuild; with the row deleted it
     rebuilds over the same path, to the same checksums."""
-    from wl_preproc.cli.main import main
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.cli.main import main
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     montage = _montage(runs)
@@ -666,8 +666,8 @@ def test_the_command_builds_once_and_rebuilds_only_when_its_row_is_deleted(activ
 def test_the_daemon_stage_records_every_activation(activation, daemon_module, prefix, tmp_path_factory):
     """`run_once(nwb_root=...)`: one `NwbFile` row per activation, with its
     datasets; without a root the stage is skipped and says so."""
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema import request, timebase
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import request, timebase
 
     assert daemon_module.run_once(prefix=prefix)["nwb"] is None
     report = daemon_module.run_once(prefix=prefix, nwb_root=tmp_path_factory.mktemp("nwb-daemon"))
@@ -691,7 +691,7 @@ def slow_share(tmp_path_factory):
     """One slow share for the whole module, as a real deployment has: a file
     published in one test is where the next one looks. Its `nwb/` folder is
     made once, as a person sets a share up."""
-    from wl_preproc.nwb.publish import NWB_DIR, Share
+    from wl_xpreproc.nwb.publish import NWB_DIR, Share
 
     mount = tmp_path_factory.mktemp("nwb-slow")
     (mount / NWB_DIR).mkdir()
@@ -700,7 +700,7 @@ def slow_share(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def fast_share(tmp_path_factory):
-    from wl_preproc.nwb.publish import NWB_DIR, Share
+    from wl_xpreproc.nwb.publish import NWB_DIR, Share
 
     mount = tmp_path_factory.mktemp("nwb-fast")
     (mount / NWB_DIR).mkdir()
@@ -709,7 +709,7 @@ def fast_share(tmp_path_factory):
 
 def _set_active(*keys):
     """What PUT /nwb/active records: the whole set, as JSON carries it."""
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     nwb_schema.ActiveSet.insert1({
         "received_at": datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None),
@@ -718,7 +718,7 @@ def _set_active(*keys):
 
 
 def _placed_path(share, key):
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     identifier = (nwb_schema.NwbFile & key).fetch1("nwb_identifier")
     subject, session_id = identifier.split(".")[:2]
@@ -728,7 +728,7 @@ def _placed_path(share, key):
 def _unrecord(key, *shares):
     """Delete an activation's row and any file it published: what an
     operator does before rebuilding it."""
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     if nwb_schema.NwbFile & key:
         for share in shares:
@@ -743,8 +743,8 @@ def test_the_daemon_publishes_every_written_file_to_the_slow_share(activation, d
     """Design spec `2026-09-29-nwb-publishing-design.md` section 4: verified,
     described, recorded as a change and a placement, and the scratch copy
     deleted. Only `written` files are published."""
-    from wl_preproc.nwb.publish import current_placement, description_path, mismatches
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.publish import current_placement, description_path, mismatches
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, key, _runs = activation
     slow = slow_share
@@ -766,9 +766,9 @@ def test_the_daemon_publishes_every_written_file_to_the_slow_share(activation, d
 
 
 def test_publishing_skips_a_freed_session(activation, prefix, slow_share, tmp_path_factory):
-    from wl_preproc.nwb import build as build_module
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import build as build_module
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[-1])
@@ -782,9 +782,9 @@ def test_a_publish_that_fails_verification_records_nothing_and_retries(activatio
                                                                        tmp_path_factory):
     """Section 4: a copy that does not verify is deleted and reported, no
     placement is recorded, and the next pass publishes it."""
-    from wl_preproc.nwb import build as build_module
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import build as build_module
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[-1])
@@ -809,9 +809,9 @@ def test_publishing_never_overwrites_a_file_no_placement_records(activation, pre
     the lab's annotations exist only inside it. Here the published file's
     written-once data differs from the rebuild's, so it is not adopted
     either (the final review's C1 and I2: a matching one is)."""
-    from wl_preproc.nwb import build as build_module
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import build as build_module
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[0])
@@ -835,8 +835,8 @@ def test_the_active_set_moves_a_file_to_the_fast_share_and_back_with_its_annotat
     """Design spec `2026-09-29-nwb-publishing-design.md` section 5: one live
     copy, moved by the daemon to whichever share the latest active set
     wants; an annotation appended on the fast share travels back with it."""
-    from wl_preproc.nwb.publish import current_placement, description_path, run_placement
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.publish import current_placement, description_path, run_placement
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs = activation
     _set_active(key)
@@ -862,7 +862,7 @@ def test_the_active_set_moves_a_file_to_the_fast_share_and_back_with_its_annotat
 def test_changed_written_once_data_stops_a_move(activation, slow_share, fast_share):
     """Section 5: something changed data that must never change; the file
     stays where it is, and the report names the dataset."""
-    from wl_preproc.nwb.publish import current_placement, run_placement
+    from wl_xpreproc.nwb.publish import current_placement, run_placement
 
     _session_key, key, _runs = activation
     path = slow_share.local(current_placement(key)["path"])
@@ -883,7 +883,7 @@ def test_changed_written_once_data_stops_a_move(activation, slow_share, fast_sha
 def test_the_fast_share_headroom_stops_a_move(activation, slow_share, fast_share):
     import dataclasses
 
-    from wl_preproc.nwb.publish import current_placement, run_placement
+    from wl_xpreproc.nwb.publish import current_placement, run_placement
 
     _session_key, key, _runs = activation
     _set_active(key)
@@ -900,7 +900,7 @@ def test_an_old_copy_that_could_not_be_deleted_is_removed_on_the_next_pass(activ
     """Review Focus 1 (the plan): a reader holds the old copy, or the share
     refuses the delete. The move stands; the next pass finishes it, so one
     live copy remains and a later move back is not stuck on a conflict."""
-    from wl_preproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb import publish as publish_module
 
     _session_key, key, _runs = activation
     old = slow_share.local(publish_module.current_placement(key)["path"])
@@ -928,8 +928,8 @@ def test_an_old_copy_that_could_not_be_deleted_is_removed_on_the_next_pass(activ
 def test_an_active_set_naming_a_refused_file_changes_nothing(activation, slow_share, fast_share):
     """Review Focus 4 (the plan): wl.works may name any activation. A refused
     one is accepted, never published or moved, and costs no error a pass."""
-    from wl_preproc.nwb.publish import current_placement, run_placement, run_publish
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.publish import current_placement, run_placement, run_publish
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, _runs = activation
     refused = (nwb_schema.NwbFile & session_key & {"status": "refused"}).keys()
@@ -947,7 +947,7 @@ def test_an_active_set_naming_a_refused_file_changes_nothing(activation, slow_sh
 def test_a_published_file_deleted_by_hand_is_reported_not_moved(activation, slow_share, fast_share):
     """Review Focus 5 (the plan): the file is gone from its share. The
     placement stays as recorded and every pass says so, by path."""
-    from wl_preproc.nwb.publish import current_placement, run_placement
+    from wl_xpreproc.nwb.publish import current_placement, run_placement
 
     _session_key, key, _runs = activation
     path = slow_share.local(current_placement(key)["path"])
@@ -966,8 +966,8 @@ def test_a_published_file_deleted_by_hand_is_reported_not_moved(activation, slow
 def test_an_active_activation_publishes_straight_to_the_fast_share(activation, prefix, slow_share, fast_share,
                                                                    tmp_path_factory):
     """Section 5: a dataset can be marked active before its files exist."""
-    from wl_preproc.nwb import build as build_module
-    from wl_preproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb import build as build_module
+    from wl_xpreproc.nwb import publish as publish_module
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[-1])
@@ -986,10 +986,10 @@ def test_the_listing_and_the_active_set_through_the_responders_functions(activat
     """Design spec `2026-09-29-nwb-publishing-design.md` section 6, against
     the database: what GET /nwb lists, what its cursor holds back, and what
     PUT /nwb/active records, unknown activations named."""
-    from wl_preproc.contracts.protocol import ActiveSetRequest
-    from wl_preproc.nwb.publish import activation_tuple, active_keys, run_placement
-    from wl_preproc.responder.nwb import list_files, set_active
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.contracts.protocol import ActiveSetRequest
+    from wl_xpreproc.nwb.publish import activation_tuple, active_keys, run_placement
+    from wl_xpreproc.responder.nwb import list_files, set_active
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs = activation
     identifier = (nwb_schema.NwbFile & key).fetch1("nwb_identifier")
@@ -1025,7 +1025,7 @@ def _annotation(path, name="/lab_annotation"):
 def _fresh(key, prefix, slow_share, fast_share, tmp_path_factory, label):
     """An activation with no row and no published file, then built and
     recorded: a clean start whatever earlier tests left."""
-    from wl_preproc.nwb import build as build_module
+    from wl_xpreproc.nwb import build as build_module
 
     _unrecord(key, slow_share, fast_share)
     build_module.record(key, build_module.build(key, tmp_path_factory.mktemp(label)))
@@ -1034,14 +1034,14 @@ def _fresh(key, prefix, slow_share, fast_share, tmp_path_factory, label):
 @pytest.mark.parametrize("old_tier", ["fast", "slow"])
 def test_a_rebuilt_row_takes_over_its_annotated_published_file_on_either_share(
         activation, prefix, slow_share, fast_share, tmp_path_factory, old_tier):
-    """The final review's C1. `wlpp nwb build` says to delete a row to
+    """The final review's C1. `wlxpp nwb build` says to delete a row to
     rebuild it. The rebuild must not publish beside the old, annotated copy
     on the other share, and placement must not then delete that copy as a
     leftover: the matching copy is adopted where it is, and moved with its
     annotations if the active set wants it elsewhere."""
-    from wl_preproc.nwb import build as build_module
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import build as build_module
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[0])
@@ -1074,9 +1074,9 @@ def test_an_unrecorded_copy_with_other_data_on_the_other_share_is_refused(activa
                                                                            fast_share, tmp_path_factory):
     """C1's other half: a copy on the share publishing did not choose, whose
     written-once data differs, is neither adopted nor published beside."""
-    from wl_preproc.nwb import build as build_module
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import build as build_module
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[0])
@@ -1108,7 +1108,7 @@ def test_the_sweep_deletes_only_a_leftover_its_history_records_beside_a_present_
     one."""
     import shutil
 
-    from wl_preproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb import publish as publish_module
 
     session_key, key, runs = activation
     stranger_key = _derivative(session_key, runs, prefix, runs[-1])
@@ -1139,8 +1139,8 @@ def test_placement_moves_a_freed_sessions_file(activation, daemon_module, prefix
     """C2. Placement touches only the NAS and the database, never scratch,
     and Task 8 makes a published session freeable: the freed skip that
     stages reading scratch keep must not leave the active set on slow."""
-    from wl_preproc.archive import scratch
-    from wl_preproc.nwb.publish import current_placement, run_placement
+    from wl_xpreproc.archive import scratch
+    from wl_xpreproc.nwb.publish import current_placement, run_placement
 
     session_key, key, _runs = activation
     monkeypatch.setattr(scratch, "currently_freed", lambda *, prefix=None: [dict(session_key)])
@@ -1157,7 +1157,7 @@ def test_placement_moves_a_freed_sessions_file(activation, daemon_module, prefix
 def test_a_published_file_missing_where_it_belongs_is_reported_each_pass(activation, slow_share):
     """I1. No move is wanted and only the slow share is configured; the
     file is gone from it. Publishing's pass says so, by path."""
-    from wl_preproc.nwb.publish import current_placement, run_publish
+    from wl_xpreproc.nwb.publish import current_placement, run_publish
 
     _session_key, key, _runs = activation
     path = slow_share.local(current_placement(key)["path"])
@@ -1175,8 +1175,8 @@ def test_a_file_left_unrecorded_after_its_rename_is_adopted_next_pass(activation
     """I2. The description write fails after the file took its final name:
     no placement is recorded. The next pass adopts the verified file rather
     than refusing it for ever."""
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[-1])
@@ -1204,10 +1204,10 @@ def test_a_share_that_is_not_mounted_is_not_published_to(activation, prefix, slo
     """I3. An unmounted share's mount point is an empty directory, or none.
     Publishing onto it would fill the host's own disk and record a place
     the NAS does not have; a share is used only when its `nwb/` folder is
-    there, and wlpp never makes that folder."""
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.publish import NWB_DIR, Share
-    from wl_preproc.schema import nwb as nwb_schema
+    there, and wlxpp never makes that folder."""
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.publish import NWB_DIR, Share
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[-1])
@@ -1227,7 +1227,7 @@ def test_an_unreachable_fast_share_fails_its_moves_not_the_pass(activation, daem
                                                                 tmp_path_factory):
     """I4. The fast share is down. Its moves fail with a reason, publishing
     still reaches the slow share, and the daemon pass goes on."""
-    from wl_preproc.nwb.publish import Share, current_placement
+    from wl_xpreproc.nwb.publish import Share, current_placement
 
     _session_key, key, _runs = activation
     gone = Share(tier="fast", mount=tmp_path_factory.mktemp("nwb-fast-down") / "gone", host="wl-serv-nas0", name="nvme")
@@ -1244,7 +1244,7 @@ def test_a_failing_nwb_stage_does_not_stop_the_pass(activation, daemon_module, p
                                                     monkeypatch):
     """I4: `run_once`'s own rule, "one stage failing must not stop the
     others", for the two NWB stages."""
-    from wl_preproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb import publish as publish_module
 
     def broken(*args, **kwargs):
         raise RuntimeError("the NAS went away")
@@ -1259,7 +1259,7 @@ def test_a_file_changed_while_it_is_moved_is_not_moved(activation, monkeypatch, 
     """I5. A colleague appends to the file while it is copied. The copy
     would lack the annotation and the original would then be deleted: the
     move is abandoned instead, and retried when the file is still."""
-    from wl_preproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb import publish as publish_module
 
     _session_key, key, _runs = activation
     source = slow_share.local(publish_module.current_placement(key)["path"])
@@ -1285,7 +1285,7 @@ def test_a_leftover_annotated_after_its_move_is_left_for_a_person(activation, mo
                                                                   fast_share):
     """I5's sweep half: the old copy could not be deleted because someone
     had it open, and they wrote to it. The next pass must not delete it."""
-    from wl_preproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb import publish as publish_module
 
     _session_key, key, _runs = activation
     old = slow_share.local(publish_module.current_placement(key)["path"])
@@ -1316,14 +1316,14 @@ def test_a_leftover_annotated_after_its_move_is_left_for_a_person(activation, mo
 def test_a_second_wlpp_process_leaves_the_nwb_stages_alone(activation, daemon_module, prefix, slow_share,
                                                             fast_share, tmp_path_factory, capsys):
     """The final review's M4. A daemon pass that outlives its cron interval,
-    or `wlpp nwb build` beside a pass, would publish, move and record the
+    or `wlxpp nwb build` beside a pass, would publish, move and record the
     same files at once: one process holds a database lock for the NWB
     stages, and the other skips them and says why."""
     import datajoint as dj
     import pymysql
 
-    from wl_preproc.cli.main import main
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.cli.main import main
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[-1])
@@ -1332,20 +1332,20 @@ def test_a_second_wlpp_process_leaves_the_nwb_stages_alone(activation, daemon_mo
                             user=dj.config["database.user"], password=dj.config["database.password"])
     try:
         with other.cursor() as cursor:
-            cursor.execute("SELECT GET_LOCK(%s, 0)", (f"wlpp_nwb_{prefix}",))
+            cursor.execute("SELECT GET_LOCK(%s, 0)", (f"wlxpp_nwb_{prefix}",))
             assert cursor.fetchone()[0] == 1
         report = daemon_module.run_once(prefix=prefix, nwb_root=tmp_path_factory.mktemp("nwb-locked"),
                                         nwb_slow=slow_share, nwb_fast=fast_share)
-        assert [e for e in report["errors"] if "another wlpp process" in e], report["errors"]
+        assert [e for e in report["errors"] if "another wlxpp process" in e], report["errors"]
         assert (report["nwb"], report["nwb_published"], report["nwb_moved"], report["nwb_corrected"]) == (0, 0, 0, 0)
         assert not nwb_schema.NwbFile & key
         assert main(_command(key, tmp_path_factory.mktemp("nwb-locked-command"), prefix)) == 1
-        assert "another wlpp process" in capsys.readouterr().out
+        assert "another wlxpp process" in capsys.readouterr().out
     finally:
         other.close()
     report = daemon_module.run_once(prefix=prefix, nwb_root=tmp_path_factory.mktemp("nwb-unlocked"),
                                     nwb_slow=slow_share, nwb_fast=fast_share)
-    assert not [e for e in report["errors"] if "another wlpp process" in e]
+    assert not [e for e in report["errors"] if "another wlxpp process" in e]
     assert nwb_schema.NwbFile & key
 
 
@@ -1353,9 +1353,9 @@ def test_a_superseded_activation_that_was_never_built_is_not_built(activation, p
     """Design spec `2026-09-30-canonical-lifecycle-design.md` section 4: a
     replacement that arrives before its predecessor was built leaves the
     predecessor unbuilt."""
-    from wl_preproc.nwb.build import run_stage
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema import request
+    from wl_xpreproc.nwb.build import run_stage
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import request
 
     session_key, _key, _runs = activation
     now = datetime.datetime(2027, 6, 1, 12, 0)
@@ -1381,10 +1381,10 @@ def test_the_listing_marks_a_superseded_file_through_the_cursor(activation, pref
     build stage records a `superseded` change for an activation with a row
     once a replacement names it, exactly once, and `GET /nwb` with a cursor
     then lists it with `superseded_by`."""
-    from wl_preproc.nwb.build import run_stage
-    from wl_preproc.responder.nwb import list_files
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema import request
+    from wl_xpreproc.nwb.build import run_stage
+    from wl_xpreproc.responder.nwb import list_files
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import request
 
     session_key, _key, _runs = activation
     now = datetime.datetime(2027, 6, 1, 12, 0)
@@ -1418,10 +1418,10 @@ def test_an_invalid_file_is_rebuilt_once_its_missing_subject_details_arrive(acti
     Built without a date of birth, the file is `invalid`; a pass with nothing
     changed leaves it alone; once the date arrives, the next pass rebuilds
     it, and it is `written`. It was never published, so nothing is lost."""
-    from wl_preproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
-    from wl_preproc.nwb.build import run_stage
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
+    from wl_xpreproc.nwb.build import run_stage
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import pipeline
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[0])
@@ -1447,7 +1447,7 @@ def test_an_invalid_file_is_rebuilt_once_its_missing_subject_details_arrive(acti
 def _lifecycle_rows(session_key, request_key, rows, runs=(2,)):
     """`Activation` rows written directly, each over `runs` (run 2 by
     default); tests/ is outside the supersedes guardrail's scan."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     now = datetime.datetime(2027, 6, 1, 12, 0)
     request.Request.insert1({"idempotency_key": request_key, "task_type": "neural", "origin": "wl_works",
@@ -1460,8 +1460,8 @@ def _lifecycle_rows(session_key, request_key, rows, runs=(2,)):
 
 
 def _drop_lifecycle_rows(session_key, request_key, keys):
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import request
 
     (nwb_schema.NwbFile & keys).delete(prompt=False)
     (request.Activation & keys).delete(prompt=False)
@@ -1476,10 +1476,10 @@ def test_an_invalid_row_the_stage_will_not_rebuild_survives_its_details_arriving
     activation (spec section 4: it "stays as it is") and one in a freed
     session are never rebuilt, so their rows, the only record of their
     files, must survive."""
-    from wl_preproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
-    from wl_preproc.nwb.build import build, record, run_stage
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
+    from wl_xpreproc.nwb.build import build, record, run_stage
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import pipeline
 
     session_key, _key, _runs = activation
     old = {**session_key, "montage_id": 0, "activation_id": 90}
@@ -1510,8 +1510,8 @@ def test_a_file_invalid_for_another_reason_is_not_rebuilt_every_pass(activation,
     """The final review's I3, Review Focus 4 pinned properly: the subject's
     details are all present, the file is invalid for another reason, and
     each pass must find its recorded subject equal to the current one."""
-    import wl_preproc.nwb.build as build_module
-    from wl_preproc.schema import nwb as nwb_schema
+    import wl_xpreproc.nwb.build as build_module
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, _runs = activation
     key = {**session_key, "montage_id": 0, "activation_id": 97}
@@ -1533,10 +1533,10 @@ def test_the_invalid_check_reads_each_subject_once(activation, prefix, monkeypat
     """The 2b final review's M5: the check runs every pass over every
     invalid file, so a subject's details are read once per pass, not once
     per file."""
-    from wl_preproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
-    from wl_preproc.nwb import gather
-    from wl_preproc.nwb.build import build, record, resolved_invalid
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
+    from wl_xpreproc.nwb import gather
+    from wl_xpreproc.nwb.build import build, record, resolved_invalid
+    from wl_xpreproc.schema import pipeline
 
     session_key, _key, _runs = activation
     keys = [{**session_key, "montage_id": 0, "activation_id": i} for i in (80, 81)]
@@ -1560,8 +1560,8 @@ def test_the_command_refuses_a_superseded_activation(activation, prefix, tmp_pat
     """The 2b final review's M8: the stage never builds a superseded
     activation (spec section 4), and the command says why it will not
     either, naming the replacement."""
-    from wl_preproc.cli.main import main
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.cli.main import main
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, _runs = activation
     old = {**session_key, "montage_id": 0, "activation_id": 70}
@@ -1581,7 +1581,7 @@ def test_an_activation_waiting_on_a_freed_session_is_reported(activation, prefix
     """The 2b final review's M9: a replacement or derivative accepted after
     its session was reclaimed is never built until someone rehydrates it,
     and each pass says so."""
-    from wl_preproc.nwb.build import run_stage
+    from wl_xpreproc.nwb.build import run_stage
 
     session_key, _key, _runs = activation
     key = {**session_key, "montage_id": 0, "activation_id": 75}
@@ -1599,9 +1599,9 @@ def test_one_failing_activation_does_not_stop_the_stage(activation, prefix, monk
     activation gets no row, so the next pass tries it again. The two
     one-block derivatives (`accept` returns the activation it already holds
     for a block set) have their rows cleared, and the first one fails."""
-    from wl_preproc.nwb import build as build_module
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import build as build_module
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     montage = _montage(runs)
@@ -1630,9 +1630,9 @@ def test_the_command_refuses_a_freed_session(activation, prefix, monkeypatch, tm
     """The final review's I5: a freed session's files are gone from scratch,
     and another session may since have landed at its path, so the command
     refuses it, as the stage skips it."""
-    from wl_preproc.archive import scratch
-    from wl_preproc.cli.main import main
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.archive import scratch
+    from wl_xpreproc.cli.main import main
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[-1])
@@ -1649,8 +1649,8 @@ def test_a_path_recorded_for_another_activation_is_refused(activation, prefix, m
     sessions alike), the second is refused rather than replace the first's
     recorded file. Forced here by pointing a derivative at the canonical
     activation's recorded path."""
-    from wl_preproc.nwb import build as build_module
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import build as build_module
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, canonical, runs = activation
     if not nwb_schema.NwbFile & canonical:
@@ -1679,8 +1679,8 @@ def test_runs_the_eye_recording_does_not_reach_are_built_without_eye_data(activa
     the end of the recording, and restored after."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import core
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import core
 
     session_key, _key, runs = activation
     first = min(runs, key=lambda r: r["start_s"])
@@ -1705,9 +1705,9 @@ def test_the_stage_waits_for_upstream_keys_not_yet_computed(activation, prefix, 
     has not computed yet (still to run, or errored) would leave the file
     without it, recorded as final. One `RunCoverage` row is held back, and
     the stage waits until it is back."""
-    from wl_preproc.nwb.build import run_stage
-    from wl_preproc.schema import coverage
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.build import run_stage
+    from wl_xpreproc.schema import coverage
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[-1])
@@ -1728,8 +1728,8 @@ def test_the_stage_waits_only_on_what_the_file_reads(activation, prefix):
     detector that does not exist, so its key can only ever error -- must
     not hold the file back. Found in the full suite, where another module's
     registration left such a key outstanding for every session."""
-    from wl_preproc.nwb.gather import readiness
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.nwb.gather import readiness
+    from wl_xpreproc.schema import detect, paramset
 
     session_key, key, _runs = activation
     extra = paramset.register("eye_detection", {"detector": "not_a_detector_nwb_build"})
@@ -1745,10 +1745,10 @@ def test_the_stage_waits_for_session_time_rather_than_refusing(activation, prefi
     not a refusal. The stage records nothing and tries again next pass, and
     the command says what it is waiting on. The timing row is restored as it
     was, as in the refusal tests."""
-    from wl_preproc.cli.main import main
-    from wl_preproc.nwb.build import run_stage
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.cli.main import main
+    from wl_xpreproc.nwb.build import run_stage
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import timebase
 
     session_key, _key, runs = activation
     key = _derivative(session_key, runs, prefix, runs[-1])
@@ -1771,9 +1771,9 @@ def test_a_file_without_the_subjects_date_of_birth_is_invalid(activation, tmp_pa
     """Sections 8 and 9: `nwbinspector` rates a subject with no age and no
     date of birth as critical, so the file is built but `invalid`, and piece
     2 will not publish it. Restored after."""
-    from wl_preproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import pipeline
 
     _session_key, key, _runs = activation
     birth = (pipeline.subject.Subject & {"subject": _SUBJECT}).fetch1("subject_birth_date")
@@ -1791,8 +1791,8 @@ def test_a_session_without_session_time_is_refused(activation, tmp_path_factory)
     time. The row is restored as it was, not recomputed.
     *It said, until requests named runs, that recomputing would compare
     wl.works' two asserted blocks with the one measured; true when written.*"""
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import timebase
 
     session_key, key, _runs = activation
     saved = (timebase.TimingProvenance & session_key).fetch1()
@@ -1808,8 +1808,8 @@ def test_a_session_without_session_time_is_refused(activation, tmp_path_factory)
 def test_a_session_at_timing_tier_d_is_refused(activation, tmp_path_factory):
     """Section 10: tier D means the session's time is not trustworthy. The
     row is swapped for a tier-D copy and restored after."""
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import timebase
 
     session_key, key, _runs = activation
     saved = (timebase.TimingProvenance & session_key).fetch1()
@@ -1827,8 +1827,8 @@ def test_a_session_at_timing_tier_d_is_refused(activation, tmp_path_factory):
 def test_a_session_with_two_ohdpi_segments_is_refused(activation, tmp_path_factory):
     """Section 10: the eye tables assume one ohDPI segment, so the builder
     refuses rather than guess which file the eye rows index."""
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import core
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import core
 
     session_key, key, _runs = activation
     segment = (core.Segment & {**session_key, "system": "ohdpi"}).fetch1()
@@ -1846,8 +1846,8 @@ def test_a_trial_in_no_run_is_named_in_the_canonicals_description(activation, tm
     """Plan B's final review, M3: a canonical says what it leaves out because
     it lies in no measured run. For one build a trial is planted between the
     two runs, inside the montage's window, and removed after."""
-    from wl_preproc.nwb.build import build
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.schema import core, pipeline
 
     session_key, key, runs = activation
     first, second = sorted(runs, key=lambda r: r["start_s"])
@@ -1869,8 +1869,8 @@ def test_a_trial_in_no_run_is_named_in_the_canonicals_description(activation, tm
 def test_the_masks_screen_region_is_the_sessions_field_plus_its_margin(activation):
     """A session whose `config.json` records its setup (design spec
     `2026-11-06-eye-lost-data-and-region-design.md` section 7)."""
-    from wl_preproc.schema import detect
-    from wl_preproc.synth.peripherals import RIG_SETUP
+    from wl_xpreproc.schema import detect
+    from wl_xpreproc.synth.peripherals import RIG_SETUP
 
     session_key, _key, _runs = activation
     rows = (detect.EyeValidity & session_key & {"status": "computed"}).to_dicts()
@@ -1882,8 +1882,8 @@ def test_the_masks_screen_region_is_the_sessions_field_plus_its_margin(activatio
 def test_the_span_note_uses_only_the_spikeglx_files_the_file_keeps(activation):
     """A SpikeGLX file that ends before it starts is left out of the file, so its times do not move the
     "eye data outside the covered span" note."""
-    from wl_preproc.nwb.gather import _span_notes
-    from wl_preproc.schema import core
+    from wl_xpreproc.nwb.gather import _span_notes
+    from wl_xpreproc.schema import core
 
     session_key, _key, _runs = activation
     ohdpi = (core.Segment & {**session_key, "system": "ohdpi"}).fetch1()

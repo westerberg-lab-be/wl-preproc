@@ -8,7 +8,7 @@ Nulls first. Two deliberately broken implementations must fail the check:
 - the speed settings started from the run's generator, not from the
   `params` object's own unseeded one.
 
-Gated on `WLPP_BMD_REFERENCE`, which names a checkout of
+Gated on `WLXPP_BMD_REFERENCE`, which names a checkout of
 `github.com/basvanopheusden/BMD` at `1fab635`. The comparisons against a
 build need clang, libc++ and the Boost headers too. CI provides all of them
 (spec section 7)."""
@@ -20,7 +20,7 @@ import pytest
 
 from tests.eye.detect import _bmd_reference as ref
 from tests.eye.detect._bmd_traces import PAPER_1KHZ, simulate
-from wl_preproc.eye.detect import bmd, bmd_rng
+from wl_xpreproc.eye.detect import bmd, bmd_rng
 
 #: The authors' stored example's seed (`output1.txt`).
 EXAMPLE_SEED = 1473448196

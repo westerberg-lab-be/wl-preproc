@@ -56,8 +56,8 @@ import datajoint as dj
 import pymysql.err
 import pytest
 
-from wl_preproc.contracts.protocol import Action, HealthResponse, Reading
-from wl_preproc.responder.handler import ConflictError, make_handler
+from wl_xpreproc.contracts.protocol import Action, HealthResponse, Reading
+from wl_xpreproc.responder.handler import ConflictError, make_handler
 
 TOKEN = "test-bearer-token-1"
 
@@ -863,7 +863,7 @@ def test_the_shipped_handler_carries_the_production_request_timeout():
     at all -- asserted explicitly below rather than left implicit in the
     equality check.
     """
-    from wl_preproc.responder import handler as handler_module
+    from wl_xpreproc.responder import handler as handler_module
 
     handler_cls = make_handler(TOKEN, _health_ok, _unused)
 
@@ -1087,13 +1087,13 @@ def test_translate_accept_errors_turns_key_reuse_into_a_conflict_error(monkeypat
     over-broad seam review round 2 found (Important 1), and exactly what
     this test, alone, failed to catch.
     """
-    import wl_preproc.responder.server as server_module
-    from wl_preproc.schema.request import KeyReuseError
+    import wl_xpreproc.responder.server as server_module
+    from wl_xpreproc.schema.request import KeyReuseError
 
     def boom(request, prefix=None):
         raise KeyReuseError("idempotency key 'x' is already recorded against a different request")
 
-    monkeypatch.setattr("wl_preproc.responder.jobs.accept", boom)
+    monkeypatch.setattr("wl_xpreproc.responder.jobs.accept", boom)
 
     with pytest.raises(ConflictError, match="already recorded"):
         server_module._translate_accept_errors(object(), prefix=prefix)
@@ -1103,13 +1103,13 @@ def test_translate_accept_errors_turns_a_stale_replacement_into_a_conflict_error
     """A replacement naming a canonical that is not current (design spec
     `2026-09-30-canonical-lifecycle-design.md` section 3, case 5) is a
     disagreement for a person, like key reuse: `409`, never retried."""
-    import wl_preproc.responder.server as server_module
-    from wl_preproc.schema.request import SupersedeConflict
+    import wl_xpreproc.responder.server as server_module
+    from wl_xpreproc.schema.request import SupersedeConflict
 
     def boom(request, prefix=None):
         raise SupersedeConflict("activation 0 is not the current canonical of montage 0")
 
-    monkeypatch.setattr("wl_preproc.responder.jobs.accept", boom)
+    monkeypatch.setattr("wl_xpreproc.responder.jobs.accept", boom)
 
     with pytest.raises(ConflictError, match="not the current canonical"):
         server_module._translate_accept_errors(object(), prefix=prefix)
@@ -1139,8 +1139,8 @@ def test_translate_accept_errors_leaves_every_other_datajoint_error_alone(
     `test_a_lost_connection_error_through_the_real_seam_reaches_the_client_as_500`
     for that half over a real socket.
     """
-    import wl_preproc.responder.server as server_module
-    from wl_preproc.schema.request import KeyReuseError
+    import wl_xpreproc.responder.server as server_module
+    from wl_xpreproc.schema.request import KeyReuseError
 
     error_cls = getattr(dj.errors, error_name)
     # Asserted, not assumed: the whole point is that these ARE DataJointErrors
@@ -1151,7 +1151,7 @@ def test_translate_accept_errors_leaves_every_other_datajoint_error_alone(
     def boom(request, prefix=None):
         raise error_cls("the database went away mid-write")
 
-    monkeypatch.setattr("wl_preproc.responder.jobs.accept", boom)
+    monkeypatch.setattr("wl_xpreproc.responder.jobs.accept", boom)
 
     with pytest.raises(error_cls):
         server_module._translate_accept_errors(object(), prefix=prefix)
@@ -1173,12 +1173,12 @@ def test_a_lost_connection_error_through_the_real_seam_reaches_the_client_as_500
     `_reject_key_reuse` against a real database and gets `409` through the
     same seam. Together they pin both sides of the boundary end to end.
     """
-    import wl_preproc.responder.server as server_module
+    import wl_xpreproc.responder.server as server_module
 
     def boom(request, prefix=None):
         raise dj.errors.LostConnectionError("Connection was lost during a transaction.")
 
-    monkeypatch.setattr("wl_preproc.responder.jobs.accept", boom)
+    monkeypatch.setattr("wl_xpreproc.responder.jobs.accept", boom)
 
     def accept_fn(request):
         return server_module._translate_accept_errors(request, prefix=prefix)
@@ -1197,13 +1197,13 @@ def test_a_stale_replacement_through_the_real_seam_reaches_the_client_as_409(sta
     """Design spec `2026-09-30-canonical-lifecycle-design.md` section 3, case
     5, end to end over a real socket through the real
     `_translate_accept_errors`."""
-    import wl_preproc.responder.server as server_module
-    from wl_preproc.schema.request import SupersedeConflict
+    import wl_xpreproc.responder.server as server_module
+    from wl_xpreproc.schema.request import SupersedeConflict
 
     def boom(request, prefix=None):
         raise SupersedeConflict("activation 0 is not the current canonical of montage 0")
 
-    monkeypatch.setattr("wl_preproc.responder.jobs.accept", boom)
+    monkeypatch.setattr("wl_xpreproc.responder.jobs.accept", boom)
     base = start_server(TOKEN, _health_ok, lambda request: server_module._translate_accept_errors(request, prefix=prefix))
     status, body = _request(f"{base}/jobs", method="POST", token=TOKEN, body=_valid_job_payload())
     assert status == 409 and "not the current canonical" in json.loads(body)["error"]
@@ -1212,7 +1212,7 @@ def test_a_stale_replacement_through_the_real_seam_reaches_the_client_as_409(sta
 def test_a_supersedes_without_a_canonical_role_reaches_the_client_as_422(start_server, prefix):
     """Section 3: only a canonical supersedes. The real `jobs.accept`,
     refusing before it reads the database."""
-    import wl_preproc.responder.server as server_module
+    import wl_xpreproc.responder.server as server_module
 
     payload = _valid_job_payload()
     payload["selection"] = {**payload["selection"], "supersedes_activation_id": 0}
@@ -1335,7 +1335,7 @@ def test_nothing_ever_returns_a_traceback_regardless_of_input(start_server):
     -- exactly `_MAX_CONTENT_LENGTH`, the largest value that clears both of
     round 1's guards and still reaches `read()`.
     """
-    from wl_preproc.responder import handler as handler_module
+    from wl_xpreproc.responder import handler as handler_module
 
     def accept_fn(request):
         raise RuntimeError('nested failure: File "/x.py", line 1, in <module>')
@@ -1424,8 +1424,8 @@ def landed_session(dj_conn, prefix):
     to share). Montage 0 is stored for it as this host would list it
     (`tests/positions.py::seed_montage`): every request here names it."""
     from tests.positions import seed_montage
-    from wl_preproc.schema import core, pipeline
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.schema import core, pipeline
+    from wl_xpreproc.schema import request as schema_request
 
     schema_request.activate(prefix=prefix)
 
@@ -1488,7 +1488,7 @@ def test_a_valid_job_request_is_accepted_and_returns_the_activation_key(
     is the first test anywhere in the phase that goes through `json.dumps`
     first, which is what real wl.works traffic actually does.
     """
-    from wl_preproc.responder import jobs as jobs_module
+    from wl_xpreproc.responder import jobs as jobs_module
 
     subject = "htpjob1"
     naive_dt = datetime.datetime(2027, 6, 1, 9, 0)
@@ -1524,7 +1524,7 @@ def test_the_same_request_posted_twice_over_http_returns_the_same_activation(
     """Idempotency proven over the real wire format, not only at
     `jobs.accept`'s own Python-level boundary (`tests/responder/
     test_jobs.py::test_accept_is_idempotent_on_the_same_key`)."""
-    from wl_preproc.responder import jobs as jobs_module
+    from wl_xpreproc.responder import jobs as jobs_module
 
     subject = "htpjob2"
     naive_dt = datetime.datetime(2027, 6, 2, 9, 0)
@@ -1558,7 +1558,7 @@ def test_a_real_key_reuse_conflict_through_the_translation_seam_is_409(
     the boundary, over the same real seam, is
     `test_a_lost_connection_error_through_the_real_seam_reaches_the_client_as_500`.
     """
-    import wl_preproc.responder.server as server_module
+    import wl_xpreproc.responder.server as server_module
 
     subject = "htpconf1"
     naive_dt = datetime.datetime(2027, 6, 3, 9, 0)
@@ -1593,7 +1593,7 @@ def test_a_real_stale_replacement_through_the_translation_seam_is_409(start_serv
     """The 2b final review's M2: a REAL `SupersedeConflict`, from a
     replacement naming a canonical already superseded, through the real
     `accept()` and seam, over a real socket."""
-    import wl_preproc.responder.server as server_module
+    import wl_xpreproc.responder.server as server_module
 
     subject = "htpstal1"
     naive_dt = datetime.datetime(2027, 6, 3, 10, 0)
@@ -1636,7 +1636,7 @@ def test_a_job_for_a_session_that_never_landed_is_422_not_a_retryable_500(
     leaked the schema name, the table name and the constraint name to
     whatever holds the bearer token.
     """
-    import wl_preproc.responder.server as server_module
+    import wl_xpreproc.responder.server as server_module
 
     subject = "htpnoses"
     naive_dt = datetime.datetime(2027, 6, 9, 9, 0)
@@ -1699,7 +1699,7 @@ def test_a_sub_second_session_datetime_finds_the_session_landed_at_that_second(
     makes it a `200` naming the second the session actually landed at, and
     a rounding implementation would fail this half while passing `.123`.
     """
-    from wl_preproc.responder import jobs as jobs_module
+    from wl_xpreproc.responder import jobs as jobs_module
 
     subject = "htpsubs"
     naive_dt = datetime.datetime(2027, 6, 10, 9, 0)
@@ -1788,7 +1788,7 @@ def test_serves_lock_prevents_any_overlap_between_concurrent_accept_calls(monkey
     `serve_forever`, so this needs no real network I/O at all -- only
     `serve()`'s own closure-building logic, which is the part under test.
     """
-    import wl_preproc.responder.server as server_module
+    import wl_xpreproc.responder.server as server_module
 
     captured: dict = {}
 
@@ -1816,7 +1816,7 @@ def test_serves_lock_prevents_any_overlap_between_concurrent_accept_calls(monkey
             state["current"] -= 1
         return {}
 
-    monkeypatch.setattr("wl_preproc.responder.jobs.accept", slow_accept)
+    monkeypatch.setattr("wl_xpreproc.responder.jobs.accept", slow_accept)
 
     root = tmp_path / "scratch"
     root.mkdir()
@@ -1847,7 +1847,7 @@ def test_serve_shares_one_lock_held_for_the_whole_call_and_released_on_error(mon
     request on this responder permanently, and the only thing preventing
     that is `with`.
     """
-    import wl_preproc.responder.server as server_module
+    import wl_xpreproc.responder.server as server_module
 
     captured: dict = {}
 
@@ -1893,7 +1893,7 @@ def test_serve_shares_one_lock_held_for_the_whole_call_and_released_on_error(mon
         observed["locked_during_call"] = health_lock.locked()
         return _health_ok()
 
-    monkeypatch.setattr("wl_preproc.responder.health.build_health", spy_build_health)
+    monkeypatch.setattr("wl_xpreproc.responder.health.build_health", spy_build_health)
     assert not health_lock.locked(), "the lock must not be held before any call"
     health_fn()
     assert observed["locked_during_call"] is True, "the lock was not held while the wrapped call ran"
@@ -1904,7 +1904,7 @@ def test_serve_shares_one_lock_held_for_the_whole_call_and_released_on_error(mon
     def boom(*a, **k):
         raise ValueError("boom")
 
-    monkeypatch.setattr("wl_preproc.responder.jobs.accept", boom)
+    monkeypatch.setattr("wl_xpreproc.responder.jobs.accept", boom)
     assert not accept_lock.locked()
     with pytest.raises(ValueError):
         accept_fn(object())
@@ -1919,7 +1919,7 @@ def test_serve_shares_one_lock_held_for_the_whole_call_and_released_on_error(mon
     # outside it -- a raise there leaks the process-wide lock and wedges
     # every later request on this responder permanently, which is the exact
     # failure this test's name promises to prevent.
-    monkeypatch.setattr("wl_preproc.responder.health.build_health", boom)
+    monkeypatch.setattr("wl_xpreproc.responder.health.build_health", boom)
     assert not health_lock.locked()
     with pytest.raises(ValueError):
         health_fn()
@@ -1952,7 +1952,7 @@ def test_serve_wires_health_end_to_end_on_a_real_server(monkeypatch, dj_conn, pr
     to stop the accept loop instead of leaking a bound port and a thread
     for the rest of the suite.
     """
-    import wl_preproc.responder.server as server_module
+    import wl_xpreproc.responder.server as server_module
 
     captured: dict = {}
     real_cls = server_module.ThreadingHTTPServer
@@ -2015,7 +2015,7 @@ def test_serve_refuses_to_start_on_a_non_ascii_token(monkeypatch, tmp_path, pref
     rather than on a raise in `serve()`'s own first statement. This test is
     what holds that ordering in place.
     """
-    import wl_preproc.responder.server as server_module
+    import wl_xpreproc.responder.server as server_module
 
     constructed = []
     real_cls = server_module.ThreadingHTTPServer
@@ -2061,8 +2061,8 @@ def test_make_handler_itself_refuses_a_non_ascii_token(tmp_path):
 def test_an_insertions_aim_and_assignment_arrive_over_http(start_server, landed_session, prefix):
     """Design spec `2026-09-30-nwb-probes-design.md` section 7: the two new
     fields over the true wire format, `asserted_at` as a JSON string."""
-    from wl_preproc.responder import jobs as jobs_module
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.responder import jobs as jobs_module
+    from wl_xpreproc.schema import ephys
 
     subject = "htpprb1"
     naive_dt = datetime.datetime(2027, 6, 21, 9, 0)
@@ -2193,7 +2193,7 @@ def test_put_positions_answers_200_with_the_seq():
 
 
 def test_a_positions_conflict_is_a_409_carrying_the_seq():
-    from wl_preproc.responder.handler import PositionsConflict
+    from wl_xpreproc.responder.handler import PositionsConflict
 
     def positions(request):
         raise PositionsConflict("positions_seq 4 is below the 5 this host holds", 5)
@@ -2205,7 +2205,7 @@ def test_a_positions_conflict_is_a_409_carrying_the_seq():
 
 
 def test_an_unlanded_session_is_a_404():
-    from wl_preproc.responder.handler import NotFoundError
+    from wl_xpreproc.responder.handler import NotFoundError
 
     def positions(request):
         raise NotFoundError("no session of subject 's1' has landed here")
@@ -2246,7 +2246,7 @@ def test_a_positions_value_error_is_a_422():
 
 def test_a_coded_refusal_carries_its_code(start_server):
     """Reopen plan D11: a `CodedRefusal` is a 422 whose body carries its `code` beside `error`."""
-    from wl_preproc.responder.handler import CodedRefusal
+    from wl_xpreproc.responder.handler import CodedRefusal
 
     def accept(request):
         raise CodedRefusal("montage_retired", "m")

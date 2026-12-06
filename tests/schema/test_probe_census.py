@@ -44,8 +44,8 @@ def landed(dj_conn, prefix, tmp_path_factory):
     what proves the stage runs after `core.Segment`, which it reads.
     `_CONFLICT`'s serial is registered first as another type, by hand, as an
     earlier session would have registered it."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import ephys
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import ephys
 
     daemon.activate_all(prefix=prefix)
     ephys.register_probe_type("NP1000")
@@ -66,7 +66,7 @@ def landed(dj_conn, prefix, tmp_path_factory):
 def _parts(key):
     """The parts in the order the segments ran: the path's own order is not
     the time's, once a restart names the second file before the first."""
-    from wl_preproc.schema import core, ephys
+    from wl_xpreproc.schema import core, ephys
 
     started = {row["segment_id"]: row["start_s"] for row in (core.Segment & key).to_dicts()}
     return sorted((ephys.ProbeCensus.Probe & key).to_dicts(),
@@ -74,14 +74,14 @@ def _parts(key):
 
 
 def _electrodes(part):
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.schema import ephys
 
     config = {"electrode_config_hash": part["electrode_config_hash"], "probe_type": part["probe_type"]}
     return sorted(int(e) for e in (ephys.ElectrodeConfig.Electrode & config).to_arrays("electrode"))
 
 
 def test_each_segment_records_every_probe_its_run_recorded(landed):
-    from wl_preproc.schema import core, ephys
+    from wl_xpreproc.schema import core, ephys
 
     _recipe, key = landed["two"]
     segments = (core.Segment & key & {"system": "spikeglx"}).to_dicts(order_by="start_s")
@@ -103,8 +103,8 @@ def test_each_segment_records_every_probe_its_run_recorded(landed):
 
 
 def test_a_recorded_probe_is_registered_by_serial_with_every_site_of_its_type(landed):
-    from wl_preproc.ephys.geometry import electrode_rows
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.ephys.geometry import electrode_rows
+    from wl_xpreproc.schema import ephys
 
     assert (ephys.Probe & {"probe_serial": "19011110001"}).fetch1("probe_type") == "NP1000"
     assert (ephys.Probe & {"probe_serial": "19011110002"}).fetch1("probe_type") == "NP1032"
@@ -115,7 +115,7 @@ def test_an_unknown_part_number_is_recorded_without_geometry(landed):
     """Phase 2a's invariant holds: no `ProbeType` without its electrodes, so
     the probe is recorded here, with its part number and the reason, and
     nowhere else."""
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.schema import ephys
 
     _recipe, key = landed["unknown"]
     (part,) = _parts(key)
@@ -129,7 +129,7 @@ def test_an_unknown_part_number_is_recorded_without_geometry(landed):
 def test_a_run_with_no_probe_is_still_marked_read(landed):
     """The master row is what the NWB builder waits on (section 3.3), so a
     run that recorded no probe must still have one."""
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.schema import ephys
 
     _recipe, key = landed["none"]
     assert (ephys.ProbeCensus & key).fetch1("n_probes") == 0
@@ -140,7 +140,7 @@ def test_a_serial_registered_as_another_type_is_a_problem_not_a_second_identity(
     """A serial is one physical probe, so its type cannot change. The
     registered type stands, and this recording's sites are not recorded
     under a type the serial does not have."""
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.schema import ephys
 
     _recipe, key = landed["conflict"]
     (part,) = _parts(key)
@@ -172,7 +172,7 @@ def test_each_probe_keeps_its_segments_imro_table(landed):
 def test_an_imro_table_longer_than_kept_is_a_problem():
     """A table longer than the column would fail the segment on every pass;
     it is left out and said instead."""
-    from wl_preproc.schema.ephys import IMRO_TABLE_MAX, kept_imro_table
+    from wl_xpreproc.schema.ephys import IMRO_TABLE_MAX, kept_imro_table
 
     assert kept_imro_table("(0,384)(0 0 0 500 250 1)") == ("(0,384)(0 0 0 500 250 1)", None)
     assert kept_imro_table(None) == (None, None)
@@ -184,7 +184,7 @@ def test_an_imro_table_longer_than_kept_is_a_problem():
 def test_a_probes_problem_without_the_note_that_its_imro_table_was_not_kept():
     """The session listing's M6: the note says what the listing lacks, not
     what is wrong with the probe, and the census puts it last."""
-    from wl_preproc.schema.ephys import kept_imro_table, probe_problem
+    from wl_xpreproc.schema.ephys import kept_imro_table, probe_problem
 
     _table, note = kept_imro_table("(" * 20000)
     assert probe_problem(note) == ""

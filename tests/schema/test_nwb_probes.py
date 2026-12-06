@@ -33,7 +33,7 @@ _ASSIGNED = {"area": "V4v", "source": "at_rig", "asserted_at": "2025-06-22T11:00
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -53,7 +53,7 @@ def _positioned(daemon_module, prefix, key, positions):
     """wl.works' `PUT /positions` for the session, then a pass: the montage
     stage derives its montages and shared groups from them. Call it after the
     session's first pass, which stores the `ClockReference` `before_t0` reads."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     put(key, positions, prefix=prefix)
     report = daemon_module.run_once(prefix=prefix)
@@ -65,7 +65,7 @@ def _position_each_probe(daemon_module, prefix, key):
     """`_positioned` with one position for each serial the session's census
     names, numbered from 1 in serial order, each over the whole session: what
     a test whose subject is not its probes needs before `_canonical`."""
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.schema import ephys
 
     serials = sorted({serial for serial in (ephys.ProbeCensus.Probe & key).to_arrays("probe_serial") if serial})
     _positioned(daemon_module, prefix, key,
@@ -81,10 +81,10 @@ def _canonical(daemon_module, prefix, key, idempotency_key, probes, run_numbers=
     the stage's, from the session's stored positions: call `_positioned` (or
     `_position_each_probe`) first."""
     from tests.positions import listed_seq
-    from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
-    from wl_preproc.montage.stored import read_stored
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
+    from wl_xpreproc.contracts.protocol import JobRequest, MetadataBundle
+    from wl_xpreproc.montage.stored import read_stored
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
 
     runs = [{"run_number": row["run_number"], "start_s": row["run_start_time"], "end_s": row["run_stop_time"],
              "works_run_id": f"wr-{row['run_number']}"}
@@ -140,7 +140,7 @@ def three_probes(daemon_module, prefix, tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def built(three_probes, tmp_path_factory):
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     _key, activation = three_probes
     return build(activation, tmp_path_factory.mktemp("nwb-probes"))
@@ -168,7 +168,7 @@ def test_every_active_site_is_one_row_carrying_its_probes_areas(built):
     areas stay visible on every row."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.ephys.geometry import electrode_rows
+    from wl_xpreproc.ephys.geometry import electrode_rows
 
     with NWBHDF5IO(str(built.path), "r") as handle:
         electrodes = handle.read().electrodes
@@ -196,8 +196,8 @@ def test_a_new_form_header_places_the_same_sites_in_the_file(daemon_module, pref
     them, with nothing noted."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.ephys.geometry import electrode_rows
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.ephys.geometry import electrode_rows
+    from wl_xpreproc.nwb.build import build
 
     _recipe, key = _session(tmp_path_factory, subject="pnwb8", session_id="2025-06-30_01", probe_serial="19011110031",
                             probe_part_number="NP1032", probe_bank=2, imro_header="part_number",
@@ -232,10 +232,10 @@ def test_an_intan_probe_is_listed_from_its_report_alone(daemon_module, prefix, t
     from pynwb import NWBHDF5IO
 
     from tests.schema.test_eye_populate import _land
-    from wl_preproc.nwb.build import build
-    from wl_preproc.nwb.gather import gather
-    from wl_preproc.synth.recipe import CI_RECIPE
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.nwb.gather import gather
+    from wl_xpreproc.synth.recipe import CI_RECIPE
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = CI_RECIPE.model_copy(update={"subject": "pnwb4", "session_id": "2025-06-25_01",
                                           "systems": ("syncbox", "rhs"), "runs": True})
@@ -267,7 +267,7 @@ def _no_serial(directory):
 def test_a_meta_naming_no_serial_is_noted_by_its_segment(daemon_module, prefix, tmp_path_factory):
     """Section 5: the probe cannot be named, so it is not listed; the note
     says which segment's stream it was."""
-    from wl_preproc.nwb.gather import gather
+    from wl_xpreproc.nwb.gather import gather
 
     recipe, key = _session(tmp_path_factory, _no_serial, subject="pnwb5", session_id="2025-06-26_01")
     daemon_module.run_once(prefix=prefix)
@@ -288,8 +288,8 @@ def test_an_imro_table_too_long_to_keep_is_not_a_probe_note(daemon_module, prefi
     so nothing is wrong with the probe. No lab probe's table comes near the
     width kept, and the synthetic table records four channels, so the census
     pass runs with a width shorter than any table."""
-    from wl_preproc.nwb.gather import gather
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.nwb.gather import gather
+    from wl_xpreproc.schema import ephys
 
     _recipe, key = _session(tmp_path_factory, subject="pnwb7", session_id="2025-06-20_01", probe_serial="19011110020")
     with monkeypatch.context() as narrower:
@@ -341,7 +341,7 @@ def test_a_bank_change_inside_a_run_builds_with_the_sortable_site_map(bank_chang
     """Section 4.3: the canonical of a montage holding the run is built, no
     longer refused, with the site map run 1 was recorded through, and its
     notes name run 2 as the one where the map changed."""
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     _key, canonical = bank_change
     result = build(canonical, tmp_path_factory.mktemp("nwb-bank-canonical"))
@@ -357,7 +357,7 @@ def test_a_file_on_one_side_of_a_bank_change_builds(daemon_module, prefix, bank_
     """The final review's I1: a file's site maps come from the segments its
     own runs overlap, not from its whole montage. A derivative of run 1 is
     recorded through one site map, and says nothing of the change."""
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     key, _canonical_key = bank_change
     before = _canonical(daemon_module, prefix, key, "pnwb2-k2", [], run_numbers=[1])
@@ -371,7 +371,7 @@ def test_a_file_on_one_side_of_a_bank_change_builds(daemon_module, prefix, bank_
 def test_a_derivative_across_the_change_builds_too(daemon_module, prefix, bank_change, tmp_path_factory):
     """Run 2 spans both segments, so its derivative's probe records two site
     maps; it carries the montage's, and the canonical's note."""
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     key, _canonical_key = bank_change
     across = _canonical(daemon_module, prefix, key, "pnwb2-k3", [], run_numbers=[2])
@@ -387,7 +387,7 @@ def test_a_probe_with_no_sortable_run_in_its_montage_has_no_electrodes(daemon_mo
     bank, so montage 1 is run 1 alone and the probe sorts no run in it: its
     canonical lists the probe with no electrodes, and says why. Montage 2's
     file has bank 1's sites, with nothing to say."""
-    from wl_preproc.nwb.gather import gather
+    from wl_xpreproc.nwb.gather import gather
 
     serial = new_serial()
     _recipe, key = _new_session(tmp_path_factory, probe_serial=serial,
@@ -414,9 +414,9 @@ def test_a_probe_left_out_of_its_one_run_by_an_inside_edge_says_why(daemon_modul
     probe is withdrawn inside run 1, its only covered run, which the edge
     leaves out, so it sorts no run in montage 1: its file lists it with no
     electrodes, and says why."""
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.nwb.gather import gather
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.nwb.gather import gather
+    from wl_xpreproc.schema import core, timebase
 
     serial = new_serial()
     blocks = [{"task_type": SyntheticTask.RF_MAP, "n_trials": 45, "trial_duration_s": 3.0},
@@ -444,8 +444,8 @@ def test_a_probe_left_out_of_its_one_run_by_an_inside_edge_says_why(daemon_modul
 def test_a_file_waits_for_the_census_of_its_session(three_probes):
     """Section 3.3: readiness names the stage it waits on, and a session
     with no SpikeGLX segment has nothing to wait for."""
-    from wl_preproc.nwb.gather import readiness
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.nwb.gather import readiness
+    from wl_xpreproc.schema import ephys
 
     key, activation = three_probes
     assert readiness(activation) is None
@@ -484,7 +484,7 @@ def test_a_moved_probe_takes_each_montages_insertion_and_area(daemon_module, pre
     """Section 4.7: the probe moves after run 1 with no restart, so one
     SpikeGLX file spans the move, and each montage's file carries the
     insertion, and the area, of the position over its own runs."""
-    from wl_preproc.nwb.gather import gather
+    from wl_xpreproc.nwb.gather import gather
 
     serial = new_serial()
     _recipe, key = _new_session(tmp_path_factory, probe_serial=serial)
@@ -509,7 +509,7 @@ def test_a_recorded_probe_without_a_position_is_unknown_and_says_why(daemon_modu
     moves after run 1, and `c` is named by no position. Montage 2's file
     lists each, and says why `a` and `c` have no insertion and `b` no area:
     no request reported it."""
-    from wl_preproc.nwb.gather import gather
+    from wl_xpreproc.nwb.gather import gather
 
     a, b, c = new_serial(), new_serial(), new_serial()
     _recipe, key = _new_session(tmp_path_factory, probe_serial=a,
@@ -541,7 +541,7 @@ def test_a_canonical_names_the_shared_groups_over_its_montage(daemon_module, pre
     stationary probe's four electrodes are shared by montages 1 and 2, in
     group 1. Each canonical's description ends with the one fixed sentence, and
     names no group by id; a derivative's has none."""
-    from wl_preproc.nwb.gather import gather
+    from wl_xpreproc.nwb.gather import gather
 
     serial, other = new_serial(), new_serial()
     _recipe, key = _new_session(tmp_path_factory, probe_serial=serial,
@@ -566,7 +566,7 @@ def test_a_group_of_a_probe_with_no_channel_map_shares_every_channel(daemon_modu
     """Two Intan probes: `R-b` moves after run 1, so `R-a`, whose channels
     this host reads no map for, shares every channel over montages 1 and 2."""
     from tests.positions import land
-    from wl_preproc.nwb.gather import gather
+    from wl_xpreproc.nwb.gather import gather
 
     session = new_animal().session()
     key = land(tmp_path_factory, systems=("syncbox", "rhs"), subject=session.subject,

@@ -17,10 +17,17 @@ own clock keeps a session that neither the sync box nor the NI recorded (`handof
     any session, never refused.
   - The full suite with every reference set passed 3982 on each interpreter at `7b1ffa4`, but for
     `test_land_without`'s known `LATER` flake.
+- **Renamed wl-preproc → wl-xpreproc (2026-12-06)**, the requester's decision, so the package reads as part of the
+  wlx pipeline: import `wl_xpreproc`, command `wlxpp`, DataJoint prefix `wlxpp_`, environment `WLXPP_*`, `/etc/wlxpp`,
+  the share marker `.wlxpp-archive-share`. `wl_preproc` stays one release as an alias of the same modules
+  (`handoffs/2026-12-06-rename-xpreproc.md`). Dated specs, plans and handoffs keep the old name.
+- **Automatic reclamation (`d0cb211`):** `wlxpp daemon --auto-reclaim` frees what every condition clears unforced,
+  7 days after publication, 5 a pass (`handoffs/2026-12-06-auto-reclaim.md`).
 - **Next:**
-  - automatic reclamation (on `feat/auto-reclaim`);
-  - then the rename to **wl-xpreproc**, decided 2026-12-06 and coordinated with wl-orchestrator;
-  - wl-xcon's drawings revision when it merges.
+  - the requester's design session for wl-xeval's and wl.works' asks (a light NWB reader, test files, the behaviour
+    job over the lab link, requests without a name, units), chosen 2026-12-06 to follow the rename;
+  - wl-xcon's drawings revision when it merges; XC-625 (a held chrony reading's bound by age) when its row change
+    arrives.
 - **The ethics approval fields (`c44e0a7`, CI green, run 47414307380, 3931 on each):**
   - wl.works' request may send `ethics_approval` (the ECD number) and `nts_identifier`, each 1 to 64 characters. Each
     file states its own request's as its `protocol` (`ECD <a>; NTS <b>`, only the parts sent), and `GET /nwb`'s
@@ -203,7 +210,7 @@ own clock keeps a session that neither the sync box nor the NI recorded (`handof
   chunks; the eye file and camera sidecar once per process; U'n'Eye in windows; the binocular
   conjunction, the code agreement and detector agreement without per-sample loops; a trace's runs
   stored 10,000 rows per statement. BMD runs only when a session asks for it
-  (`wlpp daemon --with-detector bmd`). The future tasks the requester accepted are in the handoff's
+  (`wlxpp daemon --with-detector bmd`). The future tasks the requester accepted are in the handoff's
   "Not built". CI on the merge itself (`44075110954`) failed one test, a speed bound in seconds that
   CI's slower runners missed; `9723a82` bounds it as a ratio to today's code, as every other
   scaling test is bounded. wl.works was told on 2026-11-19 that BMD's events are in an NWB file only
@@ -274,7 +281,7 @@ own clock keeps a session that neither the sync box nor the NI recorded (`handof
   manifest need not list it, and
   `expects_rig_record` holds a session until `xcon/DONE`, a DONE marker listing the
   rig's files, which are checked on arrival and archived. A person lands a stalled
-  session without a system, or the rig's record, by `wlpp land-without`, recorded
+  session without a system, or the rig's record, by `wlxpp land-without`, recorded
   with who, why and when; it is never timed by a sync box it was landed without, and
   the daemon leaves a session no clock can time alone until part 3b or 4 can. Its
   partial files are archived as they are. wl-xcon has been told the marker's shape.
@@ -353,7 +360,7 @@ own clock keeps a session that neither the sync box nor the NI recorded (`handof
   green): numba is kept off OpenMP for the whole process, in its config and in the
   environment it re-reads: BMD pins it at import, and U'n'Eye before torch
   loads, so a numba kernel launched after U'n'Eye no longer crashes the
-  process; and the `wlpp doctor` tests open no database.
+  process; and the `wlxpp doctor` tests open no database.
 - **The saccade main sequence and vigor were merged before those** (`ff8aeb9`,
   CI green; spec `specs/2026-10-07-main-sequence-design.md`, handoff
   `handoffs/2026-10-07-main-sequence.md`):
@@ -368,7 +375,7 @@ own clock keeps a session that neither the sync box nor the NI recorded (`handof
     detector's figure against the same animal's earlier sessions, computed
     when the report is built.
 - **U'n'Eye's four review minors were merged before it** (`22dbb70`, CI
-  green): `wlpp daemon` and `wlpp doctor` name a missing install, and U'n'Eye
+  green): `wlxpp daemon` and `wlxpp doctor` name a missing install, and U'n'Eye
   stops with an error rather than hang beside numba's OpenMP.
 - **U'n'Eye itself was merged before them** (`5b41770`, CI green):
   - **it runs from its authors' own code and trained networks,** copied at
@@ -978,7 +985,7 @@ gap-free file — real evidence, and what
 `test_the_reference_recording_is_untouched_by_gap_handling` asserts — but it
 cannot exercise decoding, rate fitting or offset alignment, because it
 carries nothing to decode. **This is the same shape as the three
-`WLPP_OHDPI_REFERENCE`-gated checks found on 2026-09-12 to have never run,
+`WLXPP_OHDPI_REFERENCE`-gated checks found on 2026-09-12 to have never run,
 and it gets the same prominence here for the same reason.** The unblock is a
 session recorded on the synced rig with the sync box actually driving the
 ohDPI digital line — the same hardware unblock a calibrated session would be
@@ -1108,7 +1115,7 @@ from the development venv on **24 packages** (numpy 2.4.6 → 2.5.3, pandas
 3.0.5 → 3.0.6, scipy 1.17.1 → 1.18.1 among them), `datajoint` pins to 2.3.3
 on both sides, and the full suite against that fresh resolution on 3.13 is
 **1353 passed, 11 skipped, 1 xfailed**. On 3.11 in the venv: **1354 passed,
-9 skipped, 1 deselected, 1 xfailed**; with `WLPP_OHDPI_REFERENCE` set,
+9 skipped, 1 deselected, 1 xfailed**; with `WLXPP_OHDPI_REFERENCE` set,
 **1362 passed**.
 
 *The 2026-09-13 header this replaced described `main` at `ea08678` and is
@@ -1126,7 +1133,7 @@ GREEN ON BOTH INTERPRETERS.** Read off the run, not asserted: `gh run view
 Manifest green on the same push — **1345 passed, 11 skipped, 1 xfailed** on
 3.13 in CI. Locally on this machine: **1346 passed, 9 skipped, 1 deselected,
 1 xfailed** without the recording, **1354 passed, 1 skipped** with
-`WLPP_OHDPI_REFERENCE` set.
+`WLXPP_OHDPI_REFERENCE` set.
 
 **It took two pushes, and the first one turned `main` red.** `1dc1676` — the
 merge itself — failed CI on BOTH interpreters, in a test that had nothing to
@@ -1233,13 +1240,13 @@ so that January validates rather than discovers.
 | Repo | Visibility | State |
 |---|---|---|
 | **wl-sync** | **public**, CI green on 3.11/3.13 | Session identity, barcode codec, log format, backend protocol, PIO FIFO decoding. **Task 5b — the PIO program and `piolib` binding — awaits a Pi 5.** |
-| **wl-preproc** | private, CI green on 3.11 and 3.13 (verified 2026-09-02 off `gh run list`, see above), **1284 tests, 5 skipped, 1 deselected, 1 xfailed** — 1288 passed with `WLPP_OHDPI_REFERENCE` set, which flips four gated real-recording tests. **Stale**: `main` has since taken the conjunction-shape and defaults-carries-its-own-paramset merges (now at `19daf07`, see header) and this row was not re-counted against it — do not trust it without a fresh `gh run list` and test run. | Phase 0 contracts, 1a synthetic generator, 1b Intan RHS, 1b2 the RHS header, 1c-1 schemas, 1c-2 ingest watcher, 1c-3 responder — all merged. **1c-4, 1c-5, 2a, 2b-2's front half, archival-and-compression, the eye reader/calibration/gaze, second-order calibration, the saccade-detection substrate (stage 1), **saccade detection stage 2A** and wl-expcontroller's five asks are all merged.** Phase 1c is done. |
+| **wl-xpreproc** | private, CI green on 3.11 and 3.13 (verified 2026-09-02 off `gh run list`, see above), **1284 tests, 5 skipped, 1 deselected, 1 xfailed** — 1288 passed with `WLXPP_OHDPI_REFERENCE` set, which flips four gated real-recording tests. **Stale**: `main` has since taken the conjunction-shape and defaults-carries-its-own-paramset merges (now at `19daf07`, see header) and this row was not re-counted against it — do not trust it without a fresh `gh run list` and test run. | Phase 0 contracts, 1a synthetic generator, 1b Intan RHS, 1b2 the RHS header, 1c-1 schemas, 1c-2 ingest watcher, 1c-3 responder — all merged. **1c-4, 1c-5, 2a, 2b-2's front half, archival-and-compression, the eye reader/calibration/gaze, second-order calibration, the saccade-detection substrate (stage 1), **saccade detection stage 2A** and wl-expcontroller's five asks are all merged.** Phase 1c is done. |
 | **wl-works** | — | The ELN and lab site. **Another worker owns it, including its remote.** Do not push, do not create branches; check `git branch --show-current` before any read. |
 
 **The dependency runs one way only.** `wl-sync` owns everything the sync box produces —
-session identity, the barcode codec, the log format — and `wl-preproc` depends on it via a
-direct git reference. `wl-sync` must never import from `wl-preproc`. CI enforces this: a
-step asserts `wl_sync.session` and `wl_sync.log` do not resolve inside `wl_preproc`.
+session identity, the barcode codec, the log format — and `wl-xpreproc` depends on it via a
+direct git reference. `wl-sync` must never import from `wl-xpreproc`. CI enforces this: a
+step asserts `wl_sync.session` and `wl_sync.log` do not resolve inside `wl_xpreproc`.
 
 ---
 
@@ -1249,26 +1256,26 @@ step asserts `wl_sync.session` and `wl_sync.log` do not resolve inside `wl_prepr
 Python; `pigpio` is gone and `piolib` sits behind an optional extra, so the whole suite runs
 with no Pi libraries installed.
 
-**wl-preproc Phase 0** — every frozen interface in spec §3.5 is executable, except the NWB
+**wl-xpreproc Phase 0** — every frozen interface in spec §3.5 is executable, except the NWB
 target layout (Phase 3). Six JSON Schemas are committed under `docs/schemas/`, and CI fails
 if a model changes without re-exporting them. Three of those schemas are **published
 contracts other projects build against**: `behavior_camera_sidecar.json` for the separate
 FLIR project, and `job_request.json` / `health_response.json` for wl.works, whose 18b tests
-run against a *fake* wl-preproc.
+run against a *fake* wl-xpreproc.
 
-**wl-preproc Phase 1a** — `wl_preproc/synth/`. `wlpp synth generate --profile ci` writes a
+**wl-xpreproc Phase 1a** — `wl_xpreproc/synth/`. `wlxpp synth generate --profile ci` writes a
 complete session directory that SpikeInterface opens; `--profile benchmark` writes a
 realistic 384-channel hour for the P6000 benchmark. **A SpikeGLX run emits two streams** — the
 imec AP pair and an NI (`nidq`) pair — and **the barcode is on the NI digital line**, per §4.5,
 with the imec SY channel emitted but undriven. That was corrected in 1c-4; see the trap below.
 
-**wl-preproc Phase 1b** — `wl_preproc/synth/{stim,rhs}.py`. `wlpp synth generate --profile
+**wl-xpreproc Phase 1b** — `wl_xpreproc/synth/{stim,rhs}.py`. `wlxpp synth generate --profile
 stim` writes a **standalone-Intan** session: no NI, no SpikeGLX, stim planted as ground truth
 and rendered into both the stim words and the amplifier artifacts so the two cannot disagree.
 Three tick origins now exist (sync box 1.0 s, SpikeGLX 0.7 s, RHS 0.45 s), so a pipeline that
 never computes an offset fails.
 
-**wl-preproc Phase 1b2** — `wl_preproc/synth/rhs_header.py`. `info.rhs` was a 20-byte
+**wl-xpreproc Phase 1b2** — `wl_xpreproc/synth/rhs_header.py`. `info.rhs` was a 20-byte
 identification stub that `spikeinterface.read_intan` could not open; it is now a **byte-correct
 Standard Intan RHS header**, transcribed from the vendor document and cross-checked field by
 field against neo's own tables. `read_intan` opens the emitted sessions, returns the four
@@ -1284,20 +1291,20 @@ The strict xfail that pinned the gap is gone, having done its job.
 > failing. It is checked in the writer rather than the recipe because `model_copy(update=...)`
 > does not re-run pydantic validators.
 
-**wl-preproc Phase 1c-1** — `wl_preproc/schema/`. DataJoint 2.3.2 plus four Elements
+**wl-xpreproc Phase 1c-1** — `wl_xpreproc/schema/`. DataJoint 2.3.2 plus four Elements
 (lab/animal/session/event), all five git dependencies commit-pinned. Custom tables for sync,
 segments, requests and paramsets. A guardrail sweep auto-discovers every schema module and
-fails on a bare `longblob`; `wlpp delete` prints a cascade and defaults to a dry run.
+fails on a bare `longblob`; `wlxpp delete` prints a cascade and defaults to a dry run.
 
-**wl-preproc Phase 1c-2** — `wl_preproc/ingest/`. `wlpp ingest --root` scans a storage root
+**wl-xpreproc Phase 1c-2** — `wl_xpreproc/ingest/`. `wlxpp ingest --root` scans a storage root
 once: a session is complete when a `DONE` marker names every file with a blake3 digest, and
 **quiescence is an alarm, never a trigger** — a stalled transfer and a finished one are both
-quiet. Device absence never blocks ingest; transfer integrity does. `wlpp report` writes the
+quiet. Device absence never blocks ingest; transfer integrity does. `wlxpp report` writes the
 daily status file. The watcher deliberately never calls `submit()`: landing the parent rows
 *is* the trigger, which is what let it avoid needing a montage it cannot measure.
 
-**wl-preproc Phase 1c-3** — `wl_preproc/responder/`. `wlpp responder --port --root` serves
-`GET /health` and `POST /jobs` behind a bearer token from `WLPP_RESPONDER_TOKEN` and one
+**wl-xpreproc Phase 1c-3** — `wl_xpreproc/responder/`. `wlxpp responder --port --root` serves
+`GET /health` and `POST /jobs` behind a bearer token from `WLXPP_RESPONDER_TOKEN` and one
 process-wide lock that is load-bearing for correctness, not only thread safety. Stdlib only —
 no web framework. An AST guardrail over the whole package enforces §11.1, that this host never
 initiates a connection. **It also ships `docs/ops/lab-host-protocol.md`**, the cross-repo
@@ -1306,7 +1313,7 @@ endpoints, status codes, the token, the verdict values, and the three timing con
 Plan 10 leaves unfilled. **It is proposed, not agreed** — the token and `408` are real work on
 their side.
 
-**wl-preproc Phase 1c-4** — `wl_preproc/timebase/` and `wl_preproc/schema/timebase.py`. Every
+**wl-xpreproc Phase 1c-4** — `wl_xpreproc/timebase/` and `wl_xpreproc/schema/timebase.py`. Every
 system's recordings become session time: one extraction function per system (`EXTRACTORS`, whose
 set equality against `SYSTEMS` is the phase's completeness claim), then shared decode, rate fit
 per `(system, session)`, offset fit per `(system, segment)`, rejection, coverage and provenance.
@@ -1322,25 +1329,25 @@ per system on every run, currently 100% on clean fixtures for all five including
 
 ---
 
-**wl-preproc archival and compression** — merged 2026-08-27 (`25cd7bf`). `wl_preproc/archive/`.
+**wl-xpreproc archival and compression** — merged 2026-08-27 (`25cd7bf`). `wl_xpreproc/archive/`.
 A session compresses to a Zarr store, verifies the store reconstructs the original bytes,
 publishes to the NAS, confirms the copy and stamps a sentinel. A five-condition predicate
-decides when the scratch copy may be freed. **`wlpp reclaim` previews and deletes nothing**,
+decides when the scratch copy may be freed. **`wlxpp reclaim` previews and deletes nothing**,
 deliberately: rehydration is what makes reclamation safe and it is not built. Ingest now
 refuses new sessions below the scratch floor `doctor.py` already owned.
 
 *Corrected 2026-09-26: true when written. Rehydration is now built on
-`spec/rehydration`, and `wlpp reclaim --no-dry-run --confirm <session>
+`spec/rehydration`, and `wlxpp reclaim --no-dry-run --confirm <session>
 --nas-root <mount>` deletes, behind a proof against the NAS copy — see this
 file's own header.*
 
-**wl-preproc eye: reader, calibration, gaze** — merged 2026-08-31 (`e7c8ea4`).
-`wl_preproc/eye/`. Reads the real OpenIrisDPI format, fits a per-eye map over the
+**wl-xpreproc eye: reader, calibration, gaze** — merged 2026-08-31 (`e7c8ea4`).
+`wl_xpreproc/eye/`. Reads the real OpenIrisDPI format, fits a per-eye map over the
 dual-Purkinje vector, exposes canonical gaze as a **computation, never a stored array**.
 Records per session how the calibration was obtained — fitted, borrowed from the map in
 use online during acquisition, carried forward, or refused with a stated reason.
 
-**wl-preproc second-order calibration** — merged 2026-08-31 (`2b75720`), eight
+**wl-xpreproc second-order calibration** — merged 2026-08-31 (`2b75720`), eight
 tasks. Replaces the eye branch's
 affine choice with a **model ladder**: second-order first, affine where the geometry
 cannot constrain twelve parameters, both `calibration_source = fitted`. Twelve schema
@@ -1785,7 +1792,7 @@ unusable. The ephys tables are custom. See
    synthetic generator had no spatial structure at all, so none of Phase 2b's questions were
    measurable against it. Correcting that fixture is now built
    — the generator plants unit identity, multi-channel spike footprints with a real amplitude-decay
-   bias, spatially correlated noise, and an LF band. **`wl_preproc/ephys/` is no longer only
+   bias, spatially correlated noise, and an LF band. **`wl_xpreproc/ephys/` is no longer only
    `geometry.py`** — `sorter_geometry.py` now sits beside it, deriving Kilosort's
    `dminx`/`max_channel_distance` from the probe rather than accepting its 32 µm default. The
    decomposition's §0.1 claim that *"no signal reading exists yet"* **still holds**: neither module
@@ -1967,7 +1974,7 @@ defensible call, but it is a reversal rather than a gap.
   the DDL, only by review.
 - **The hand-listed-module shape bit a THIRD time, in a file no plan mentioned.**
   `ingest` (1c-2) and `timebase` (1c-4) are recorded below. Phase 2a added `ephys` as a
-  **seventh** schema module and missed `wl_preproc/daemon.py`'s `_PROJECT_SCHEMA_MODULES`
+  **seventh** schema module and missed `wl_xpreproc/daemon.py`'s `_PROJECT_SCHEMA_MODULES`
   tuple — a list the phase spec never named, while that same spec claimed vendoring
   "retires that risk". **What saved it was the guard written after the second bite**:
   `test_every_schema_module_is_swept_for_job_tables` compares the hand-list against
@@ -2155,7 +2162,7 @@ leaves something behind that does:
 
   The original ask, for context — wl-expcontroller's
   `ADR-0007-event-vocabulary-ownership.md` was *"Accepted 2026-08-31, with one clause
-  pending wl-preproc"*. The rule — ownership splits on
+  pending wl-xpreproc"*. The rule — ownership splits on
   **decodability versus meaning**, so framing/escapes/checksum/payload-counts/DVA and
   `Marker` 1–255 are ours while `TaskEvent`, `TaskTypeCode` and the task-specific range are
   wl-exptasks' — is accepted and is now recorded in `contracts/events.py`'s own docstring
@@ -2165,7 +2172,7 @@ leaves something behind that does:
   4096–32767, whose ownership is undisputed, so a decline costs them no rework.
 
   That ADR exists because two manifests contradicted each other: `wl-exptasks/wl.yaml`
-  published `task-event-vocabulary` claiming *"wl-preproc reads event handling from here
+  published `task-event-vocabulary` claiming *"wl-xpreproc reads event handling from here
   rather than defining it"*, while `contracts/events.py` was already the frozen interface
   defining it. **`wlo validate` cannot catch that** — it checks that a published name
   resolves to exactly one publisher, not that a description is true. It was found by
@@ -2188,7 +2195,7 @@ leaves something behind that does:
   list against January and wants re-confirming for the corrected model. The 6321/6323 went end-of-life 31 Dec 2024 — and the 6323 is the board
   NIMH's own documentation uses in its examples, so it is easy to inherit by accident.
 - **Items 9 and 10 are closed (2026-08-13), and together they hand Phase 1c a requirement.**
-  Block rows are created by the session planner in wl.works; wl-preproc cross-validates its
+  Block rows are created by the session planner in wl.works; wl-xpreproc cross-validates its
   decoded boundaries and **never writes**. An absent row quarantines and reports, carrying the
   decoded boundaries so the person entering the row has the machine's work in front of them.
   The canonical delay is **12 hours** — the tight end, buying morning availability and paying
@@ -2255,7 +2262,7 @@ leaves something behind that does:
 
 ## Working notes
 
-- Both `wl-sync` and `wl-preproc` use `uv` with a `.venv`; develop against **3.11**, the
+- Both `wl-sync` and `wl-xpreproc` use `uv` with a `.venv`; develop against **3.11**, the
   floor, since CI also tests 3.13.
 - **The `.venv` has no `pip`, and that does NOT mean packages cannot be installed into
   it.** This file and `wl.yaml` both concluded the opposite — "this project's `.venv` has
@@ -2282,15 +2289,15 @@ leaves something behind that does:
     durable fix is excluding `.venv` from whatever syncs `~/Documents/GitHub`; the tell is the
     duplicate `__editable__… 2.pth` collision artifacts.
   - **It hides itself well**: `python -m pytest` from the repo root is immune, because
-    `sys.path[0]` is the repo. So the suite stays green while the shipped `wlpp` console script
+    `sys.path[0]` is the repo. So the suite stays green while the shipped `wlxpp` console script
     is broken, and any CLI test that shells out via `PYTHONPATH=<repo> python -m
-    wl_preproc.cli.main` cannot see it either. **Anything measuring the CLI as an operator will
+    wl_xpreproc.cli.main` cannot see it either. **Anything measuring the CLI as an operator will
     use it must invoke the real entry point.**
   - This supersedes two earlier notes that recorded the symptoms as separate facts: that
     `.venv/bin/pytest` "does not put the package on `sys.path`" (it does — the `.pth` was
     hidden), and that `wl-sync` had to be installed non-editable because "an editable install's
     `.pth` did not execute" (same cause).
-- `wl-preproc` depends on `wl-sync` by **pinned git SHA** in `pyproject.toml`, not a local path
+- `wl-xpreproc` depends on `wl-sync` by **pinned git SHA** in `pyproject.toml`, not a local path
   — one of the five commit pins CI enforces. Installed non-editably as a real package directory.
 - **Run the suite as `.venv/bin/python -m pytest`, from the repo root**, which is immune to the
   above regardless of the flag's state.

@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 from tests.responder.test_http import TOKEN, _health_ok, _request, _unused
-from wl_preproc.responder.handler import make_handler
+from wl_xpreproc.responder.handler import make_handler
 
 
 @pytest.fixture
@@ -74,8 +74,8 @@ def test_get_sessions_lists_the_task_hash(serve_sessions, dj_conn, prefix, tmp_p
     """One landed session, through HTTP: each run lists the hash of the task
     file it ran (the synthetic rig's start rows carry one)."""
     from tests.schema.test_spikeglx_restart import _session
-    from wl_preproc import daemon
-    from wl_preproc.responder.sessions import list_sessions
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.sessions import list_sessions
 
     daemon.activate_all(prefix=prefix)
     _recipe, key = _session(tmp_path_factory, subject="slhttp1", session_id="2025-08-01_01", runs=True,
@@ -94,9 +94,9 @@ def test_get_sessions_lists_t0s_wall_time_as_stored(serve_sessions, dj_conn, pre
     not stored yet."""
     from tests.identities import new_animal
     from tests.schema.test_spikeglx_restart import _session
-    from wl_preproc import daemon
-    from wl_preproc.responder.sessions import list_sessions
-    from wl_preproc.schema import timebase
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.sessions import list_sessions
+    from wl_xpreproc.schema import timebase
 
     daemon.activate_all(prefix=prefix)
     session = new_animal().session()
@@ -126,9 +126,9 @@ def test_one_reversed_session_does_not_break_the_page(serve_sessions, dj_conn, p
     (design spec `2026-11-24-wl-works-requests-design.md` section 4.5). The
     page still answers, and lists the other session whole."""
     from tests.schema.test_spikeglx_restart import _session
-    from wl_preproc import daemon
-    from wl_preproc.responder.sessions import list_sessions
-    from wl_preproc.schema import core
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.sessions import list_sessions
+    from wl_xpreproc.schema import core
 
     daemon.activate_all(prefix=prefix)
     _recipe, bad = _session(tmp_path_factory, subject="slhttp2", session_id="2025-08-04_01", runs=True,
@@ -179,9 +179,9 @@ def test_sessions_page_by_limit(serve_sessions, dj_conn, prefix, tmp_path_factor
     """Five changed sessions and `limit=2` give pages of 2, 2 and 1. Each cursor is the page's latest
     `change_seq`; the short page ends it; an empty page's cursor is `since` (design spec
     `2026-11-24-wl-works-requests-design.md` section 4.4)."""
-    from wl_preproc import daemon
-    from wl_preproc.responder.sessions import list_sessions
-    from wl_preproc.schema import ingest
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.sessions import list_sessions
+    from wl_xpreproc.schema import ingest
 
     daemon.activate_all(prefix=prefix)
     floor = int(max(list(ingest.SessionChange.to_arrays("change_seq")) or [0]))
@@ -208,9 +208,9 @@ def test_sessions_page_by_limit(serve_sessions, dj_conn, prefix, tmp_path_factor
 
 def test_a_session_changed_between_pages_is_not_lost(serve_sessions, dj_conn, prefix, tmp_path_factory):
     """One listed on page 1 that changes before page 2 appears on a later page."""
-    from wl_preproc import daemon
-    from wl_preproc.responder.sessions import list_sessions
-    from wl_preproc.schema import ingest
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.sessions import list_sessions
+    from wl_xpreproc.schema import ingest
 
     daemon.activate_all(prefix=prefix)
     floor = int(max(list(ingest.SessionChange.to_arrays("change_seq")) or [0]))
@@ -234,10 +234,10 @@ def test_a_session_changed_between_pages_is_not_lost(serve_sessions, dj_conn, pr
 
 
 def test_only_the_page_is_built(serve_sessions, dj_conn, prefix, tmp_path_factory, monkeypatch):
-    from wl_preproc import daemon
-    from wl_preproc.listing import entry
-    from wl_preproc.responder.sessions import list_sessions
-    from wl_preproc.schema import ingest
+    from wl_xpreproc import daemon
+    from wl_xpreproc.listing import entry
+    from wl_xpreproc.responder.sessions import list_sessions
+    from wl_xpreproc.schema import ingest
 
     daemon.activate_all(prefix=prefix)
     floor = int(max(list(ingest.SessionChange.to_arrays("change_seq")) or [0]))

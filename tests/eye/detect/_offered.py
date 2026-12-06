@@ -12,10 +12,10 @@ from __future__ import annotations
 
 def offered(gaze_deg, loss, frame_gaps, fs_hz, *, repaired=None):
     """`(gaze, velocity, mask)` as a detector is handed them."""
-    from wl_preproc.eye.detect.validity import (
+    from wl_xpreproc.eye.detect.validity import (
         DEFAULT_VALIDITY_PARAMS, fill_lost, frame_numbers, rows_across_gaps, validity_labels,
     )
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     mask = validity_labels(gaze_deg, velocity(gaze_deg, fs_hz), loss, frame_gaps, DEFAULT_VALIDITY_PARAMS,
                            fs_hz=fs_hz, repaired=repaired).labels

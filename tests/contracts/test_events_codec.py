@@ -1,6 +1,6 @@
 import pytest
 
-from wl_preproc.contracts.events import (
+from wl_xpreproc.contracts.events import (
     DecodeError,
     Escape,
     Marker,

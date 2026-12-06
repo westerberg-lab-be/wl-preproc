@@ -3,7 +3,7 @@
 how good its tracking was -- both keyed per eye, both daemon stages.
 
 Controller ruling A: the brief's own Step 1 wrote
-`from wl_preproc.schema._testing import enum_values`. No such module exists --
+`from wl_xpreproc.schema._testing import enum_values`. No such module exists --
 `enum_values` is the `tests/schema/conftest.py` fixture every other schema test
 module already takes as a parameter (`test_timebase.py`'s
 `test_the_tier_enum_no_longer_holds_pending` is the precedent). Taken as a
@@ -25,7 +25,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def schemas(dj_conn, prefix):
-    from wl_preproc.schema import eye
+    from wl_xpreproc.schema import eye
 
     eye.activate(prefix=prefix)
     return eye
@@ -76,8 +76,8 @@ def test_the_coefficient_columns_are_named_for_their_basis_terms(schemas):
     basis`), which is what makes "which sessions have a large dx^2 term" a
     query. Asserted against `_COEFF_SUFFIXES` itself so the schema and the
     basis cannot drift apart silently."""
-    from wl_preproc.eye.calibration import CalibrationModel, n_terms
-    from wl_preproc.schema.eye import _COEFF_SUFFIXES
+    from wl_xpreproc.eye.calibration import CalibrationModel, n_terms
+    from wl_xpreproc.schema.eye import _COEFF_SUFFIXES
 
     assert _COEFF_SUFFIXES == ("const", "dx", "dy", "dx2", "dy2", "dxdy")
     assert len(_COEFF_SUFFIXES) == n_terms(CalibrationModel.SECOND_ORDER)
@@ -94,7 +94,7 @@ def test_calibration_model_names_exactly_the_two_rungs(schemas, enum_values):
     """The enum values must equal `CalibrationModel`'s exactly. A value in one
     and not the other is not a type error anywhere -- it is a silent insert
     failure on whichever session first reaches that rung, months later."""
-    from wl_preproc.eye.calibration import CalibrationModel
+    from wl_xpreproc.eye.calibration import CalibrationModel
 
     attr = schemas.EyeCalibration.heading.attributes["calibration_model"]
     assert enum_values(attr.type) == {model.value for model in CalibrationModel}
@@ -103,7 +103,7 @@ def test_calibration_model_names_exactly_the_two_rungs(schemas, enum_values):
 
 def test_calibration_source_enum_matches_the_source_type_exactly(schemas, enum_values):
     """The same argument as `calibration_model`'s, for the other axis."""
-    from wl_preproc.eye.calibration import CalibrationSource
+    from wl_xpreproc.eye.calibration import CalibrationSource
 
     attr = schemas.EyeCalibration.heading.attributes["calibration_source"]
     assert enum_values(attr.type) == {source.value for source in CalibrationSource}
@@ -113,7 +113,7 @@ def test_both_computed_tables_are_daemon_stages():
     """`test_every_computed_table_is_a_daemon_stage` exists because
     `TrialCoverage` was once missing from `_computed_tables()`, which silently
     returned tier D for every session. Two new computed tables land here."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     names = {t.__name__ for t in daemon._computed_tables()}
     assert {"EyeCalibration", "EyeQuality"} <= names
@@ -138,7 +138,7 @@ def test_registering_them_does_not_break_a_clean_daemon_pass(schemas, dj_conn, p
     events") alongside `make()` itself.
 
     **Task 10 is that later task, and both now have a real `key_source` and
-    `make()` (`wl_preproc/schema/eye.py`).** This test still passes, but for
+    `make()` (`wl_xpreproc/schema/eye.py`).** This test still passes, but for
     a different reason than the paragraph above: the bare `pipeline.Session`
     row the fixture below plants has no `ingest.Ingestion`, no
     `core.AcquisitionSystem` and no `pipeline.event.BehaviorRecording`, so
@@ -172,8 +172,8 @@ def test_registering_them_does_not_break_a_clean_daemon_pass(schemas, dj_conn, p
     """
     import datetime
 
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
 
     daemon.activate_all(prefix=prefix)
 

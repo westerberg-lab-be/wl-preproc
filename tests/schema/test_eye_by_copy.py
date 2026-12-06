@@ -94,7 +94,7 @@ def _fixations() -> tuple:
     """`copy_partial`'s gaze: held at `HOLDS_PX` in turn, one hold per
     calibration window (`_window_starts_s`), joined by ramps, from the first
     window's start; the generator's saccades before and after."""
-    from wl_preproc.synth.recipe import EyeFixationSpec
+    from wl_xpreproc.synth.recipe import EyeFixationSpec
 
     from tests.schema.test_detect_populate import _ramp_fixations
     from tests.schema.test_partial_sync_box import _RAMP_AFTER_S, _RAMP_S, _RAMP_STEPS
@@ -120,8 +120,8 @@ def _write_windows(session_dir, recipe, truth) -> None:
     says, and the box's log."""
     import dataclasses
 
-    from wl_preproc.synth.spikeglx import write_nidq
-    from wl_preproc.synth.syncbox import write_syncbox_log
+    from wl_xpreproc.synth.spikeglx import write_nidq
+    from wl_xpreproc.synth.syncbox import write_syncbox_log
 
     from tests.schema.test_eye_populate import _fixation_words
     from tests.schema.test_partial_sync_box import CAL_SCALE
@@ -156,8 +156,8 @@ def _ni_samples(session_dir):
     """The first NI file's samples, `(n_samples, n_channels)`, writable."""
     import numpy as np
 
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase.clock import nidq_files
 
     path = nidq_files(session_dir)[0]
     meta = read_nidq_meta(path.with_suffix(".meta"))
@@ -167,7 +167,7 @@ def _ni_samples(session_dir):
 def _shift_the_copy_earlier(session_dir, shift_s: float) -> None:
     """The copy's channel moved `shift_s` earlier on the NI, its last value
     held to the end: a copy that leads its frame by that much more."""
-    from wl_preproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ
+    from wl_xpreproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ
 
     samples = _ni_samples(session_dir)
     shift = round(shift_s * NIDQ_SAMPLE_RATE_HZ)
@@ -183,7 +183,7 @@ def _warp_the_copy(session_dir, ppm: float, pivot_s: float) -> None:
     sample `pivot + (k - pivot) * (1 - ppm / 1e6)` held, the nearest."""
     import numpy as np
 
-    from wl_preproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ
+    from wl_xpreproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ
 
     samples = _ni_samples(session_dir)
     column = samples[:, COPY_CHANNEL].copy()
@@ -197,7 +197,7 @@ def _split_the_eye_file(session_dir, at_s: float) -> None:
     """The eye file cut in two at eye second `at_s`, each half with the
     header, as OpenIris restarted would leave it: `OpenIris-synthetic.txt`
     and `OpenIris-synthetic-2.txt`."""
-    from wl_preproc.synth.ohdpi import FILENAME, OHDPI_FPS
+    from wl_xpreproc.synth.ohdpi import FILENAME, OHDPI_FPS
 
     path = session_dir / "ohdpi" / FILENAME
     header, *rows = path.read_text(encoding="utf-8").splitlines()
@@ -243,12 +243,12 @@ def landed(dj_conn, prefix, tmp_path_factory):
     first, which places the sessions they would carry from, and `copy_later`
     too, so a lag measured after a session is there to be wrongly carried.
     Deleted afterwards."""
-    from wl_preproc import daemon
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import NI_CLOCK_RECIPE, BlockSpec, EyeCopy, MontageSpec
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase import analog_copy
+    from wl_xpreproc import daemon
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import NI_CLOCK_RECIPE, BlockSpec, EyeCopy, MontageSpec
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase import analog_copy
 
     from tests.schema.test_eye_populate import _land
     from tests.schema.test_partial_sync_box import _eye_fixations, _write_calibration_windows
@@ -334,31 +334,31 @@ def landed(dj_conn, prefix, tmp_path_factory):
 
 
 def _fit(key, system="ohdpi") -> dict:
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     return (timebase.SystemTimebase & key & {"system": system}).fetch1()
 
 
 def _copy(key) -> dict:
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     return (timebase.SystemTimebase.Copy & key).fetch1()
 
 
 def _tier(key) -> str:
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     return (timebase.TimingProvenance & key).fetch1("tier")
 
 
 def _segment(key) -> dict:
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     return (core.Segment & key & {"system": "ohdpi"}).fetch1()
 
 
 def _reasons(key) -> list[str]:
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     return sorted(row["reason"] for row in (core.RejectedSegment & key & {"system": "ohdpi"}).to_dicts())
 
@@ -366,8 +366,8 @@ def _reasons(key) -> list[str]:
 def _session_s(recipe, device_s: float) -> float:
     """The NI seconds (session time) of the eye's own `device_s`: its frame's
     truth time on the NI's drifting clock, after the NI's pre-roll."""
-    from wl_preproc.synth.ohdpi import OHDPI_PRE_ROLL_S
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.ohdpi import OHDPI_PRE_ROLL_S
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
 
     drift = dict(recipe.system_drift_ppm)
     truth_s = (device_s - OHDPI_PRE_ROLL_S) / (1.0 + drift["ohdpi"] * 1e-6)
@@ -375,7 +375,7 @@ def _session_s(recipe, device_s: float) -> float:
 
 
 def _end_device_s(landed, name) -> float:
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.timebase import segments
 
     (scan,) = segments.scan_system("ohdpi", landed.session_dir(name) / "ohdpi")
     return scan.duration_s
@@ -418,7 +418,7 @@ def test_a_partial_box_measures_the_lag_and_places_the_whole_file(landed):
     corrected copy agrees with the barcodes within a frame. The whole file is
     placed by the copy: its start and its end, far past the span, on the truth
     to well within a frame."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     key = landed.key("copy_partial")
     recipe = landed.recipe("copy_partial")
@@ -467,7 +467,7 @@ def test_no_copy_leaves_3b_3_unchanged(landed):
     eye (`copy_absent`), so the copy is absent and 3b-3 stands: the barcodes
     place the file, the session is N, and the span and the eye segment's
     extent are those of the same recipe with no copy at all."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     key, plain = landed.key("copy_absent"), landed.key("copy_absent_plain")
     for each in (key, plain):
@@ -507,8 +507,8 @@ def test_a_failed_copy_with_no_barcodes_is_no_analog_match(landed):
     line, too many to drop, so it is refused; with no barcode to fall back on
     the file is `no_analog_match`, by the analog mechanism, and the session
     is D."""
-    from wl_preproc.synth.ohdpi import OHDPI_PRE_ROLL_S
-    from wl_preproc.timebase.analog_copy import WINDOW_S
+    from wl_xpreproc.synth.ohdpi import OHDPI_PRE_ROLL_S
+    from wl_xpreproc.timebase.analog_copy import WINDOW_S
 
     key = landed.key("copy_stall")
     copy = _copy(key)
@@ -564,7 +564,7 @@ def test_barcodes_and_copy_that_disagree_make_d(landed):
     barcodes', so over the span, after the lag is removed, the two placements
     are more than a frame apart: the session is D, though the lag itself is in
     bounds."""
-    from wl_preproc.timebase.analog_copy import LAG_CEILING_S
+    from wl_xpreproc.timebase.analog_copy import LAG_CEILING_S
 
     key = landed.key("copy_disagree")
     copy = _copy(key)
@@ -595,7 +595,7 @@ def test_two_eye_files_are_not_placed_by_the_copy(landed):
     its copy, so no copy is looked for; 3b-3's rules apply: the first half,
     under the box's barcodes, is placed by them, and the second, with none, is
     `no_barcode` and fails the session."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     key = landed.key("copy_two_files")
     assert not len(timebase.SystemTimebase.Copy & key)
@@ -625,7 +625,7 @@ def test_each_eye_file_is_matched_to_its_copy_once(landed):
     `SystemTimebase.Copy` stored of the placement, so the copy, a 12 h
     file's channel search and whole read, is matched once, never again; and
     the segment carries the stored offset, residual and first sample."""
-    from wl_preproc.timebase.analog_copy import FAMILIES
+    from wl_xpreproc.timebase.analog_copy import FAMILIES
 
     for name in ("copy_only", "copy_partial", "copy_carried", "copy_short_stall", "copy_stall"):
         (eye_path,) = (landed.session_dir(name) / "ohdpi").glob("*.txt")
@@ -663,7 +663,7 @@ def test_a_file_in_a_hole_in_the_nis_barcodes_fails_whatever_the_copy_says():
     for: `no_shared_barcode`, though the copy placed it. One whose barcodes
     all lie outside the NI's ran outside the box's span, and the copy places
     it; so does one sharing a barcode. With no rate the copy was refused."""
-    from wl_preproc.schema.core import Segment
+    from wl_xpreproc.schema.core import Segment
 
     rate = _RATE
     hole = Segment._place_by_copy(_KEY, "eye.txt", _scan((3, 4, 5)), _HOLEY_REFERENCE, rate, _PLACED, _PLACED_FILE)
@@ -680,7 +680,7 @@ def test_a_file_in_a_hole_in_the_nis_barcodes_fails_whatever_the_copy_says():
 
 
 def _rate():
-    from wl_preproc.timebase.fit import RateFit
+    from wl_xpreproc.timebase.fit import RateFit
 
     return RateFit(fitted_rate_hz=500.015, drift_ppm=30.0, n_matched=0, residual_us_rms=1.0, residual_us_max=2.0)
 
@@ -702,7 +702,7 @@ def test_only_the_file_the_copy_placed_takes_its_placement(caplog, identity, why
     extent."""
     import logging
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     with caplog.at_level(logging.WARNING, logger=core.__name__):
         rejected = core.Segment._place_by_copy(_KEY, "eye-2.txt", _scan(()), _BOX, _RATE, _PLACED, identity)
@@ -718,8 +718,8 @@ def test_the_copy_records_the_file_it_placed(landed):
     """Fix round 2: each placement names its file, as the identity
     `Segment` checks it by: the path within the session, its rows and its
     bytes."""
-    from wl_preproc.schema.timebase import copy_identity
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.schema.timebase import copy_identity
+    from wl_xpreproc.timebase import segments
 
     for name in ("copy_only", "copy_partial", "copy_carried"):
         session_dir = landed.session_dir(name)
@@ -763,7 +763,7 @@ def test_agreement_is_held_over_the_eye_files_own_barcodes():
     it is right, it is 3.75 ms off, and held there a sound session would be
     D. Held over the file's own first to last shared barcode it is 1.25 ms
     off at each end, and agrees."""
-    from wl_preproc.schema.timebase import _cross_check
+    from wl_xpreproc.schema.timebase import _cross_check
 
     barcodes = [SimpleNamespace(value=value) for value in range(50, 101)]
     lag_s, agreement_us = _cross_check(_eye_pairs(), barcodes, _BOX, _barcode_line(50.0), _SPAN, 500.0)
@@ -777,7 +777,7 @@ def test_agreement_counts_a_corrected_pair_off_the_barcodes():
     rest: the line through all 25 barely moves, but that pair is 2.4 ms off
     the barcodes once the lag (pulled 0.6 ms by it) is removed, and the
     agreement says so."""
-    from wl_preproc.schema.timebase import _cross_check
+    from wl_xpreproc.schema.timebase import _cross_check
 
     barcodes = [SimpleNamespace(value=value) for value in range(50, 101)]
     pairs = _eye_pairs(late_at={25.0: 0.003})
@@ -789,7 +789,7 @@ def test_agreement_counts_a_corrected_pair_off_the_barcodes():
 def test_with_no_pair_over_the_eye_files_barcodes_nothing_is_measured():
     """No pair's NI time lies between the eye file's first and last shared
     barcode: the lag is not measured here (None), and so not held."""
-    from wl_preproc.schema.timebase import _cross_check
+    from wl_xpreproc.schema.timebase import _cross_check
 
     barcodes = [SimpleNamespace(value=value) for value in range(50, 54)]
     assert _cross_check(_eye_pairs(), barcodes, _BOX, _barcode_line(0.0), _SPAN, 500.0) is None
@@ -807,7 +807,7 @@ def test_the_copy_sessions_report_no_error(landed):
 
 
 def _span(landed, name):
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.timebase.clock import clock_for
 
     return clock_for(landed.key(name), landed.session_dir(name)).covered_span()
 
@@ -818,8 +818,8 @@ def test_a_copy_placed_eye_is_calibrated_past_the_span(landed):
     (8.7 s). `copy_absent`, the same box with no copy, holds ten windows too,
     five inside the span and five after it, and is calibrated from the five
     inside alone (amendment 58, unchanged)."""
-    from wl_preproc.eye.span import eye_span
-    from wl_preproc.schema import eye
+    from wl_xpreproc.eye.span import eye_span
+    from wl_xpreproc.schema import eye
 
     from tests.schema.test_partial_sync_box import _windows
 
@@ -841,8 +841,8 @@ def _saccade_starts_s(landed, name) -> list[float]:
     """The session time of each stored saccade's first row, both eyes and
     every detector, the rows' times re-derived as `test_partial_sync_box.py`
     does."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.schema import detect
 
     from tests.schema.test_partial_sync_box import _eye_recording
 
@@ -857,7 +857,7 @@ def test_a_copy_placed_eyes_saccades_past_the_span_are_stored(landed):
     after it); the validity mask names no span, since none cuts. The absent
     copy's file is cut as before: no saccade past the span, and its mask's
     span rows are the span's."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     for name, past in (("copy_partial", True), ("copy_absent", False)):
         _start_s, end_s = _span(landed, name)
@@ -874,10 +874,10 @@ def nwb_files(landed, prefix, tmp_path_factory):
     """The canonical NWB file of `copy_partial` and `copy_absent`, built by
     the daemon in one pass, as `test_partial_sync_box.py::nwb_files` builds
     them: by name, its `NwbFile` row."""
-    from wl_preproc import daemon
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     from tests.positions import seed_montage
     from tests.schema.test_nwb_build import _montage, _request
@@ -935,7 +935,7 @@ def test_a_barcode_placed_eye_is_still_cut(landed):
     one whose copy is absent (`copy_absent`) or failed (`copy_stall_box`) is
     placed by barcodes and asks the clock's own span, as before. `copy_only`,
     with no box, has no span to give either way."""
-    from wl_preproc.eye.span import eye_span
+    from wl_xpreproc.eye.span import eye_span
 
     for name in ("copy_absent", "copy_stall_box"):
         key = landed.key(name)
@@ -1012,7 +1012,7 @@ def _report_section(landed, prefix, name) -> str:
     after `name`'s session, inside its 24 h."""
     import datetime
 
-    from wl_preproc.cli.report import build_report
+    from wl_xpreproc.cli.report import build_report
 
     from tests.cli.test_report import _section
 
@@ -1119,7 +1119,7 @@ def test_a_copy_whose_lag_fails_its_checks_is_named():
     more than a frame from the barcodes (`copy_fails`), makes the session D:
     named, with the lag and the bound it broke, the agreement against a frame,
     and the tier. 30 ms is within the bound (no line); 30.1 ms is past it."""
-    from wl_preproc.cli.report import _copy_lines
+    from wl_xpreproc.cli.report import _copy_lines
 
     head = "- `one` — `rpt01` @ 2026-11-01 09:00 — "
     within = "the corrected copy is 0.10 ms from the eye file's barcodes at worst, within one frame, 2.00 ms"
@@ -1144,7 +1144,7 @@ def test_an_absent_copy_is_named_only_where_its_search_was_not_aimed():
     """Amendment 85's fallback, `d = 0`: an absent copy whose search the two
     files' clocks did not aim is named, with why and how far it reaches; one
     whose search was aimed, as an absence is expected, is not."""
-    from wl_preproc.cli.report import _copy_lines
+    from wl_xpreproc.cli.report import _copy_lines
 
     assert _copy_lines([_row(outcome="absent")], []) == []
     assert _copy_lines([_row(outcome="absent", search_unaimed="the NI file's .meta has no fileCreateTime")], []) == [
@@ -1163,7 +1163,7 @@ def test_a_lag_is_a_jump_only_beyond_one_frame_period_from_the_rigs_previous():
     jump, 2.1 ms is."""
     import datetime
 
-    from wl_preproc.cli.report import _copy_lines
+    from wl_xpreproc.cli.report import _copy_lines
 
     def at(hours, **fields):
         return _row(session_datetime=datetime.datetime(2026, 11, 1, 9) + datetime.timedelta(hours=hours),

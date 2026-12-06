@@ -49,7 +49,7 @@ jobs:
           git -C "$ref/nslr" checkout -q 67d03f8c4a922a5a7cad9f8378caf8ba8161ee45
           git clone -q https://gitlab.com/nslr/nslr-hmm.git "$ref/nslr-hmm"
           git -C "$ref/nslr-hmm" checkout -q 3598fee3c5def6734ef6c085e44356fedafaf727
-          echo "WLPP_NSLR_REFERENCE=$ref" >> "$GITHUB_ENV"
+          echo "WLXPP_NSLR_REFERENCE=$ref" >> "$GITHUB_ENV"
 
       - name: Fetch the BMD reference and its build tools (test-time only, no licence, used under its authors' permission)
         # Design spec 2026-09-27-bmd-design.md sections 2 and 7: the authors'
@@ -66,7 +66,7 @@ jobs:
           ref="$RUNNER_TEMP/bmd-ref"
           git clone -q https://github.com/basvanopheusden/BMD.git "$ref"
           git -C "$ref" checkout -q 1fab6355e57d6a7410c743ca2790d3efd502981a
-          echo "WLPP_BMD_REFERENCE=$ref" >> "$GITHUB_ENV"
+          echo "WLXPP_BMD_REFERENCE=$ref" >> "$GITHUB_ENV"
 
       - name: Assert the contracts came from wl-sync, not a local copy
         # The sync box owns session identity and the log format. If either is
@@ -74,10 +74,10 @@ jobs:
         # from what the hardware implements — and the drift is silent.
         run: |
           python - <<'PY'
-          import wl_sync.session, wl_sync.log, wl_preproc
+          import wl_sync.session, wl_sync.log, wl_xpreproc
           for module in (wl_sync.session, wl_sync.log):
-              assert "wl_preproc" not in module.__file__, (
-                  f"{module.__name__} resolved inside wl_preproc: "
+              assert "wl_xpreproc" not in module.__file__, (
+                  f"{module.__name__} resolved inside wl_xpreproc: "
                   "a sync-box contract has been vendored"
               )
           print("contracts resolve from wl-sync:", wl_sync.session.__file__)
@@ -91,9 +91,9 @@ jobs:
         # against. A model changed without re-exporting would leave them building
         # against a contract this repo no longer implements.
         run: |
-          python -m wl_preproc.cli.main schemas export --out docs/schemas
+          python -m wl_xpreproc.cli.main schemas export --out docs/schemas
           git diff --exit-code -- docs/schemas \
-            || { echo "docs/schemas is stale — run: wlpp schemas export"; exit 1; }
+            || { echo "docs/schemas is stale — run: wlxpp schemas export"; exit 1; }
 
       - name: Guardrails
         # Section 10 states these as rules; a rule nothing enforces decays. The

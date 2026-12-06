@@ -6,9 +6,9 @@ import pytest
 from pydantic import ValidationError
 from wl_sync.log import read_log
 
-from wl_preproc.synth.recipe import CI_RECIPE, RECIPES, SessionRecipe
-from wl_preproc.synth.session import generate_session
-from wl_preproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
+from wl_xpreproc.synth.recipe import CI_RECIPE, RECIPES, SessionRecipe
+from wl_xpreproc.synth.session import generate_session
+from wl_xpreproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
 
 STOP_S = 9.0
 SYSTEMS = ("syncbox", "spikeglx", "ohdpi", "bcam")

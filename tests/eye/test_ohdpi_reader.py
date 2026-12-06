@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.eye.ohdpi import (
+from wl_xpreproc.eye.ohdpi import (
     SYNC_BIT_INDEX,
     SYNC_WORD_COLUMN,
     FrameGap,
@@ -237,7 +237,7 @@ def test_the_barcode_extractor_reconstructs_a_gapped_recording(tmp_path):
     and the sample indices the true frame positions. This way, edges are
     timed correctly and can be decoded, rather than silently wrong.
     """
-    from wl_preproc.timebase.extract import extract_ohdpi
+    from wl_xpreproc.timebase.extract import extract_ohdpi
 
     path = tmp_path / "gapped_for_barcode.txt"
     path.write_text(_minimal_rows([100, 101, 103, 104, 105, 106]), encoding="utf-8")

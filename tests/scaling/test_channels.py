@@ -30,7 +30,7 @@ def _write(path, columns):
 @pytest.mark.parametrize("chunk_rows", [1, 7, 64, None])
 @pytest.mark.parametrize("seed", range(4))
 def test_bit_edges_equal_wl_sync(tmp_path, seed, chunk_rows, first_high):
-    from wl_preproc.timebase.channels import bit_edges, column_chunks
+    from wl_xpreproc.timebase.channels import bit_edges, column_chunks
 
     trace = _trace(2_000, seed, first_high)
     words = (trace << 3) | np.uint16(0b101)  # the bit under test is bit 3; others are constant noise
@@ -41,7 +41,7 @@ def test_bit_edges_equal_wl_sync(tmp_path, seed, chunk_rows, first_high):
 
 
 def test_an_edge_on_a_chunk_boundary_is_found_once(tmp_path):
-    from wl_preproc.timebase.channels import bit_edges, column_chunks
+    from wl_xpreproc.timebase.channels import bit_edges, column_chunks
 
     trace = np.array([0] * 8 + [1] * 8 + [0] * 8, dtype=np.uint16)
     path = _write(tmp_path / "x.bin", [trace])
@@ -53,7 +53,7 @@ def test_an_edge_on_a_chunk_boundary_is_found_once(tmp_path):
 def test_strobe_words_and_rises_across_chunks(tmp_path):
     """Each word at its pulse's rising edge, its value read at the pulse's
     last high sample, on any chunking."""
-    from wl_preproc.timebase.channels import column_chunks, strobe_rises, strobe_words
+    from wl_xpreproc.timebase.channels import column_chunks, strobe_rises, strobe_words
 
     rng = np.random.default_rng(3)
     strobe = _trace(3_000, 5) << 1
@@ -76,7 +76,7 @@ def test_a_word_is_timed_at_its_rise_and_read_at_its_last_high_sample(tmp_path, 
     (10, the value at 21), whichever chunk its rise and fall land in; one
     already high at the file's first sample is timed at sample 0; one still
     high at the file's end is never latched."""
-    from wl_preproc.timebase.channels import column_chunks, strobe_words
+    from wl_xpreproc.timebase.channels import column_chunks, strobe_words
 
     strobe = np.zeros(40, dtype=np.uint16)
     data = np.zeros(40, dtype=np.uint16)
@@ -94,10 +94,10 @@ def test_a_word_is_timed_at_its_rise_and_read_at_its_last_high_sample(tmp_path, 
 
 @pytest.fixture(scope="module")
 def synthetic(tmp_path_factory):
-    from wl_preproc.synth.recipe import CI_RECIPE, STIM_RECIPE
-    from wl_preproc.synth.rhs import write_rhs
-    from wl_preproc.synth.spikeglx import write_nidq
-    from wl_preproc.synth.timeline import build_timeline
+    from wl_xpreproc.synth.recipe import CI_RECIPE, STIM_RECIPE
+    from wl_xpreproc.synth.rhs import write_rhs
+    from wl_xpreproc.synth.spikeglx import write_nidq
+    from wl_xpreproc.synth.timeline import build_timeline
 
     root = tmp_path_factory.mktemp("synthetic")
     (root / "spikeglx").mkdir()
@@ -108,8 +108,8 @@ def synthetic(tmp_path_factory):
 
 
 def test_extractors_equal_today(synthetic):
-    from wl_preproc.events import extract as events
-    from wl_preproc.timebase import extract as timebase
+    from wl_xpreproc.events import extract as events
+    from wl_xpreproc.timebase import extract as timebase
 
     nidq, rhs = synthetic
     assert timebase.extract_spikeglx(nidq) == _oracles.extract_spikeglx(nidq)
@@ -123,7 +123,7 @@ def test_extractors_equal_today(synthetic):
 
 
 def test_a_truncated_file_still_refuses(synthetic, tmp_path):
-    from wl_preproc.timebase import extract as timebase
+    from wl_xpreproc.timebase import extract as timebase
 
     nidq, _ = synthetic
     short = tmp_path / nidq.name
@@ -134,7 +134,7 @@ def test_a_truncated_file_still_refuses(synthetic, tmp_path):
 
 
 def _edges_of(n):
-    from wl_preproc.timebase.channels import bit_edges, column_chunks
+    from wl_xpreproc.timebase.channels import bit_edges, column_chunks
 
     path = _PATHS[n]
     return bit_edges(column_chunks(path, 2, 1, np.int16, chunk_rows=500_000), bit=0, fs_hz=FS)

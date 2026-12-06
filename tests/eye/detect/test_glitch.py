@@ -21,7 +21,7 @@ def _still(n=40):
 
 
 def _repair(gaze, fs=FS, max_glitch_ms=10.0):
-    from wl_preproc.eye.detect.glitch import repair_glitches
+    from wl_xpreproc.eye.detect.glitch import repair_glitches
 
     return repair_glitches(gaze, fs, LIMIT, max_glitch_ms)
 
@@ -124,6 +124,6 @@ def test_the_input_gaze_is_not_modified():
 def test_the_default_validity_params_set_the_glitch_limit():
     """Pinned like the mask's other placeholders, so changing it is a
     visible decision."""
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
 
     assert DEFAULT_VALIDITY_PARAMS.max_glitch_ms == 10.0

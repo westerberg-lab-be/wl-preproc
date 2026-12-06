@@ -124,8 +124,8 @@ def _gap_recipe(session_id: str, subject: str, seed: int, dropped_frames: tuple[
     recording can carry a frame gap at all, because it is the only one whose
     samples are frames with a counter of their own.
     """
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
 
     return SessionRecipe(
         session_id=session_id,
@@ -159,7 +159,7 @@ def _recording_time_s(session_time_s: float) -> float:
     a direction that grows through the session. A fixture that wants drift
     has to apply it here too.
     """
-    from wl_preproc.synth.ohdpi import OHDPI_PRE_ROLL_S
+    from wl_xpreproc.synth.ohdpi import OHDPI_PRE_ROLL_S
 
     return session_time_s + OHDPI_PRE_ROLL_S
 
@@ -209,13 +209,13 @@ def _plant(
     it would leave the test asserting against work the fixture had already
     done.
     """
-    from wl_preproc import daemon
-    from wl_preproc.eye.ohdpi import read_ohdpi
-    from wl_preproc.schema import timebase
-    from wl_preproc.synth.ohdpi import frame_count
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.synth.timeline import build_timeline
-    from wl_preproc.timebase import segments
+    from wl_xpreproc import daemon
+    from wl_xpreproc.eye.ohdpi import read_ohdpi
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.synth.ohdpi import frame_count
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.synth.timeline import build_timeline
+    from wl_xpreproc.timebase import segments
 
     # Imported inside the body, not at this module's top: a conftest is
     # imported during collection for every test under it, and pulling a test
@@ -276,10 +276,10 @@ def gapped_session(dj_conn, prefix, tmp_path_factory):
     could only produce an unusable recording would leave those columns
     exercised on nothing but rejections, where they are never read.
     """
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.timebase import segments
 
     def place(truth, n_frames):
-        from wl_preproc.synth.faults import drop_ohdpi_frames
+        from wl_xpreproc.synth.faults import drop_ohdpi_frames
 
         # The midpoint of the idle between word 0 and word 1 -- the furthest
         # point from either of them. Words are `_WORD_S` long and start
@@ -334,7 +334,7 @@ def heavily_gapped_session(dj_conn, prefix, tmp_path_factory):
     """
 
     def place(truth, n_frames):
-        from wl_preproc.synth.faults import drop_ohdpi_frames
+        from wl_xpreproc.synth.faults import drop_ohdpi_frames
 
         rows: list[int] = []
         for _value, start_s in truth.barcodes:
@@ -392,10 +392,10 @@ def partially_gapped_session(dj_conn, prefix, tmp_path_factory):
     is the only way `n_barcodes_dropped` can be positive at all -- the same
     distinction `heavily_gapped_session`'s own docstring turns on.
     """
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.timebase import segments
 
     def place(truth, n_frames):
-        from wl_preproc.synth.faults import drop_ohdpi_frames
+        from wl_xpreproc.synth.faults import drop_ohdpi_frames
 
         rows: list[int] = []
         for _value, start_s in truth.barcodes[:_N_PARTIALLY_GAPPED_WORDS]:

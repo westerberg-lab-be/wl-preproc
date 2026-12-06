@@ -3,13 +3,13 @@ import sys
 from pathlib import Path
 
 # The shipped console script, beside this interpreter.
-WLPP = Path(sys.executable).with_name("wlpp")
+WLPP = Path(sys.executable).with_name("wlxpp")
 
 
 def test_cli_generates_a_session(tmp_path):
     result = subprocess.run(
         [
-            sys.executable, "-m", "wl_preproc.cli.main", "synth", "generate",
+            sys.executable, "-m", "wl_xpreproc.cli.main", "synth", "generate",
             "--out", str(tmp_path), "--profile", "ci",
         ],
         capture_output=True,
@@ -23,7 +23,7 @@ def test_cli_generates_a_session(tmp_path):
 def test_cli_rejects_an_unknown_profile(tmp_path):
     result = subprocess.run(
         [
-            sys.executable, "-m", "wl_preproc.cli.main", "synth", "generate",
+            sys.executable, "-m", "wl_xpreproc.cli.main", "synth", "generate",
             "--out", str(tmp_path), "--profile", "nonsense",
         ],
         capture_output=True,
@@ -44,7 +44,7 @@ def test_every_recipe_is_reachable_from_the_cli(tmp_path):
     operator runs, and the `.pth` trap this project diagnosed makes `-m` from
     the repo root immune to a breakage the operator would hit. See CHECKPOINT.
     """
-    from wl_preproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.recipe import RECIPES
 
     result = subprocess.run(
         [str(WLPP), "synth", "generate", "--help"],

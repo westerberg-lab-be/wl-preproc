@@ -11,7 +11,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def schemas(dj_conn, prefix):
-    from wl_preproc.schema import core, coverage, timebase
+    from wl_xpreproc.schema import core, coverage, timebase
 
     timebase.activate(prefix=prefix)
     coverage.activate(prefix=prefix)
@@ -124,9 +124,9 @@ def provenance_session(dj_conn, prefix, tmp_path_factory):
     "fix the fixture, not the spec" -- the fixture predates the dependency,
     not the design.
     """
-    from wl_preproc.schema import core, coverage, events, ingest, pipeline, timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import core, coverage, events, ingest, pipeline, timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     timebase.activate(prefix=prefix)
     coverage.activate(prefix=prefix)
@@ -228,10 +228,10 @@ def test_tier_d_is_fully_derivable_now(schemas, dj_conn, prefix, tmp_path):
     """
     import yaml
 
-    from wl_preproc.schema import core, ingest, pipeline, timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase.extract import find_recordings
+    from wl_xpreproc.schema import core, ingest, pipeline, timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase.extract import find_recordings
 
     ingest.activate(prefix=prefix)
     recipe = RECIPES["ci"]
@@ -320,7 +320,7 @@ def test_provenance_stores_the_inputs_so_the_tier_can_be_re_derived(
     `provenance_session`'s current state (`tests/schema/test_timebase.py`'s
     own module).
     """
-    from wl_preproc.synth.peripherals import camera_frame_count
+    from wl_xpreproc.synth.peripherals import camera_frame_count
 
     _core, _coverage, timebase = schemas
     session_key, recipe = provenance_session
@@ -381,7 +381,7 @@ def test_the_tier_leaves_pending_once_the_three_inputs_exist(dj_conn, prefix):
     the very check this test exists to enforce. Removed; both assertions now
     run unconditionally for every row.)
     """
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     rows = timebase.TimingProvenance.to_dicts()
     assert rows, "no provenance rows to check"
@@ -439,10 +439,10 @@ def test_a_session_with_no_corroboration_at_all_resolves_to_d(
     which is the row's own evidence for why D is correct here, not merely
     that it is D.
     """
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.schema import core, events, ingest, pipeline, timebase
-    from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.schema import core, events, ingest, pipeline, timebase
+    from wl_xpreproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     ingest.activate(prefix=prefix)
     events.activate(prefix=prefix)

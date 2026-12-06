@@ -1,8 +1,8 @@
 from dataclasses import replace
 
-from wl_preproc.montage.derive import DerivedMontage as M, DerivedProbe as P
-from wl_preproc.montage.groups import DerivedGroup
-from wl_preproc.montage.rematch import Rematch, rematch
+from wl_xpreproc.montage.derive import DerivedMontage as M, DerivedProbe as P
+from wl_xpreproc.montage.groups import DerivedGroup
+from wl_xpreproc.montage.rematch import Rematch, rematch
 
 M1 = M(1, 0.0, 400.0, (1,), (P("S1", 1, "A", (1,)), P("S2", 2, "B", (1,))))
 M2 = M(2, 400.0, 800.0, (2, 3), (P("S1", 1, "A", (2, 3)), P("S2", 3, "B", (2, 3))))

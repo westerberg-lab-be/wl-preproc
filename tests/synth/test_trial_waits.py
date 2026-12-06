@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from wl_preproc.synth.recipe import CI_RECIPE, RECIPES, MontageSpec, animal_paced_waits
-from wl_preproc.synth.timeline import build_timeline
+from wl_xpreproc.synth.recipe import CI_RECIPE, RECIPES, MontageSpec, animal_paced_waits
+from wl_xpreproc.synth.timeline import build_timeline
 
 
 def test_without_waits_trials_run_back_to_back():

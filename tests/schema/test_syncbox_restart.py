@@ -17,10 +17,10 @@ def restarted(dj_conn, prefix, tmp_path_factory):
     """A `ci` session whose box restarted at 7.5 s for 1.2 s, landed by hand as
     `test_eye_populate.py` lands one, after one daemon pass; deleted after the
     module, so no later module's unrestricted populate meets it."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import RECIPES, SyncBoxRestartSpec
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import RECIPES, SyncBoxRestartSpec
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _land
 
@@ -39,7 +39,7 @@ def restarted(dj_conn, prefix, tmp_path_factory):
 def test_the_boxs_segment_after_a_restart_is_placed(restarted):
     """The NI recorded through the restart, so it places the later clock,
     and the box's later segment is a segment of session time."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     key, _, _ = restarted
     assert not len(core.RejectedSegment & key)
@@ -49,7 +49,7 @@ def test_the_boxs_segment_after_a_restart_is_placed(restarted):
 def test_the_stage_completes_and_every_device_is_timed(restarted):
     """`fit_offset` raised on a segment sharing no barcode with session time,
     and nothing caught it, so the whole stage failed instead of recording why."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     key, _, _ = restarted
     assert not len(core.Segment.jobs & key & "status = 'error'")
@@ -61,7 +61,7 @@ def test_the_stage_completes_and_every_device_is_timed(restarted):
 def test_a_session_whose_box_restarted_earns_tier_a(restarted):
     """No word falls in the box's downtime, 7.5-8.7 s, the NI recorded every
     word, and the trial count agrees."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     key, _, _ = restarted
     row = (timebase.TimingProvenance & key).fetch1()
@@ -73,8 +73,8 @@ def test_the_sync_box_counts_as_matched_the_barcodes_every_placed_clock_holds(re
     which are now every placed clock's (part 1's deferred finding counted
     the later process's before anything placed them): every barcode it
     decoded, and more than session time's own clock holds."""
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.segments import read_syncbox_session, session_reference
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.segments import read_syncbox_session, session_reference
 
     key, session_dir, _ = restarted
     fit = (timebase.SystemTimebase & key & {"system": "syncbox"}).fetch1()
@@ -89,7 +89,7 @@ def test_each_segment_of_the_box_is_recorded_with_its_role(restarted):
     uncorrected, until wl-sync writes it into the header (section 5). The
     later segment's clock is placed by the NI, and its row says so (design
     spec `2026-12-01-syncbox-bridges-design.md` section 5.5)."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     key, _, _ = restarted
     rows = (timebase.SyncBoxSegment & key).to_dicts(order_by="segment_index")
@@ -105,7 +105,7 @@ def test_each_segment_of_the_box_is_recorded_with_its_role(restarted):
 
 
 def test_the_report_names_a_session_whose_box_restarted(restarted, prefix):
-    from wl_preproc.cli.report import build_report
+    from wl_xpreproc.cli.report import build_report
 
     from tests.cli.test_report import _declared_count, _line_for, _section
 
@@ -120,8 +120,8 @@ def test_the_report_names_a_session_whose_box_restarted(restarted, prefix):
 
 
 def test_the_tables_role_values_are_the_segments_roles(restarted, enum_values):
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.segments import SEGMENT_ROLES
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.segments import SEGMENT_ROLES
 
     assert enum_values(timebase.SyncBoxSegment.heading.attributes["role"].type) == set(SEGMENT_ROLES)
 
@@ -132,8 +132,8 @@ def _land_restarted(prefix, root, *, spikeglx_restart_at_s=None, drop_first_run=
     given (its second run then begins after the box resumed), its first run
     removed when `drop_first_run`, or a further sync box segment written by
     `extra_segment(syncbox_dir)`. Returns `(key, session_dir)`."""
-    from wl_preproc.synth.recipe import RECIPES, RestartSpec, SyncBoxRestartSpec
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import RECIPES, RestartSpec, SyncBoxRestartSpec
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _land
 
@@ -159,8 +159,8 @@ def later_runs(dj_conn, prefix, tmp_path_factory):
     """Two sessions whose SpikeGLX run began after the box resumed (9.7 s):
     one with SpikeGLX's first run too, one with that later run alone; after
     one daemon pass, then deleted."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
 
     daemon.activate_all(prefix=prefix)
     both = _land_restarted(prefix, tmp_path_factory.mktemp("both"), spikeglx_restart_at_s=9.2)
@@ -177,7 +177,7 @@ def test_a_device_recording_begun_after_the_restart_is_placed(later_runs):
     camera places the box's later clock, so the SpikeGLX run begun after the
     restart shares its barcodes and is placed; the NI's first run holds
     every word, and the session earns tier A."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     (key, _), _, report = later_runs
     assert not len(core.RejectedSegment & key)
@@ -190,7 +190,7 @@ def test_a_device_whose_only_recording_began_after_the_restart_is_placed_and_the
     begun after the restart, is placed too. The NI's words begin at 9.7 s,
     so its record agrees with the box's below 0.999, and the session is
     tier D."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     _, (key, _), report = later_runs
     assert not len(core.RejectedSegment & key)
@@ -208,10 +208,10 @@ def test_the_report_names_a_restart_whose_later_segment_logged_no_barcode(dj_con
     from wl_sync.log import SCHEMA_VERSION, CodeWord, SyncBoxLogHeader, write_log
     from wl_sync.pins import GPIO_MAP
 
-    from wl_preproc import daemon
-    from wl_preproc.cli.report import build_report
-    from wl_preproc.schema import pipeline, timebase
-    from wl_preproc.timebase.bridges import NO_DEVICE_NO_RIG
+    from wl_xpreproc import daemon
+    from wl_xpreproc.cli.report import build_report
+    from wl_xpreproc.schema import pipeline, timebase
+    from wl_xpreproc.timebase.bridges import NO_DEVICE_NO_RIG
 
     from tests.cli.test_report import _line_for, _section
 
@@ -243,12 +243,12 @@ def test_the_report_says_why_a_segment_that_contradicts_its_clock_is_read_as_a_r
     from wl_sync.log import SCHEMA_VERSION, BarcodeEmitted, SyncBoxLogHeader, write_log
     from wl_sync.pins import GPIO_MAP
 
-    from wl_preproc import daemon
-    from wl_preproc.cli.report import build_report
-    from wl_preproc.schema import pipeline, timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.syncbox import process_uuid
-    from wl_preproc.timebase.bridges import NO_DEVICE_NO_RIG
+    from wl_xpreproc import daemon
+    from wl_xpreproc.cli.report import build_report
+    from wl_xpreproc.schema import pipeline, timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.syncbox import process_uuid
+    from wl_xpreproc.timebase.bridges import NO_DEVICE_NO_RIG
 
     from tests.cli.test_report import _line_for, _section
 

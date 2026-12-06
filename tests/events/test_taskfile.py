@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from wl_preproc.events import taskfile
+from wl_xpreproc.events import taskfile
 
 
 def test_the_synthetic_reader_returns_trials_by_id(tmp_path):

@@ -9,7 +9,7 @@ def test_the_threshold_converges_to_the_papers_own_arithmetic():
     independently rather than reading back from the implementation."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, _peak_threshold,
     )
 
@@ -37,7 +37,7 @@ def test_the_starting_value_does_not_matter():
 
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, _peak_threshold,
     )
 
@@ -84,7 +84,7 @@ def test_a_constant_speed_terminates_by_emptying_not_by_converging():
     ever below it) rather than a crash or a false `converged=True`."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, _peak_threshold,
     )
 
@@ -134,7 +134,7 @@ def test_a_monotone_crawl_exhausts_max_iterations():
     a real recording."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, _peak_threshold,
     )
 
@@ -161,7 +161,7 @@ def test_no_usable_samples_returns_the_stated_zero_default():
     Untested until now -- coverage gap noted at review of this task."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _peak_threshold,
     )
 
@@ -203,7 +203,7 @@ def test_unusable_samples_are_excluded_from_the_estimate():
     contamination, not doing the whole job by itself."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, _peak_threshold,
     )
 
@@ -256,7 +256,7 @@ def test_the_local_noise_window_precedes_the_saccade():
     task's implementation before this assertion was written."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _saccade_bounds,
     )
 
@@ -313,7 +313,7 @@ def test_the_offset_threshold_actually_blends_the_local_estimate():
     this assertion."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _saccade_bounds,
     )
 
@@ -362,7 +362,7 @@ def test_the_local_window_is_sized_by_tau_min_not_the_saccade_floor():
     mutation, before trusting this assertion."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _saccade_bounds,
     )
 
@@ -411,7 +411,7 @@ def test_a_saccade_shorter_than_the_minimum_is_rejected():
     short saccades (~1 deg)". At 500 Hz that is 5 samples."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _saccade_bounds,
     )
 
@@ -450,7 +450,7 @@ def test_a_saccade_not_preceded_by_stillness_is_rejected():
     above `theta_PT` = 100) rather than skipping past it."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _saccade_bounds,
     )
 
@@ -483,7 +483,7 @@ def test_a_saccade_in_progress_at_recording_start_is_rejected():
     finds a stopping point either and runs to the array's own end)."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _saccade_bounds,
     )
 
@@ -516,7 +516,7 @@ def test_a_high_velocity_glissade_is_found():
     exclusive like `Run`."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _glissade_bounds,
     )
 
@@ -557,7 +557,7 @@ def test_a_low_velocity_glissade_is_found():
     and `stop` is one past that to stay exclusive."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _glissade_bounds,
     )
 
@@ -585,7 +585,7 @@ def test_no_glissade_when_the_window_stays_quiet():
     that follows the saccade."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _glissade_bounds,
     )
 
@@ -623,7 +623,7 @@ def test_one_saccade_yields_at_most_one_glissade():
     index 329, and `stop` is one past that."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _glissade_bounds,
     )
 
@@ -653,7 +653,7 @@ def test_a_glissade_larger_than_its_saccade_is_omitted():
     the saccade it follows is not lens wobble."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _glissade_bounds,
     )
 
@@ -695,7 +695,7 @@ def test_the_high_velocity_criterion_survives_an_inflated_low_velocity_threshold
     this inflated one."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _glissade_bounds,
     )
 
@@ -744,7 +744,7 @@ def test_a_glissade_search_window_is_bounded_by_tau_min():
     mutation, before trusting this assertion."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _glissade_bounds,
     )
 
@@ -800,8 +800,8 @@ def test_the_detector_emits_saccade_pso_and_fixation():
     `saccade` immediately followed by a `pso`."""
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, detect_nystrom_holmqvist,
     )
 
@@ -849,7 +849,7 @@ def test_a_zero_converged_peak_threshold_returns_no_runs():
     before trusting this assertion."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, detect_nystrom_holmqvist,
     )
 
@@ -883,8 +883,8 @@ def test_the_returned_runs_are_sorted_by_start():
     returned list."""
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, detect_nystrom_holmqvist,
     )
 
@@ -940,7 +940,7 @@ def test_no_run_overlaps_another():
     discriminates."""
     import numpy as np
 
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, detect_nystrom_holmqvist,
     )
 
@@ -993,8 +993,8 @@ def test_overlapping_saccade_candidates_merge_into_one_true_event():
     """
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, detect_nystrom_holmqvist,
     )
 
@@ -1028,8 +1028,8 @@ def test_merged_bounds_is_a_no_op_when_nothing_overlaps():
     """The ordinary case, and the only one on a trace of well-separated
     saccades: nothing in `runs` overlaps the new candidate, so it is
     returned unchanged and `runs` is untouched."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.nystrom_holmqvist import _merged_bounds
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import _merged_bounds
 
     runs = [Run(0, 10, Label.SACCADE), Run(50, 60, Label.PSO)]
 
@@ -1044,8 +1044,8 @@ def test_merged_bounds_absorbs_one_overlapping_run():
     saccade_candidates_merge_into_one_true_event`'s own fixture: one
     existing run overlaps the candidate, so the two widen into their union
     and the existing run is removed rather than left to also be returned."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.nystrom_holmqvist import _merged_bounds
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import _merged_bounds
 
     runs = [Run(10, 20, Label.SACCADE)]
 
@@ -1063,8 +1063,8 @@ def test_merged_bounds_absorbs_every_run_it_overlaps_at_once():
     case that IS reachable: a wide candidate straddling two smaller,
     already-separate runs). Both must be absorbed and removed, not just
     the first one found."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.nystrom_holmqvist import _merged_bounds
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import _merged_bounds
 
     runs = [Run(10, 20, Label.SACCADE), Run(30, 40, Label.PSO)]
 
@@ -1112,8 +1112,8 @@ def test_a_velocity_spike_above_the_physiological_limit_is_excluded():
     """
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, detect_nystrom_holmqvist,
     )
 
@@ -1183,8 +1183,8 @@ def test_an_acceleration_spike_above_the_physiological_limit_is_excluded():
     """
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, detect_nystrom_holmqvist,
     )
 
@@ -1249,8 +1249,8 @@ def test_min_fixation_excludes_a_too_short_usable_island():
     `fixation` run instead), before trusting this assertion."""
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, detect_nystrom_holmqvist,
     )
 
@@ -1321,8 +1321,8 @@ def test_a_recomputed_glissade_does_not_duplicate_an_already_claimed_one():
     """
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, detect_nystrom_holmqvist,
     )
 
@@ -1367,8 +1367,8 @@ def test_a_glissade_is_compared_with_its_saccade_in_the_settings_geometry():
 
     import numpy as np
 
-    from wl_preproc.eye.detect.geometry import TRUE_ANGLE
-    from wl_preproc.eye.detect.nystrom_holmqvist import (
+    from wl_xpreproc.eye.detect.geometry import TRUE_ANGLE
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import (
         DEFAULT_NH_PARAMS, PeakThreshold, _glissade_bounds,
     )
 

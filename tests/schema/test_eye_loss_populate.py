@@ -52,7 +52,7 @@ def _losses() -> list[tuple[str, tuple[str, ...], int, int, str]]:
 
 
 def _plant_losses(session_dir) -> None:
-    from wl_preproc.synth.ohdpi import HEADER
+    from wl_xpreproc.synth.ohdpi import HEADER
 
     (ohdpi_txt,) = (session_dir / "ohdpi").glob("*.txt")
     lines = ohdpi_txt.read_text(encoding="utf-8").splitlines()
@@ -70,7 +70,7 @@ def _plant_losses(session_dir) -> None:
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
     """Activation only: `daemon.run_once()` registers the paramsets."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -89,7 +89,7 @@ def lost_session(daemon_module, prefix, tmp_path_factory):
 def _stored_mask(session_key: dict, eye: str) -> list[str]:
     """The stored mask, one label per sample; `fixation` is the storage
     encoding of a usable sample (`EyeValidity.make()`)."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     where = {**session_key, "eye": eye}
     labels = [""] * (detect.EyeValidity & where).fetch1("n_samples")
@@ -129,7 +129,7 @@ def test_an_unreadable_pupil_is_stored_as_lost_not_a_blink(lost_session):
 def test_the_mask_counts_the_lost_features_and_the_blinks(lost_session):
     """Raw counts: a blink's P1 is lost too, so each planted blink counts in
     `frac_feature_lost` as well as in `frac_blink`."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _segment, _report = lost_session
     p1_off = _first_row_at(_P1_OFF_S[1]) - _first_row_at(_P1_OFF_S[0])
@@ -145,8 +145,8 @@ def test_a_stored_blink_is_padded_either_side_as_invalid(lost_session):
     """The right eye's blink, alone in that eye: 50 ms before it and 80 ms
     after, from its edges, stored as `invalid`, and the frames beyond them
     usable (design spec `2026-10-11-blink-padding-design.md`)."""
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
-    from wl_preproc.synth.ohdpi import OHDPI_FPS
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.synth.ohdpi import OHDPI_FPS
 
     session_key, _segment, _report = lost_session
     before = round(DEFAULT_VALIDITY_PARAMS.blink_pad_before_ms * OHDPI_FPS / 1000)
@@ -176,7 +176,7 @@ def test_a_database_without_the_column_masks_nothing_and_names_the_statement(los
     a table's columns once per process, so the stage refuses while this
     process reads `EyeValidity` without `frac_feature_lost`, and says how to
     fix it: the statement, then a restart."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     assert not detect._lacks_feature_lost()
     monkeypatch.setattr(detect, "_lacks_feature_lost", lambda: True)
@@ -196,7 +196,7 @@ def test_a_table_read_without_the_column_is_refused(lost_session, monkeypatch):
     (the final review's Minor 1)."""
     from types import SimpleNamespace
 
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     names = [name for name in detect.EyeValidity.heading.names if name != "frac_feature_lost"]
     monkeypatch.setattr(detect.EyeValidity, "_heading", SimpleNamespace(names=names))
@@ -213,7 +213,7 @@ def test_a_daemon_pass_reports_the_statement_and_parks_no_key(daemon_module, pre
     pending when the refused pass runs (the final review's Minor 2: with
     `lost_session` alone, already masked, nothing was), the pass still runs
     the other stages, and the next pass, the column read, masks it."""
-    from wl_preproc.schema import detect, eye as eye_schema
+    from wl_xpreproc.schema import detect, eye as eye_schema
 
     session = new_animal().session()
     session_key, _segment, _onsets = _build_stepped_session(
@@ -244,7 +244,7 @@ def test_the_statement_restores_the_column_as_datajoint_declares_it(lost_session
     so no row of the table itself loses its value."""
     import datajoint as dj
 
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     table = detect.EyeValidity.full_table_name
     copy = table[:-1] + '_restore_check`'
@@ -278,7 +278,7 @@ def test_eye_quality_counts_the_loss_and_merges_a_blink_that_reopens_briefly(los
     ms apart are one, 150 ms apart two (spec section 4). Left: three blinks
     planted, two counted, and P1 off camera as loss but no blink. Right: one
     blink, and five unreadable frames as loss but no blink."""
-    from wl_preproc.schema import eye as eye_schema
+    from wl_xpreproc.schema import eye as eye_schema
 
     session_key, segment, _report = lost_session
     duration_s = segment["end_s"] - segment["start_s"]

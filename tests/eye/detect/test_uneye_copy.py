@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path
 
 
-COPY = Path(__file__).parents[3] / "wl_preproc" / "eye" / "vendor" / "uneye"
+COPY = Path(__file__).parents[3] / "wl_xpreproc" / "eye" / "vendor" / "uneye"
 
 # sha256 of each file at berenslab/uneye f97ca885dd6786cbb2ee8a564e42d781f5f453b9,
 # by its path upstream and here.
@@ -26,7 +26,7 @@ UPSTREAM_SHA256 = {
     "training/weights_synthetic": "e41fe1f3d8f8dabf84f00a9a3715f3b7b3eea31df4f346919e25c6d8a40598cb",
 }
 # The one line that differs, as PROVENANCE.md records it: upstream imports its
-# package by a top-level name that does not exist inside `wl_preproc`.
+# package by a top-level name that does not exist inside `wl_xpreproc`.
 CHANGED = {"classifier.py": (b"from .functions import *", b"from uneye.functions import *")}
 
 
@@ -58,9 +58,9 @@ def test_each_copied_network_has_two_classes():
 
 
 def test_the_networks_ship_with_the_package():
-    """An installed `wl_preproc`, not only an editable one, finds them."""
+    """An installed `wl_xpreproc`, not only an editable one, finds them."""
     pyproject = tomllib.loads((Path(__file__).parents[3] / "pyproject.toml").read_text(encoding="utf-8"))
-    patterns = pyproject["tool"]["setuptools"]["package-data"]["wl_preproc.eye.vendor.uneye"]
+    patterns = pyproject["tool"]["setuptools"]["package-data"]["wl_xpreproc.eye.vendor.uneye"]
     for name in UPSTREAM_SHA256:
         if not name.endswith(".py"):
             assert any(fnmatch.fnmatch(name, pattern) for pattern in patterns), name

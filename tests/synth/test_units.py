@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from wl_preproc.ephys.geometry import electrode_rows
-from wl_preproc.synth.units import REFRACTORY_S, place_units, spike_train
+from wl_xpreproc.ephys.geometry import electrode_rows
+from wl_xpreproc.synth.units import REFRACTORY_S, place_units, spike_train
 
 
 def test_units_sit_within_the_span_of_the_recorded_sites():
@@ -57,16 +57,16 @@ def test_an_rhs_only_recipe_places_units_against_the_intan_array():
     """Not the probe table: an RHS session records through a linear headstage,
     and `place_units`' own contract is that units are bounded by the sites the
     session actually records."""
-    from wl_preproc.synth.recipe import STIM_RECIPE
-    from wl_preproc.synth.units import linear_sites, recording_sites
+    from wl_xpreproc.synth.recipe import STIM_RECIPE
+    from wl_xpreproc.synth.units import linear_sites, recording_sites
 
     assert recording_sites(STIM_RECIPE) == linear_sites(STIM_RECIPE.n_ap_channels)
 
 
 def test_a_spikeglx_recipe_still_places_units_against_the_probe():
-    from wl_preproc.ephys.geometry import electrode_rows
-    from wl_preproc.synth.recipe import SPATIAL_RECIPE
-    from wl_preproc.synth.units import recording_sites
+    from wl_xpreproc.ephys.geometry import electrode_rows
+    from wl_xpreproc.synth.recipe import SPATIAL_RECIPE
+    from wl_xpreproc.synth.units import recording_sites
 
     expected = electrode_rows(SPATIAL_RECIPE.probe_part_number)[
         : SPATIAL_RECIPE.n_ap_channels
@@ -81,8 +81,8 @@ def test_units_on_both_ephys_systems_is_refused_rather_than_guessed():
     -- which is the fault this whole change exists to remove."""
     import pytest
 
-    from wl_preproc.synth.recipe import DRIFT_RECIPE
-    from wl_preproc.synth.units import TwoProbePopulationsUnsupported, recording_sites
+    from wl_xpreproc.synth.recipe import DRIFT_RECIPE
+    from wl_xpreproc.synth.units import TwoProbePopulationsUnsupported, recording_sites
 
     both = DRIFT_RECIPE.model_copy(update={"n_units": 3})
     assert {"spikeglx", "rhs"} <= set(both.systems)
@@ -94,9 +94,9 @@ def test_planted_units_span_the_intan_array_rather_than_its_top_edge():
     """The live symptom. Before this, STIM_RECIPE's units were drawn from
     NP1000's first four sites (y spanning 0-20 um) and rendered on an array
     spanning 0-150 um, so every one landed in the top 16 um."""
-    from wl_preproc.synth.recipe import STIM_RECIPE
-    from wl_preproc.synth.timeline import build_timeline
-    from wl_preproc.synth.units import linear_sites
+    from wl_xpreproc.synth.recipe import STIM_RECIPE
+    from wl_xpreproc.synth.timeline import build_timeline
+    from wl_xpreproc.synth.units import linear_sites
 
     truth = build_timeline(STIM_RECIPE)
     sites = linear_sites(STIM_RECIPE.n_ap_channels)

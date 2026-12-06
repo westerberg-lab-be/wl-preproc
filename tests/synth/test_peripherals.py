@@ -2,17 +2,17 @@ import json
 
 import pytest
 
-from wl_preproc.contracts.manifest import SessionManifest
-from wl_preproc.contracts.sidecar import BehaviorCameraSidecar
-from wl_preproc.synth.peripherals import (
+from wl_xpreproc.contracts.manifest import SessionManifest
+from wl_xpreproc.contracts.sidecar import BehaviorCameraSidecar
+from wl_xpreproc.synth.peripherals import (
     CAMERA_FPS,
     camera_frame_count,
     write_camera_sidecar,
     write_manifest,
     write_task_file,
 )
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.timeline import build_timeline
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.timeline import build_timeline
 
 
 def test_manifest_validates_against_the_real_contract(tmp_path):
@@ -67,10 +67,10 @@ def test_the_camera_has_its_own_tick_origin(tmp_path):
     """
     from wl_sync.barcode import IDLE_MIN_US, decode_edges, edges_from_samples
 
-    from wl_preproc.synth.peripherals import BCAM_PRE_ROLL_S
-    from wl_preproc.synth.rhs import RHS_PRE_ROLL_S
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
+    from wl_xpreproc.synth.peripherals import BCAM_PRE_ROLL_S
+    from wl_xpreproc.synth.rhs import RHS_PRE_ROLL_S
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
 
     origins = (SYNCBOX_PRE_ROLL_S, SPIKEGLX_PRE_ROLL_S, RHS_PRE_ROLL_S, BCAM_PRE_ROLL_S)
     assert len(set(origins)) == len(origins)
@@ -114,7 +114,7 @@ def test_camera_fps_clears_the_barcode_decoding_floor():
     Asserted against the derived floor rather than a literal, so this fails if
     either the rate or wl-sync's bit slot moves.
     """
-    from wl_preproc.timebase.extract import min_sample_rate_hz
+    from wl_xpreproc.timebase.extract import min_sample_rate_hz
 
     assert CAMERA_FPS >= min_sample_rate_hz()
 
@@ -123,7 +123,7 @@ def test_camera_fps_has_margin_over_the_floor():
     """400 Hz is the boundary, where samples can land on transitions. The spec
     records 500 Hz as the rate with a published system behind it, so the
     fixture runs with margin rather than at the edge."""
-    from wl_preproc.timebase.extract import min_sample_rate_hz
+    from wl_xpreproc.timebase.extract import min_sample_rate_hz
 
     assert CAMERA_FPS >= 1.25 * min_sample_rate_hz()
 
@@ -132,8 +132,8 @@ def test_the_rig_record_has_wl_xcons_line_shape(tmp_path):
     """One line per planted trial, each with the fields wl-xcon's
     `Recorder.trial` writes and the subject on every line (design spec
     `2026-09-29-nwb-publishing-design.md` section 13)."""
-    from wl_preproc.events.rigtrials import read_rig_trials
-    from wl_preproc.synth.peripherals import write_rig_trials
+    from wl_xpreproc.events.rigtrials import read_rig_trials
+    from wl_xpreproc.synth.peripherals import write_rig_trials
 
     truth = build_timeline(CI_RECIPE)
     (tmp_path / "xcon").mkdir()
@@ -158,9 +158,9 @@ def test_the_run_record_has_wl_xcons_row_shape(tmp_path):
     `run_row` writes them (design spec
     `2026-10-01-session-listing-and-run-requests-design.md` section 2.3). A
     run whose block is unclosed faulted, and its end row says so."""
-    from wl_preproc.events.rigruns import read_rig_runs
-    from wl_preproc.synth.peripherals import write_rig_runs
-    from wl_preproc.synth.recipe import SessionRecipe
+    from wl_xpreproc.events.rigruns import read_rig_runs
+    from wl_xpreproc.synth.peripherals import write_rig_runs
+    from wl_xpreproc.synth.recipe import SessionRecipe
 
     recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "runs": True, "unclosed_blocks": [1]})
     (tmp_path / "xcon").mkdir()
@@ -177,7 +177,7 @@ def test_the_run_record_has_wl_xcons_row_shape(tmp_path):
 
 
 def test_a_session_without_runs_has_no_run_record(tmp_path):
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.session import generate_session
 
     generate_session(tmp_path, CI_RECIPE)
     assert not list(tmp_path.rglob("runs.jsonl")) and not list(tmp_path.rglob("config.json"))
@@ -188,10 +188,10 @@ def test_the_rig_record_carries_the_kind_the_calibration_and_the_accepted_warnin
     `config.json`'s `session_kind` and `calibration`, each run's start row's
     `calibration`, and one `warnings.jsonl` row per accepted warning (design
     spec `2026-10-14-session-kind-and-warnings-design.md` section 1)."""
-    from wl_preproc.events.rigruns import read_rig_runs
-    from wl_preproc.events.rigsession import read_rig_session
-    from wl_preproc.synth.peripherals import write_rig_runs
-    from wl_preproc.synth.recipe import RigRecordSpec, RigWarningSpec, SessionRecipe
+    from wl_xpreproc.events.rigruns import read_rig_runs
+    from wl_xpreproc.events.rigsession import read_rig_session
+    from wl_xpreproc.synth.peripherals import write_rig_runs
+    from wl_xpreproc.synth.recipe import RigRecordSpec, RigWarningSpec, SessionRecipe
 
     rig = RigRecordSpec(session_kind="piloting", warnings=(RigWarningSpec(code="default-calibration"),
                                                            RigWarningSpec(code="luminance-step", run=1, how="start")))
@@ -209,13 +209,13 @@ def test_the_rig_record_carries_the_kind_the_calibration_and_the_accepted_warnin
 
 def test_a_recipe_without_a_rig_record_writes_config_as_before(tmp_path):
     """Off by default, so every existing profile's files are byte-identical."""
-    from wl_preproc.synth.peripherals import write_rig_runs
-    from wl_preproc.synth.recipe import SessionRecipe
+    from wl_xpreproc.synth.peripherals import write_rig_runs
+    from wl_xpreproc.synth.recipe import SessionRecipe
 
     recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "runs": True})
     (tmp_path / "xcon").mkdir()
     write_rig_runs(tmp_path / "xcon", recipe, build_timeline(recipe))
-    from wl_preproc.synth.peripherals import RIG_SETUP
+    from wl_xpreproc.synth.peripherals import RIG_SETUP
 
     assert json.loads((tmp_path / "xcon" / "config.json").read_text()) == {
         "session_id": recipe.session_id, "subject": recipe.subject, "setup": RIG_SETUP}
@@ -226,7 +226,7 @@ def test_a_recipe_without_a_rig_record_writes_config_as_before(tmp_path):
 def test_a_rig_record_needs_runs():
     """The record is written with the runs' (`write_rig_runs`), so a recipe
     asking for one without runs would silently write nothing."""
-    from wl_preproc.synth.recipe import RigRecordSpec, SessionRecipe
+    from wl_xpreproc.synth.recipe import RigRecordSpec, SessionRecipe
 
     with pytest.raises(ValueError, match="rig_record needs runs"):
         SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "rig_record": RigRecordSpec().model_dump()})
@@ -236,14 +236,14 @@ def test_a_rig_record_needs_runs():
 # `2026-10-18-training-records-and-backup-clock-design.md` section 3).
 
 def _training(changes=(), controls=()):
-    from wl_preproc.synth.recipe import RigRecordSpec, SessionRecipe
+    from wl_xpreproc.synth.recipe import RigRecordSpec, SessionRecipe
 
     rig = RigRecordSpec(changes=changes, controls=controls)
     return SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "runs": True, "rig_record": rig.model_dump()})
 
 
 def test_each_act_strobes_its_code_mid_trial_and_one_that_strobed_nothing_strobes_none():
-    from wl_preproc.synth.recipe import RigChangeSpec, RigControlSpec
+    from wl_xpreproc.synth.recipe import RigChangeSpec, RigControlSpec
 
     recipe = _training(changes=(RigChangeSpec(trial=2),),
                        controls=(RigControlSpec(trial=2), RigControlSpec(trial=3, kind="note", event_code=None)))
@@ -262,9 +262,9 @@ def test_the_training_records_are_written_in_wl_xcons_keys():
     import tempfile
     from pathlib import Path
 
-    from wl_preproc.events.rigrecords import read_rig_records
-    from wl_preproc.synth.peripherals import write_rig_runs
-    from wl_preproc.synth.recipe import RigChangeSpec, RigControlSpec
+    from wl_xpreproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.synth.peripherals import write_rig_runs
+    from wl_xpreproc.synth.recipe import RigChangeSpec, RigControlSpec
 
     recipe = _training(changes=(RigChangeSpec(trial=1), RigChangeSpec(trial=4, name="seed", was=1, now=[2, 3])),
                        controls=(RigControlSpec(trial=4, kind="reward", event_code=4134, detail={"ml": 0.1}),))
@@ -287,9 +287,9 @@ def test_the_training_records_are_written_in_wl_xcons_keys():
 def test_the_rigs_instants_are_its_clock_within_the_stated_jitter(tmp_path):
     """Its run rows and its controls, stamped on the rig's anchored wall
     clock, each within `RIG_STAMP_JITTER_S` of its code."""
-    from wl_preproc.synth.peripherals import (RIG_CLOCK_LEAD_S, RIG_DRIFT_PPM, RIG_STAMP_JITTER_S,
+    from wl_xpreproc.synth.peripherals import (RIG_CLOCK_LEAD_S, RIG_DRIFT_PPM, RIG_STAMP_JITTER_S,
                                               write_rig_runs)
-    from wl_preproc.synth.recipe import SYNTH_EPOCH, RigControlSpec
+    from wl_xpreproc.synth.recipe import SYNTH_EPOCH, RigControlSpec
 
     recipe = _training(controls=(RigControlSpec(trial=2), RigControlSpec(trial=3, kind="resume", event_code=4132)))
     truth = build_timeline(recipe)
@@ -304,7 +304,7 @@ def test_the_rigs_instants_are_its_clock_within_the_stated_jitter(tmp_path):
 
 
 def test_a_rig_record_without_acts_writes_no_training_records(tmp_path):
-    from wl_preproc.synth.peripherals import write_rig_runs
+    from wl_xpreproc.synth.peripherals import write_rig_runs
 
     recipe = _training()
     (tmp_path / "xcon").mkdir()
@@ -314,7 +314,7 @@ def test_a_rig_record_without_acts_writes_no_training_records(tmp_path):
 
 
 def test_an_act_past_the_sessions_trials_is_refused():
-    from wl_preproc.synth.recipe import RigControlSpec
+    from wl_xpreproc.synth.recipe import RigControlSpec
 
     with pytest.raises(ValueError, match=r"rig_record acts in trials \[5\], past the session's 4"):
         _training(controls=(RigControlSpec(trial=5),))
@@ -327,8 +327,8 @@ def test_the_config_records_this_rigs_display_setup_unless_a_recipe_says_not(tmp
     section 7)."""
     import math
 
-    from wl_preproc.synth.peripherals import RIG_SETUP, write_rig_runs
-    from wl_preproc.synth.recipe import SessionRecipe
+    from wl_xpreproc.synth.peripherals import RIG_SETUP, write_rig_runs
+    from wl_xpreproc.synth.recipe import SessionRecipe
 
     assert RIG_SETUP["view"] == "direct"
     assert RIG_SETUP["half_field_deg"] == [math.degrees(math.atan(58.997 / 2 / 50.0)),
@@ -348,11 +348,11 @@ def test_a_rig_record_with_fields_writes_what_wl_xcons_later_builds_add():
     import tempfile
     from pathlib import Path
 
-    from wl_preproc.events.rigrecords import change_fields, read_rig_records
-    from wl_preproc.events.rigruns import read_rig_runs
-    from wl_preproc.events.rigtrials import read_rig_trials
-    from wl_preproc.synth.peripherals import write_rig_runs, write_rig_trials
-    from wl_preproc.synth.recipe import RigChangeSpec, RigRecordSpec, SessionRecipe
+    from wl_xpreproc.events.rigrecords import change_fields, read_rig_records
+    from wl_xpreproc.events.rigruns import read_rig_runs
+    from wl_xpreproc.events.rigtrials import read_rig_trials
+    from wl_xpreproc.synth.peripherals import write_rig_runs, write_rig_trials
+    from wl_xpreproc.synth.recipe import RigChangeSpec, RigRecordSpec, SessionRecipe
 
     rig = RigRecordSpec(fields=True, changes=(RigChangeSpec(trial=1),
                                               RigChangeSpec(trial=2, kind="clear", name="owed", event_code=None)))
@@ -431,11 +431,11 @@ def test_a_rig_record_with_fields_writes_section_10s_mix():
     import tempfile
     from pathlib import Path
 
-    from wl_preproc.events.rigrecords import acts, change_fields, read_rig_records
-    from wl_preproc.events.rigruns import read_rig_runs
-    from wl_preproc.events.rigtrials import read_rig_trials
-    from wl_preproc.synth.peripherals import write_rig_runs, write_rig_trials
-    from wl_preproc.synth.recipe import SessionRecipe
+    from wl_xpreproc.events.rigrecords import acts, change_fields, read_rig_records
+    from wl_xpreproc.events.rigruns import read_rig_runs
+    from wl_xpreproc.events.rigtrials import read_rig_trials
+    from wl_xpreproc.synth.peripherals import write_rig_runs, write_rig_trials
+    from wl_xpreproc.synth.recipe import SessionRecipe
 
     recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "runs": True, "blocks": MIX_BLOCKS,
                                            "montages": MIX_MONTAGES, "rig_record": MIX_RIG})
@@ -504,8 +504,8 @@ CONSOLE_RIG = {
 def _write_mix(rig: dict, directory):
     from pathlib import Path
 
-    from wl_preproc.synth.peripherals import write_rig_runs, write_rig_trials
-    from wl_preproc.synth.recipe import SessionRecipe
+    from wl_xpreproc.synth.peripherals import write_rig_runs, write_rig_trials
+    from wl_xpreproc.synth.recipe import SessionRecipe
 
     recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "runs": True, "blocks": MIX_BLOCKS,
                                            "montages": MIX_MONTAGES, "rig_record": rig})
@@ -520,7 +520,7 @@ def _write_mix(rig: dict, directory):
 def test_console_needs_fields():
     from pydantic import ValidationError
 
-    from wl_preproc.synth.recipe import RigRecordSpec
+    from wl_xpreproc.synth.recipe import RigRecordSpec
 
     with pytest.raises(ValidationError) as caught:
         RigRecordSpec(console=True)
@@ -537,9 +537,9 @@ def test_a_record_without_console_writes_none_of_its_keys(tmp_path):
 
 
 def test_a_console_record_reads_back_whole(tmp_path):
-    from wl_preproc.events.rigrecords import change_fields, read_rig_records
-    from wl_preproc.events.rigruns import read_rig_runs
-    from wl_preproc.events.rigtrials import AsDrawn, read_rig_trials
+    from wl_xpreproc.events.rigrecords import change_fields, read_rig_records
+    from wl_xpreproc.events.rigruns import read_rig_runs
+    from wl_xpreproc.events.rigtrials import AsDrawn, read_rig_trials
 
     _write_mix(CONSOLE_RIG, tmp_path)
     subject = CI_RECIPE.subject
@@ -563,8 +563,8 @@ def test_a_console_record_writes_the_pop_out_revision(tmp_path):
     writes it with them: every line's kind and whether it stepped, one
     target-absent special held to a correct reject, each array's found_by and
     each object's drawn, and the start row's specials."""
-    from wl_preproc.events.rigruns import read_rig_runs
-    from wl_preproc.events.rigtrials import read_rig_trials
+    from wl_xpreproc.events.rigruns import read_rig_runs
+    from wl_xpreproc.events.rigtrials import read_rig_trials
 
     _write_mix(CONSOLE_RIG, tmp_path)
     trials = read_rig_trials(tmp_path, CI_RECIPE.subject).trials
@@ -587,7 +587,7 @@ def test_a_console_record_writes_each_looks_light(tmp_path):
     """XC-562: each look whose light_xy is written carries the XYZ the rig drew
     it with, consistent with that chromaticity (Y 10 cd/m2), and null where
     light_xy is."""
-    from wl_preproc.events.rigtrials import read_rig_trials
+    from wl_xpreproc.events.rigtrials import read_rig_trials
 
     _write_mix(CONSOLE_RIG, tmp_path)
     trials = read_rig_trials(tmp_path, CI_RECIPE.subject).trials
@@ -605,9 +605,9 @@ def test_a_rig_record_with_paradigms_writes_each_runs_paradigm_and_config():
     import tempfile
     from pathlib import Path
 
-    from wl_preproc.events.rigruns import read_rig_runs
-    from wl_preproc.synth.peripherals import write_rig_runs
-    from wl_preproc.synth.recipe import RigRecordSpec, SessionRecipe
+    from wl_xpreproc.events.rigruns import read_rig_runs
+    from wl_xpreproc.synth.peripherals import write_rig_runs
+    from wl_xpreproc.synth.recipe import RigRecordSpec, SessionRecipe
 
     def runs_of(rig):
         recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "runs": True, "rig_record": rig.model_dump()})
@@ -635,8 +635,8 @@ def test_a_rig_record_of_a_demo_writes_the_demo_key():
     import tempfile
     from pathlib import Path
 
-    from wl_preproc.synth.peripherals import write_rig_runs
-    from wl_preproc.synth.recipe import RigRecordSpec, SessionRecipe
+    from wl_xpreproc.synth.peripherals import write_rig_runs
+    from wl_xpreproc.synth.recipe import RigRecordSpec, SessionRecipe
 
     def config_of(rig):
         recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "runs": True, "rig_record": rig.model_dump()})
@@ -661,9 +661,9 @@ def test_a_lab_time_session_writes_the_rigs_timed_event_log():
 
     import pytest
 
-    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.synth.recipe import LAB_TIME_RECIPE
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     with tempfile.TemporaryDirectory() as directory:
         truth = generate_session(Path(directory), LAB_TIME_RECIPE)

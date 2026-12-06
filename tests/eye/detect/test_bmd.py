@@ -13,11 +13,11 @@ import numpy as np
 import pytest
 
 from tests.eye.detect._bmd_traces import simulate
-from wl_preproc.eye.detect import bmd
-from wl_preproc.eye.detect.bmd_table import compute_table
-from wl_preproc.eye.detect.engbert_kliegl import EngbertKlieglParams, detect_engbert_kliegl
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.velocity import velocity
+from wl_xpreproc.eye.detect import bmd
+from wl_xpreproc.eye.detect.bmd_table import compute_table
+from wl_xpreproc.eye.detect.engbert_kliegl import EngbertKlieglParams, detect_engbert_kliegl
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.velocity import velocity
 
 FS = 500.0
 LIGHT = dataclasses.replace(bmd.DEFAULT_BMD_PARAMS, burn_in_sweeps=4, samples=4, iterations=2)
@@ -121,7 +121,7 @@ def _pooled_block(seed):
     """Three stretches of BMD's own model, prepared as `run_block` prepares
     them, with two kept samples per stretch: the starting state, and the
     state after three sweeps."""
-    from wl_preproc.eye.detect import bmd_rng
+    from wl_xpreproc.eye.detect import bmd_rng
 
     pieces = [bmd.to_origin(simulate(n, lambda0=0.004, lambda1=0.1, sigma0=0.0003, sigma1=0.03, d1=4.4,
                                      sigmaz=0.002, sigmax=0.01, seed=seed + k)[0])
@@ -379,8 +379,8 @@ def test_under_true_angle_the_saccades_are_still_engbert_kliegls():
     so in the same geometry, and `DetectorAgreement` may go on leaving its
     saccades out of the pair. A 1.2-degree horizontal step 40 degrees up is a
     saccade per axis and about 0.92 degrees of true angle: neither copies it."""
-    from wl_preproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
-    from wl_preproc.eye.detect.velocity import local_velocity
+    from wl_xpreproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
+    from wl_xpreproc.eye.detect.velocity import local_velocity
 
     x = _drifting_trace(3.0, 13, steps=[(1.0, 1.2)]) + np.array([0.0, 40.0])
     v = local_velocity(x, FS)
@@ -400,8 +400,8 @@ def test_bmds_own_event_is_split_by_the_settings_size():
     """True-angle spec section 6.2: BMD's own event, measured from its
     take-off sample, is a saccade at the cut or above in the setting's
     geometry. 1.12 degrees up from (30, 0) is 0.970 degrees of true angle."""
-    from wl_preproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
-    from wl_preproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
+    from wl_xpreproc.eye.detect.labels import Run
 
     gaze = np.tile([30.0, 0.0], (30, 1))
     gaze[10:] = [30.0, 1.12]

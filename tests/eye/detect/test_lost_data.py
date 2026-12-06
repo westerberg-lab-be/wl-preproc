@@ -10,9 +10,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.registry import DETECTORS
-from wl_preproc.eye.detect.velocity import velocity
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.registry import DETECTORS
+from wl_xpreproc.eye.detect.velocity import velocity
 
 _V1 = json.loads((Path(__file__).parents[3] / "docs/fixtures/saccade/v1.json").read_text())
 

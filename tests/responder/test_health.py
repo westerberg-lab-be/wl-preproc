@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from wl_preproc.cli.doctor import scratch_headroom
-from wl_preproc.cli.report import Readings
-from wl_preproc.responder.actions import DOMAIN_LABELS
-from wl_preproc.responder.health import build_health
+from wl_xpreproc.cli.doctor import scratch_headroom
+from wl_xpreproc.cli.report import Readings
+from wl_xpreproc.responder.actions import DOMAIN_LABELS
+from wl_xpreproc.responder.health import build_health
 
 
 def _base_readings(**overrides) -> Readings:
@@ -83,7 +83,7 @@ def test_a_healthy_root_is_ok(scanned, monkeypatch):
     unneutralized on purpose, not by oversight.
     """
     root, prefix = scanned("rsphlth1")
-    from wl_preproc.cli.report import gather_readings as real_gather_readings
+    from wl_xpreproc.cli.report import gather_readings as real_gather_readings
 
     def clean(*args, **kwargs):
         readings = real_gather_readings(*args, **kwargs)
@@ -96,7 +96,7 @@ def test_a_healthy_root_is_ok(scanned, monkeypatch):
             disk_error=None,
         )
 
-    monkeypatch.setattr("wl_preproc.cli.report.gather_readings", clean)
+    monkeypatch.setattr("wl_xpreproc.cli.report.gather_readings", clean)
 
     health = build_health(root, prefix=prefix)
 
@@ -129,8 +129,8 @@ def test_a_stuck_job_degrades_the_verdict(scanned, monkeypatch):
     # 800 GiB floor (see test_a_healthy_root_is_ok's docstring) would ALSO
     # make the verdict degraded here, and the assertions below would pass
     # for a reason unrelated to the stuck job this test is named for.
-    monkeypatch.setattr("wl_preproc.cli.report.scratch_headroom", lambda path: (2000, True))
-    monkeypatch.setattr("wl_preproc.daemon.count_stale_jobs", lambda *a, **k: 3)
+    monkeypatch.setattr("wl_xpreproc.cli.report.scratch_headroom", lambda path: (2000, True))
+    monkeypatch.setattr("wl_xpreproc.daemon.count_stale_jobs", lambda *a, **k: 3)
     health = build_health(root, prefix=prefix)
 
     assert health.verdict == "degraded"
@@ -143,7 +143,7 @@ def test_an_unreachable_database_is_down(scanned, monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("no database")
 
-    monkeypatch.setattr("wl_preproc.cli.report.gather_readings", boom)
+    monkeypatch.setattr("wl_xpreproc.cli.report.gather_readings", boom)
     health = build_health(root, prefix=prefix)
 
     assert health.verdict == "down"
@@ -172,12 +172,12 @@ def test_the_down_path_never_publishes_actions_even_if_some_exist(scanned, monke
     basis for claiming any of them are currently actionable.
     """
     root, prefix = scanned("rspdwac")
-    monkeypatch.setattr("wl_preproc.responder.actions._stage_domains", lambda prefix: {"neural"})
+    monkeypatch.setattr("wl_xpreproc.responder.actions._stage_domains", lambda prefix: {"neural"})
 
     def boom(*args, **kwargs):
         raise RuntimeError("no database")
 
-    monkeypatch.setattr("wl_preproc.cli.report.gather_readings", boom)
+    monkeypatch.setattr("wl_xpreproc.cli.report.gather_readings", boom)
     health = build_health(root, prefix=prefix)
     assert health.actions == [], "the down path must never publish actions, even if some exist"
 
@@ -204,16 +204,16 @@ def test_this_host_never_claims_unknown(scanned, monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("no database")
 
-    monkeypatch.setattr("wl_preproc.cli.report.gather_readings", boom)
+    monkeypatch.setattr("wl_xpreproc.cli.report.gather_readings", boom)
     down = build_health(root, prefix=prefix)
     assert down.verdict in ("ok", "degraded", "down")
 
-    monkeypatch.setattr("wl_preproc.cli.report.gather_readings", lambda *a, **k: _base_readings())
+    monkeypatch.setattr("wl_xpreproc.cli.report.gather_readings", lambda *a, **k: _base_readings())
     ok = build_health(root, prefix=prefix)
     assert ok.verdict in ("ok", "degraded", "down")
 
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(stale_jobs=3),
     )
     degraded = build_health(root, prefix=prefix)
@@ -259,7 +259,7 @@ def test_the_action_list_is_empty_until_a_stage_exists(scanned, monkeypatch):
         "nothing has a computed stage behind it yet, so nothing is publishable"
     )
 
-    monkeypatch.setattr("wl_preproc.responder.actions._stage_domains", lambda prefix: {"neural"})
+    monkeypatch.setattr("wl_xpreproc.responder.actions._stage_domains", lambda prefix: {"neural"})
     health = build_health(root, prefix=prefix)
 
     assert [action.name for action in health.actions] == ["neural"], (
@@ -289,7 +289,7 @@ def test_a_disk_fault_degrades_the_verdict_and_never_fabricates_a_number(scanned
     """
     root, prefix = scanned("rspdsk1")
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(disk_error="OSError: [Errno 13] Permission denied"),
     )
 
@@ -312,7 +312,7 @@ def test_a_walk_fault_degrades_the_verdict_and_is_its_own_reading(scanned, monke
     """
     root, prefix = scanned("rspwlk1")
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(walk_error="PermissionError: [Errno 13] denied"),
     )
 
@@ -336,7 +336,7 @@ def test_quarantined_and_stalled_sessions_also_degrade(scanned, monkeypatch):
     root, prefix = scanned("rspqst1")
 
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(quarantined=[{"session_dir": "x"}]),
     )
     quarantined_health = build_health(root, prefix=prefix)
@@ -344,7 +344,7 @@ def test_quarantined_and_stalled_sessions_also_degrade(scanned, monkeypatch):
     assert next(r for r in quarantined_health.readings if r.key == "quarantined_7d").featured
 
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(stalled=[(Path("/x"), ["spikeglx"])]),
     )
     stalled_health = build_health(root, prefix=prefix)
@@ -372,9 +372,9 @@ def test_the_quarantine_label_follows_the_window_it_names(scanned, monkeypatch):
     here so the two are never "fixed" together by mistake.
     """
     root, prefix = scanned("rspqlbl")
-    monkeypatch.setattr("wl_preproc.cli.report._QUARANTINE_WINDOW_DAYS", 30)
+    monkeypatch.setattr("wl_xpreproc.cli.report._QUARANTINE_WINDOW_DAYS", 30)
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings", lambda *a, **k: _base_readings()
+        "wl_xpreproc.cli.report.gather_readings", lambda *a, **k: _base_readings()
     )
 
     reading = next(
@@ -399,7 +399,7 @@ def test_exactly_one_reading_is_featured_even_with_multiple_faults(scanned, monk
     """
     root, prefix = scanned("rspmul1")
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(stale_jobs=5, disk_error="OSError: boom"),
     )
 
@@ -429,7 +429,7 @@ def test_a_chronic_low_disk_never_masks_an_acute_fault(scanned, monkeypatch):
     """
     root, prefix = scanned("rspchr1")
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(
             walk_error="FileNotFoundError: root vanished", headroom_ok=False, free_gib=650
         ),
@@ -459,7 +459,7 @@ def test_a_walk_fault_outranks_a_disk_fault_when_both_fire(scanned, monkeypatch)
     """
     root, prefix = scanned("rspwdc1")
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(
             walk_error="FileNotFoundError: root vanished",
             disk_error="FileNotFoundError: root vanished",
@@ -493,7 +493,7 @@ def test_a_walk_fault_outranks_a_disk_fault_when_both_fire(scanned, monkeypatch)
 def test_markup_in_a_disk_fault_degrades_instead_of_raising(scanned, monkeypatch):
     root, prefix = scanned("rspmrk1")
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(disk_error="OSError: path 'A&B<C>' denied"),
     )
 
@@ -508,7 +508,7 @@ def test_markup_in_a_disk_fault_degrades_instead_of_raising(scanned, monkeypatch
 def test_markup_in_a_walk_fault_degrades_instead_of_raising(scanned, monkeypatch):
     root, prefix = scanned("rspmrk2")
     monkeypatch.setattr(
-        "wl_preproc.cli.report.gather_readings",
+        "wl_xpreproc.cli.report.gather_readings",
         lambda *a, **k: _base_readings(walk_error="PermissionError: 'A&B<C>' denied"),
     )
 
@@ -531,7 +531,7 @@ def test_markup_in_the_down_paths_exception_degrades_instead_of_raising(scanned,
     def boom(*args, **kwargs):
         raise RuntimeError("connection to 'A&B<C>' refused")
 
-    monkeypatch.setattr("wl_preproc.cli.report.gather_readings", boom)
+    monkeypatch.setattr("wl_xpreproc.cli.report.gather_readings", boom)
 
     health = build_health(root, prefix=prefix)  # must not raise
 
@@ -567,13 +567,13 @@ def test_real_low_scratch_degrades_the_verdict_on_this_host(scanned, monkeypatch
     if headroom_ok:
         pytest.skip(f"this host clears the 800 GiB floor ({free_gib} GiB free)")
 
-    from wl_preproc.cli.report import gather_readings as real_gather_readings
+    from wl_xpreproc.cli.report import gather_readings as real_gather_readings
 
     def isolate(*args, **kwargs):
         readings = real_gather_readings(*args, **kwargs)
         return dataclasses.replace(readings, quarantined=[], stale_jobs=0, walk_error=None)
 
-    monkeypatch.setattr("wl_preproc.cli.report.gather_readings", isolate)
+    monkeypatch.setattr("wl_xpreproc.cli.report.gather_readings", isolate)
 
     health = build_health(root, prefix=prefix)
 
@@ -591,7 +591,7 @@ def test_build_health_does_not_write(scanned, table_snapshot, deep_equal):
     `tests/cli/test_report.py::test_gather_readings_does_not_write` does.
     """
     root, prefix = scanned("rspwrt1")
-    from wl_preproc.schema import core, ingest, pipeline
+    from wl_xpreproc.schema import core, ingest, pipeline
 
     watched = [ingest.Ingestion, ingest.Quarantine, pipeline.Session, core.AcquisitionSystem]
     before = [table_snapshot(t) for t in watched]

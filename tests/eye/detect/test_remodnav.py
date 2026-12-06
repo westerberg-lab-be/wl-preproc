@@ -2,7 +2,7 @@
 `2026-09-26-remodnav-design.md` section 1 states and -- where the oracle is
 installed -- to the oracle's own function in `remodnav/clf.py` 1.1.2.
 
-Pure numpy: nothing here imports `wl_preproc.schema`, so the 3.13
+Pure numpy: nothing here imports `wl_xpreproc.schema`, so the 3.13
 cross-check runs all of it.
 """
 
@@ -14,8 +14,8 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.labels import Label, Run
-from wl_preproc.eye.detect.remodnav import (
+from wl_xpreproc.eye.detect.labels import Label, Run
+from wl_xpreproc.eye.detect.remodnav import (
     _MAD_C,
     DEFAULT_REMODNAV_PARAMS,
     Signals,
@@ -539,7 +539,7 @@ def test_fixation_or_pursuit_matches_the_oracle(fs_hz, seed):
 
 def test_classify_returns_disjoint_sorted_runs_in_the_declared_vocabulary():
     from tests.eye.detect._remodnav_traces import gaze_trace
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     xy = gaze_trace(500.0, 8)
     v = velocity(xy, 500.0)
@@ -666,7 +666,7 @@ def test_no_run_contains_an_unusable_sample(unusable_fraction):
     """Review Focus 1: lost tracking in blocks, up to 90% of the recording.
     `assert runs` keeps the containment check from passing on nothing; at
     0.9 the usable pieces left still carry runs."""
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, usable = _withheld_in_blocks(10, unusable_fraction)
 
@@ -695,7 +695,7 @@ def test_nothing_the_mask_withholds_changes_a_single_run():
       missed an unmasked primary speed. Measured here, it changes no run of
       `_withheld_in_blocks(12, 0.1)` or `(12, 0.2)`.
     - Withheld positions move 0.05 deg each, in a random direction."""
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, usable = _withheld_in_blocks(10, 0.2)
     v = velocity(gaze, 500.0)
@@ -729,7 +729,7 @@ def test_an_all_unusable_trace_yields_nothing():
 def test_the_detector_runs_at_the_rigs_real_rate():
     """Review Focus 4: 498.55 Hz, the reference recording's measured rate."""
     from tests.eye.detect._remodnav_traces import gaze_trace
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze = gaze_trace(498.55, 11)
     usable = ~np.isnan(gaze[:, 0])

@@ -14,9 +14,9 @@ import numpy as np
 import pytest
 from testcontainers.community.mysql import MySqlContainer
 
-from wl_preproc.archive import rehydrate
-from wl_preproc.ingest import watcher
-from wl_preproc.schema._compat import apply_datajoint_compat
+from wl_xpreproc.archive import rehydrate
+from wl_xpreproc.ingest import watcher
+from wl_xpreproc.schema._compat import apply_datajoint_compat
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -26,7 +26,7 @@ def _every_detector_runs():
     was made opt-in read `DETECTORS` as what runs, and they keep proving what
     they proved. `tests/schema/test_opt_in_detectors.py` clears the request to
     prove the default set."""
-    from wl_preproc.eye.detect import registry
+    from wl_xpreproc.eye.detect import registry
 
     registry.request(registry.OPT_IN)
     yield
@@ -53,10 +53,10 @@ def _healthy_scratch_by_default(request, monkeypatch):
     tighter than the lab's real rigs usually do. A test's outcome must not
     depend on how much free space the machine running it happens to have.
 
-    Patches `wl_preproc.ingest.watcher.scratch_headroom` specifically -- the
+    Patches `wl_xpreproc.ingest.watcher.scratch_headroom` specifically -- the
     name `refuses_new_sessions` actually reads, bound into `watcher`'s own
-    namespace by its own `from wl_preproc.cli.doctor import scratch_headroom`
-    -- not `wl_preproc.cli.doctor.scratch_headroom` itself, which a patch
+    namespace by its own `from wl_xpreproc.cli.doctor import scratch_headroom`
+    -- not `wl_xpreproc.cli.doctor.scratch_headroom` itself, which a patch
     there would leave `watcher`'s already-bound copy completely unaware of.
     `cli/report.py`'s separately-bound copy is left alone entirely: it still
     reports this machine's real reading, exactly as it always has, for any
@@ -86,7 +86,7 @@ def _healthy_scratch_by_default(request, monkeypatch):
     after, so an opted-out test never sees the mock at all, not even
     briefly.
 
-    Also patches `wl_preproc.archive.rehydrate.headroom_after` -- again the
+    Also patches `wl_xpreproc.archive.rehydrate.headroom_after` -- again the
     name as bound where it is READ -- for the identical reason: rehydration
     refuses to restore a session that would push scratch below the floor
     (2026-09-26 rehydration design, section 5.2), and on this machine the
@@ -131,7 +131,7 @@ def prefix() -> str:
     single fixture definition is what keeps that constraint from having more
     than one place to drift.
 
-    It carries its own separator, exactly as `wl_preproc.schema.DEFAULT_PREFIX`
+    It carries its own separator, exactly as `wl_xpreproc.schema.DEFAULT_PREFIX`
     does — and that is why the missing separator in the production default went
     unseen for the whole of 1c-1: nothing here exercises it. See
     `tests/schema/test_pipeline.py::test_the_default_prefix_builds_the_schema_names_the_spec_names`.
@@ -184,7 +184,7 @@ def table_snapshot():
     comparing two snapshots (via `deep_equal`, below -- not bare `==`, see
     its own docstring) catches a changed VALUE on an existing row (an
     `insert(replace=True)`, which `ingest.quarantine()` uses by design -- see
-    `wl_preproc/ingest/landing.py`) exactly as it catches an added or removed
+    `wl_xpreproc/ingest/landing.py`) exactly as it catches an added or removed
     row.
     """
 

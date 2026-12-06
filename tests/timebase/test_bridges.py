@@ -12,8 +12,8 @@ both: 100-109 at its seconds 2-11 and 200-204 at its seconds 42-46.
 import pytest
 from wl_sync.barcode import Barcode
 
-from wl_preproc.timebase import bridges
-from wl_preproc.timebase.bridges import (
+from wl_xpreproc.timebase import bridges
+from wl_xpreproc.timebase.bridges import (
     BEFORE_SESSION_TIME,
     FILL_DISAGREES,
     FILL_EDGE_S,
@@ -36,7 +36,7 @@ from wl_preproc.timebase.bridges import (
     fit_clock_offset,
     place_in_order,
 )
-from wl_preproc.timebase.segments import Downtime
+from wl_xpreproc.timebase.segments import Downtime
 
 REFERENCE = {100 + i: float(i) for i in range(10)}
 LATER_1 = {200 + i: 10.0 + i for i in range(5)}
@@ -303,8 +303,8 @@ def test_every_unplaced_reason_fits_its_column():
 def test_the_report_and_the_nwb_notes_word_each_bridge_from_one_constant():
     """What placed a later clock, by `bridge_through`, worded once for both
     the daily report and the NWB file's notes, so the two cannot drift."""
-    from wl_preproc.cli import report
-    from wl_preproc.nwb import timebase as nwb_timebase
+    from wl_xpreproc.cli import report
+    from wl_xpreproc.nwb import timebase as nwb_timebase
 
     assert bridges.BRIDGE_SOURCES == {
         bridges.THROUGH_NIDQ: "the NI's barcodes", bridges.THROUGH_INTAN: "Intan's barcodes",
@@ -468,26 +468,26 @@ def test_coverage_is_checked_before_the_guard():
 
 
 def _run_start(t: float, number: int) -> list[tuple[float, int]]:
-    from wl_preproc.contracts.events import Escape, encode_payload
+    from wl_xpreproc.contracts.events import Escape, encode_payload
 
     return [(t + 0.001 * i, word) for i, word in enumerate(encode_payload(Escape.RUN_START, [number, 1]))]
 
 
 def _run_end(t: float) -> list[tuple[float, int]]:
-    from wl_preproc.contracts.events import Marker
+    from wl_xpreproc.contracts.events import Marker
 
     return [(t, int(Marker.RUN_END))]
 
 
 def _stream(*words: list[tuple[float, int]]):
-    from wl_preproc.contracts.events import decode_stream
+    from wl_xpreproc.contracts.events import decode_stream
 
     return decode_stream([word for group in words for word in group])
 
 
 def _rig_run(number: int, start_s: float | None, end_s: float | None):
     from tests.events.test_rigtiming import ZERO
-    from wl_preproc.events.rigruns import RigRun
+    from wl_xpreproc.events.rigruns import RigRun
 
     return RigRun(number=number, task=None, stopped_because=None, stop_kind=None,
                   start_at=None if start_s is None else ZERO + start_s,
@@ -501,7 +501,7 @@ def _at(session_s: float) -> float:
 
 
 def _rig_records(changes=(), controls=()):
-    from wl_preproc.events.rigrecords import RigRecords
+    from wl_xpreproc.events.rigrecords import RigRecords
 
     return RigRecords(changes=tuple(changes), controls=tuple(controls), problems=())
 
@@ -531,7 +531,7 @@ def _approx_pairs(pairs):
 
 
 def test_the_task_pc_places_a_clock_by_run_rows_alone():
-    from wl_preproc.timebase.bridges import task_pc_pairs
+    from wl_xpreproc.timebase.bridges import task_pc_pairs
 
     streams = [(0, _stream(*CLOCK_0)), (1, _stream(*CLOCK_1))]
     pairs = task_pc_pairs(_rig_records(), RUNS, streams, {0: 0.0}, 1)
@@ -547,7 +547,7 @@ def test_a_coded_control_on_the_later_clock_is_a_pair():
     second row takes its second occurrence, on clock 1. Code 4133 has one row
     and two occurrences, one per clock, so neither clock's is its pair, though
     clock 1's alone would have matched it."""
-    from wl_preproc.timebase.bridges import task_pc_pairs
+    from wl_xpreproc.timebase.bridges import task_pc_pairs
 
     records = _rig_records(controls=[_rig_control(1, 4131, 3.0), _rig_control(2, 4131, 43.0),
                                      _rig_control(3, 4133, 44.0)])
@@ -559,7 +559,7 @@ def test_a_coded_control_on_the_later_clock_is_a_pair():
 
 def test_a_coded_change_on_the_later_clock_is_a_pair():
     """A change row its code times is a moment, as a coded control is."""
-    from wl_preproc.timebase.bridges import task_pc_pairs
+    from wl_xpreproc.timebase.bridges import task_pc_pairs
 
     records = _rig_records(changes=[_rig_change(1, 4130, 3.0), _rig_change(2, 4130, 46.0)])
     streams = [(0, _stream(*CLOCK_0, [(3.0, 4130)])), (1, _stream(*CLOCK_1, [(11.0, 4130)]))]
@@ -573,7 +573,7 @@ def test_change_rows_that_break_the_reference_fit_are_no_pair_and_the_clock_is_p
     rows, as `time_records` fits it (spec §5.4: today's matching, unchanged).
     The change row on clock 1 is then no pair either: with it, the pairs would
     miss by 0.67 s and refuse the placement that run 3's start and end give."""
-    from wl_preproc.timebase.bridges import BRIDGE_TASK_PC, task_pc_pairs
+    from wl_xpreproc.timebase.bridges import BRIDGE_TASK_PC, task_pc_pairs
 
     runs = (_rig_run(1, 0.0, 10.0), _rig_run(2, 10.0, 20.0), _rig_run(3, 40.0, 50.0))
     records = _rig_records(changes=[_rig_change(1, 4130, 4.0), _rig_change(2, 4130, 47.0)])
@@ -599,7 +599,7 @@ def test_change_rows_that_break_the_reference_fit_are_no_pair_and_the_clock_is_p
 
 
 def test_without_two_moments_on_the_reference_the_rig_clock_does_not_fit():
-    from wl_preproc.timebase.bridges import task_pc_pairs
+    from wl_xpreproc.timebase.bridges import task_pc_pairs
 
     streams = [(0, _stream(_run_start(0.0, 1))), (1, _stream(*CLOCK_1))]
     assert task_pc_pairs(_rig_records(), RUNS, streams, {0: 0.0}, 1) == NO_DEVICE_RIG_UNFITTED
@@ -610,7 +610,7 @@ def test_a_run_start_lost_in_the_downtime_is_refused_not_misplaced():
     and run 2 began 3 s after run 1 ended. So clock 1's first `RUN_END`, run
     2's, joins run 1, and pairs run 1's end row with it: 10 s off the rest.
     The task PC's pairs disagree, and the clock is not placed (Review Focus 2)."""
-    from wl_preproc.timebase.bridges import task_pc_pairs
+    from wl_xpreproc.timebase.bridges import task_pc_pairs
 
     runs = (_rig_run(1, 0.0, 30.0), _rig_run(2, 33.0, 40.0), _rig_run(3, 40.0, 50.0))
     records = _rig_records(controls=[_rig_control(1, 4131, 5.0)])

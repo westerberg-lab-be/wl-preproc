@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from wl_preproc.events import agreement
+from wl_xpreproc.events import agreement
 
 
 def _inputs(**over):
@@ -194,8 +194,8 @@ def test_min_code_word_slot_s_tracks_synth_timelines_spacing_or_flags_the_drift(
     once: Task 1 found the same 1-sample buffer bug shipped independently in
     two emitters, and the fix was a shared `code_word_span_s` helper built
     specifically so the two could not drift apart. A shared helper is not
-    available here -- `wl_preproc.events` is production code and
-    `wl_preproc.synth` is fixture generation only, so one may not import the
+    available here -- `wl_xpreproc.events` is production code and
+    `wl_xpreproc.synth` is fixture generation only, so one may not import the
     other in either direction (`MIN_CODE_WORD_SLOT_S`'s own comment) -- so
     this test is the substitute: `tests/` is the one layer allowed to import
     both without running that architecture backwards.
@@ -222,7 +222,7 @@ def test_min_code_word_slot_s_tracks_synth_timelines_spacing_or_flags_the_drift(
     test fails loudly, with a message that says a real change is fine, and
     names exactly what to go re-derive.
     """
-    from wl_preproc.synth import timeline
+    from wl_xpreproc.synth import timeline
 
     if agreement.MIN_CODE_WORD_SLOT_S != timeline.CODE_WORD_SPACING_S:
         pytest.fail(

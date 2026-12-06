@@ -19,7 +19,7 @@ def _section(heading: str) -> str:
 
 
 def test_every_field_a_listed_session_carries_is_named_in_the_protocol():
-    from wl_preproc.contracts.protocol import (ListedActor, ListedCalibration, ListedDemo, ListedMontage,
+    from wl_xpreproc.contracts.protocol import (ListedActor, ListedCalibration, ListedDemo, ListedMontage,
                                                ListedMontageProbe,
                                                ListedReopen, ListedRetiredGroup, ListedRetiredMontage,
                                                ListedRun, ListedSharedGroup, ListedTrainingRecords, ListedWarning,
@@ -35,7 +35,7 @@ def test_every_field_a_listed_session_carries_is_named_in_the_protocol():
 
 
 def test_the_descriptions_record_of_the_session_is_named_in_the_protocol():
-    from wl_preproc.contracts.nwb_description import AcceptedWarning, RigCalibration, TrainingRecords
+    from wl_xpreproc.contracts.nwb_description import AcceptedWarning, RigCalibration, TrainingRecords
 
     section = _section("`GET /nwb`")
     names = ["session_kind", "calibration", "accepted_warnings", "training_records",
@@ -63,7 +63,7 @@ def test_the_404_row_names_every_path_and_both_query_paths():
 
 
 def test_every_field_positions_carry_is_named_in_the_protocol():
-    from wl_preproc.contracts.protocol import (PositionsRequest, PositionsReopen, PositionsResponse,
+    from wl_xpreproc.contracts.protocol import (PositionsRequest, PositionsReopen, PositionsResponse,
                                                ProbePosition)
 
     section = _section("`PUT /positions`")

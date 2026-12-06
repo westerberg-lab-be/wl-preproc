@@ -3,11 +3,11 @@ from dataclasses import asdict
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.validity import (
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.validity import (
     DEFAULT_VALIDITY_PARAMS, ValidityParams, validity_labels,
 )
-from wl_preproc.eye.ohdpi import TrackerLoss
+from wl_xpreproc.eye.ohdpi import TrackerLoss
 
 FS_HZ = 500.0
 _QUIET = ValidityParams(
@@ -95,7 +95,7 @@ def test_a_frame_gap_invalidates_the_samples_either_side_of_it():
     saccade, so the samples whose estimate spans the discontinuity are the
     ones that must go. With a 5-point velocity estimator, a gap at row r
     corrupts estimates at indices r-1, r, r+1, r+2."""
-    from wl_preproc.eye.ohdpi import FrameGap
+    from wl_xpreproc.eye.ohdpi import FrameGap
 
     gaze, vel, loss, _ = _clean(25)
     labels = validity_labels(gaze, vel, loss, (FrameGap(row=9, n_missing=3),), _QUIET, fs_hz=FS_HZ).labels
@@ -149,7 +149,7 @@ def test_one_missing_gaze_sample_also_withholds_the_speeds_it_spoiled():
     skips its centre -- and every one of those samples is withheld by this
     criterion itself, not left to `dilate_samples`, which a paramset may set
     below `_HALF_WINDOW`."""
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze = np.zeros((30, 2))
     gaze[15] = [np.nan, np.nan]
@@ -189,7 +189,7 @@ def test_mask_precedence_is_what_decides_which_criterion_wins(monkeypatch):
     the plausible region -- which is the only situation in which any ordering
     is consulted at all.
     """
-    from wl_preproc.eye.detect import validity as validity_module
+    from wl_xpreproc.eye.detect import validity as validity_module
 
     gaze, vel, loss, gaps = _clean(6)
     loss.blink[2] = True
@@ -361,7 +361,7 @@ def test_only_the_too_fast_fraction_moves_when_the_speed_is_implausible():
 
 
 def test_only_the_frame_gap_fraction_moves_when_a_frame_is_missing():
-    from wl_preproc.eye.ohdpi import FrameGap
+    from wl_xpreproc.eye.ohdpi import FrameGap
 
     gaze, vel, loss, _ = _clean(25)
 
@@ -567,7 +567,7 @@ def test_only_blinks_are_padded():
 def test_a_frame_gap_keeps_the_margin_and_is_not_padded():
     """As a lost reflection does (spec section 4): the gap after row 19
     corrupts samples 18-21, and the margin grows that to 16-23."""
-    from wl_preproc.eye.ohdpi import FrameGap
+    from wl_xpreproc.eye.ohdpi import FrameGap
 
     gaze, vel, loss, _ = _clean(40)
 
@@ -683,7 +683,7 @@ def test_a_frame_gap_is_lost_and_takes_no_margin():
     """Section 2.2: a dropped frame is not a tracking failure, and its
     neighbours' positions are measurements; only the four velocities that
     span it are lost."""
-    from wl_preproc.eye.ohdpi import FrameGap
+    from wl_xpreproc.eye.ohdpi import FrameGap
 
     gaze, vel, loss, _ = _clean(30)
     params = ValidityParams(**{**asdict(_CARRY), "dilate_samples": 5})
@@ -758,7 +758,7 @@ def test_the_bound_counts_the_frames_the_camera_dropped(n_missing, kind):
     next (wl-xcon's `max_gap_s`): a gap after row 14 makes rows 13-16 lost,
     their velocities spanning it, but their positions are measured, so the
     loss is the `1 + n_missing` frames from row 14 to row 15."""
-    from wl_preproc.eye.ohdpi import FrameGap
+    from wl_xpreproc.eye.ohdpi import FrameGap
 
     gaze, vel, loss, _ = _clean(40)
 
@@ -776,7 +776,7 @@ def test_a_paramset_stored_before_lost_data_was_carried_masks_as_before():
     """A stored paramset without `max_lost_ms` loads with 0, so its content
     hash still names what it does: every loss withheld as `invalid`, a frame
     gap with its margin (section 8)."""
-    from wl_preproc.eye.ohdpi import FrameGap
+    from wl_xpreproc.eye.ohdpi import FrameGap
 
     stored = {name: value for name, value in asdict(DEFAULT_VALIDITY_PARAMS).items() if name != "max_lost_ms"}
     params = ValidityParams(**{**stored, "dilate_samples": 2, "min_epoch_samples": 1})
@@ -796,8 +796,8 @@ def test_lost_positions_are_filled_along_frame_time_and_a_dropped_frames_neighbo
     measurement is filled by the straight line between the measured samples
     either side, placed at its own frame's time; the rows whose velocity
     spans a dropped frame keep their measured positions."""
-    from wl_preproc.eye.detect.validity import fill_lost, frame_numbers, rows_across_gaps
-    from wl_preproc.eye.ohdpi import FrameGap
+    from wl_xpreproc.eye.detect.validity import fill_lost, frame_numbers, rows_across_gaps
+    from wl_xpreproc.eye.ohdpi import FrameGap
 
     gaze = np.column_stack([np.arange(20, dtype=float), np.zeros(20)])
     gaze[5:7] = np.nan
@@ -819,8 +819,8 @@ def test_a_dropped_frames_neighbour_whose_position_is_not_a_number_is_filled():
     """The older minors' b1: `keep` keeps a measured position across a dropped
     frame, but a neighbour whose position is NaN is no measurement, so it is
     filled like any lost sample and every detector reads finite gaze."""
-    from wl_preproc.eye.detect.validity import fill_lost, frame_numbers, rows_across_gaps
-    from wl_preproc.eye.ohdpi import FrameGap
+    from wl_xpreproc.eye.detect.validity import fill_lost, frame_numbers, rows_across_gaps
+    from wl_xpreproc.eye.ohdpi import FrameGap
 
     gaze = np.column_stack([np.arange(20, dtype=float), np.zeros(20)])
     gaze[13] = np.nan

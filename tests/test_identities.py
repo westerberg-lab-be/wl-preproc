@@ -17,7 +17,7 @@ from tests import identities
 def test_each_animal_is_new_full_width_and_inside_no_other():
     """Some tests find their errors by an animal's name in the text, so no
     name may hold another."""
-    from wl_preproc.ingest.landing import SUBJECT_MAX_LEN
+    from wl_xpreproc.ingest.landing import SUBJECT_MAX_LEN
 
     names = [identities.new_animal().subject for _ in range(3)]
     assert len(set(names)) == 3
@@ -115,8 +115,8 @@ def test_fresh_identities_land_as_sessions_of_their_own(dj_conn, prefix, tmp_pat
     would otherwise land a day's second session at 09:00, on its first (the
     identities review's I1)."""
     from tests.schema.test_spikeglx_restart import _session
-    from wl_preproc import daemon
-    from wl_preproc.schema import ingest, pipeline
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import ingest, pipeline
 
     daemon.activate_all(prefix=prefix)
     first_animal, second_animal = identities.new_animal(), identities.new_animal()

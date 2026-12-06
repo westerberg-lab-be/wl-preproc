@@ -16,7 +16,7 @@ def test_nidq_latches_the_word_at_the_strobes_FAR_edge(tmp_path):
     """
     import numpy as np
 
-    from wl_preproc.events import extract
+    from wl_xpreproc.events import extract
 
     fs = 25_000.0
     n = 1_000

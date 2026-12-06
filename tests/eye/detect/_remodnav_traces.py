@@ -1,5 +1,5 @@
 """Synthetic gaze and oracle adapters for REMoDNaV's tests -- pure numpy and
-the dev-only `remodnav` package, never `wl_preproc.schema`, so the 3.13
+the dev-only `remodnav` package, never `wl_xpreproc.schema`, so the 3.13
 cross-check runs everything that uses them.
 
 Not a test module (no `test_` prefix); imported as
@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.remodnav import Signals
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.remodnav import Signals
 
 #: The oracle's event labels in this vocabulary (spec section 4).
 ORACLE_LABELS: dict[str, Label] = {

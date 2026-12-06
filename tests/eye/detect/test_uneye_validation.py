@@ -5,7 +5,7 @@ requester chose it and its merge gap on, on 2026-10-06 and 2026-10-07.
 The Andersson et al. (2017) recordings, each coded by two people (MN and
 RA): video-tracker data from people viewing dots, images and videos, at
 500 Hz, the rig's rate. None of the copied networks was trained on them.
-Gated on `WLPP_ANDERSSON_DATA`; the dataset is GPL-3.0 and is never
+Gated on `WLXPP_ANDERSSON_DATA`; the dataset is GPL-3.0 and is never
 committed. Absolute precision is understated here: the coders label
 glissades and pursuit apart from saccades, and a network trained on other
 data may call part of either a saccade."""
@@ -19,8 +19,8 @@ import numpy as np
 import pytest
 
 from tests.eye.detect._andersson import ANDERSSON_FILES, load_andersson
-from wl_preproc.eye.detect.labels import Label, true_runs
-from wl_preproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, UneyeParams, detect_uneye
+from wl_xpreproc.eye.detect.labels import Label, true_runs
+from wl_xpreproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, UneyeParams, detect_uneye
 
 SACCADE_CODE = 2
 #: Coded saccades this large or larger are the ones a split would misreport
@@ -33,11 +33,11 @@ def andersson():
     """Each recording's gaze in degrees, its validity mask (missing samples,
     dilated as the pipeline's mask dilates them), its rate, and each coder's
     labels."""
-    root = os.environ.get("WLPP_ANDERSSON_DATA")
+    root = os.environ.get("WLXPP_ANDERSSON_DATA")
     if not root:
-        pytest.skip("WLPP_ANDERSSON_DATA is not set")
-    from wl_preproc.eye.detect.remodnav import _dilate
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+        pytest.skip("WLXPP_ANDERSSON_DATA is not set")
+    from wl_xpreproc.eye.detect.remodnav import _dilate
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
 
     recordings = []
     for stim, names in ANDERSSON_FILES.items():

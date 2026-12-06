@@ -1,13 +1,13 @@
 """NSLR against real data, in two gated sections. Imports nothing from
-`wl_preproc.schema`.
+`wl_xpreproc.schema`.
 
 - **Spec 5.2, the lab's reference recording:** exactness where there are no
   gaps, runtime, and agreement with the other detectors. Gated on
-  `WLPP_OHDPI_REFERENCE` (never commit the recording); the exactness check
-  also needs `WLPP_NSLR_REFERENCE`.
+  `WLXPP_OHDPI_REFERENCE` (never commit the recording); the exactness check
+  also needs `WLXPP_NSLR_REFERENCE`.
 - **Spec 5.3, the paper's human coders:** Table 1 reproduced the paper's
   way, over the Andersson et al. (2017) human-coded dataset. Gated on
-  `WLPP_ANDERSSON_DATA`. That dataset is GPL-3.0 and is never committed."""
+  `WLXPP_ANDERSSON_DATA`. That dataset is GPL-3.0 and is never committed."""
 
 from __future__ import annotations
 
@@ -19,9 +19,9 @@ import pytest
 
 from tests.eye.detect._nslr_reference import reference as nslr_reference
 from tests.eye.detect._offered import offered
-from wl_preproc.eye.detect.consensus import cohen_kappa
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.nslr import DEFAULT_NSLR_PARAMS, classify, detect_nslr
+from wl_xpreproc.eye.detect.consensus import cohen_kappa
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.nslr import DEFAULT_NSLR_PARAMS, classify, detect_nslr
 
 #: REMoDNaV's and Nystrom-Holmqvist's slice, for the agreement report.
 COMPARISON_SAMPLES = 120_000
@@ -32,19 +32,19 @@ _SCALE_P99_AT_DEG = 15.0
 
 def _scaled_affine_map(scale: float):
     """Restated from `test_remodnav_validation.py`, not imported."""
-    from wl_preproc.eye.calibration import CalibrationMap, CalibrationModel
+    from wl_xpreproc.eye.calibration import CalibrationMap, CalibrationModel
 
     return CalibrationMap(model=CalibrationModel.AFFINE, x=(0.0, scale, 0.0), y=(0.0, 0.0, scale))
 
 
 @pytest.fixture(scope="module")
 def recording():
-    sample = os.environ.get("WLPP_OHDPI_REFERENCE")
+    sample = os.environ.get("WLXPP_OHDPI_REFERENCE")
     if not sample:
-        pytest.skip("WLPP_OHDPI_REFERENCE is not set -- see test_nystrom_holmqvist_validation.py")
-    from wl_preproc.eye.calibration import apply_map
-    from wl_preproc.eye.gaze import purkinje_vector
-    from wl_preproc.eye.ohdpi import read_ohdpi, read_tracker_loss
+        pytest.skip("WLXPP_OHDPI_REFERENCE is not set -- see test_nystrom_holmqvist_validation.py")
+    from wl_xpreproc.eye.calibration import apply_map
+    from wl_xpreproc.eye.gaze import purkinje_vector
+    from wl_xpreproc.eye.ohdpi import read_ohdpi, read_tracker_loss
 
     rec = read_ohdpi(sample)
     raw = {"left": purkinje_vector(sample, "Left"), "right": purkinje_vector(sample, "Right")}
@@ -90,8 +90,8 @@ def test_exactness_on_a_gap_free_stretch_of_real_data(recording):
 
 def test_runtime_and_agreement_are_measured(recording, capsys):
     """Recorded, not gated (spec 5.2)."""
-    from wl_preproc.eye.detect.nystrom_holmqvist import DEFAULT_NH_PARAMS, detect_nystrom_holmqvist
-    from wl_preproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, detect_remodnav
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import DEFAULT_NH_PARAMS, detect_nystrom_holmqvist
+    from wl_xpreproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, detect_remodnav
 
     rec, eyes = recording
     limit = min(COMPARISON_SAMPLES, rec.n_frames)
@@ -142,13 +142,13 @@ def test_the_null_random_labels_score_near_zero():
 
 @pytest.fixture(scope="module")
 def andersson():
-    root = os.environ.get("WLPP_ANDERSSON_DATA")
+    root = os.environ.get("WLXPP_ANDERSSON_DATA")
     if not root:
-        pytest.skip("WLPP_ANDERSSON_DATA is not set")
+        pytest.skip("WLXPP_ANDERSSON_DATA is not set")
     from pathlib import Path
 
-    from wl_preproc.eye.detect.remodnav import _dilate
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.eye.detect.remodnav import _dilate
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
 
     columns = {"MN": [], "RA": [], "US": []}
     for stim, names in ANDERSSON_FILES.items():

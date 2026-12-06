@@ -25,9 +25,9 @@ def _flip_a_payload_word(session_dir, word_index: int) -> None:
     (`timebase/channels.py::strobe_words`), has its lowest bit flipped."""
     import numpy as np
 
-    from wl_preproc.events.extract import _NIDQ_STROBE_BIT, extract_nidq_words
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.events.extract import _NIDQ_STROBE_BIT, extract_nidq_words
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase.clock import nidq_files
 
     (path,) = nidq_files(session_dir)
     meta = read_nidq_meta(path.with_suffix(".meta"))
@@ -71,10 +71,10 @@ def landed(dj_conn, prefix, tmp_path_factory):
     NI with the eye tracker, the NI restarted, and the NI with a sync box that
     stops inside the last run. Deleted afterwards, as
     `test_session_clock.py` deletes its own."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import NI_CLOCK_RECIPE, RestartSpec
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import NI_CLOCK_RECIPE, RestartSpec
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _land
 
@@ -116,7 +116,7 @@ def landed(dj_conn, prefix, tmp_path_factory):
 
 
 def _clock(key) -> str:
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     return (timebase.SessionClock & key).fetch1("source")
 
@@ -125,7 +125,7 @@ def _assert_failed_tier_d(key, *, rejected: int) -> None:
     """Tier D because something failed, not merely because it is the NI's
     default: the row counts the systems aligned and files rejected, which
     `failed` is made of (`len(aligned) < len(systems) or bool(rejected)`)."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     row = (timebase.TimingProvenance & key).fetch1()
     assert row["tier"] == "D"
@@ -137,9 +137,9 @@ def test_the_ni_files_first_sample_is_session_time_zero(landed):
     """Amendment 50: t = 0 is the first NI file's first sample, at its
     `.meta`'s rate, so SpikeGLX is on the identity map; and the sync box's
     identity row is written only where it is the clock."""
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase.clock import nidq_files
 
     _recipe, _truth, key, session_dir = landed["ni"]
     assert _clock(key) == "nidq"
@@ -163,7 +163,7 @@ def test_the_ni_files_first_sample_is_session_time_zero(landed):
 def test_the_probes_are_placed_on_the_ni_clock(landed):
     """The NI's segment is SpikeGLX's run, so its probes are read from it,
     the same sites as the same run on a sync box session's."""
-    from wl_preproc.schema import core, ephys
+    from wl_xpreproc.schema import core, ephys
 
     def census(name):
         _recipe, _truth, key, _session_dir = landed[name]
@@ -186,10 +186,10 @@ def test_the_runs_and_trials_are_on_the_ni_clock(landed):
     queues a word behind the one before it), decoded as the events stage
     decodes them. The NI times a word at its strobe's rising edge, where the
     rig asserted it (`timebase/channels.py::strobe_words`)."""
-    from wl_preproc.contracts.events import Escape, Marker, PayloadEvent, SimpleEvent, decode_stream
-    from wl_preproc.schema import core
-    from wl_preproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.synth.timeline import apply_drift
+    from wl_xpreproc.contracts.events import Escape, Marker, PayloadEvent, SimpleEvent, decode_stream
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.timeline import apply_drift
 
     recipe, truth, key, _session_dir = landed["ni"]
     drift_ppm = dict(recipe.system_drift_ppm)["spikeglx"]
@@ -222,7 +222,7 @@ def test_a_device_with_no_way_onto_the_ni_clock_is_unfittable(landed):
     """Amendment 51: the eye tracker waits for lab time's host stamps, so
     under the NI it is unfittable, by no mechanism, and its files are
     rejected as an unfitted system's; the session is tier D."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     _recipe, _truth, key, session_dir = landed["ohdpi"]
     assert _clock(key) == "nidq"
@@ -243,8 +243,8 @@ def test_a_second_ni_file_is_a_restart_and_the_session_is_tier_d(landed):
     part 3c joins it. Until then it is rejected, saying so, and the session
     is tier D. The first file, by SpikeGLX's gate and trigger, keeps time,
     whichever its path sorts before."""
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.timebase.clock import nidq_files
 
     _recipe, _truth, key, session_dir = landed["restart"]
     assert _clock(key) == "nidq"
@@ -260,7 +260,7 @@ def test_a_sync_box_that_stops_under_the_ni_is_fitted_by_its_barcodes(landed):
     """Amendments 40, 47 and 56, and the plan's decision 5: a sync box that
     stopped inside the last run is fitted to the NI by the NI's own barcodes,
     over the part it covered, and the session is tier N where 3b-1 made it D."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     _recipe, _truth, key, _session_dir = landed["partial"]
     assert _clock(key) == "nidq"
@@ -281,7 +281,7 @@ def test_an_ni_session_whose_codes_hold_every_run_is_tier_n(landed):
     """Tier N: the NI is the clock, nothing failed, its codes decode clean and
     hold every run (amendment 50). It has the one full-code record, no strobe
     witness, and none of what only the sync box measures."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     _recipe, _truth, key, _session_dir = landed["ni"]
     assert _clock(key) == "nidq"
@@ -298,7 +298,7 @@ def test_an_ni_session_with_a_decode_error_is_tier_d(landed):
     """One flipped payload word is a decode error in the NI's codes, which
     the session carries on the row; nothing failed, so the error alone keeps
     it from N."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     _recipe, _truth, key, _session_dir = landed["corrupt"]
     assert _clock(key) == "nidq"
@@ -310,7 +310,7 @@ def test_an_ni_session_with_a_decode_error_is_tier_d(landed):
 
 
 def test_the_listing_gives_an_ni_session_tier_n_and_clock_nidq(landed):
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     _recipe, _truth, key, _session_dir = landed["ni"]
     entry = session_entry(key)
@@ -321,7 +321,7 @@ def test_sync_box_tiers_are_unchanged(landed):
     """A session the sync box times keeps the tier it had before N existed: A
     for the same run beside an NI that carries its own full-code record, its
     agreements measured, its barcode count the box's own."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     _recipe, _truth, key, _session_dir = landed["synced"]
     assert _clock(key) == "syncbox"
@@ -338,10 +338,10 @@ def ni_nwb(landed, prefix, tmp_path_factory):
     request over its measured runs, as `test_nwb_build.py` makes one, and a
     pass with the builder configured. Returns `(activation key, NwbFile row,
     the pass's report)`."""
-    from wl_preproc import daemon
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     from tests.positions import seed_montage
     from tests.schema.test_nwb_build import _montage, _request
@@ -377,7 +377,7 @@ def test_an_ni_session_builds_an_nwb_file_saying_the_ni_kept_time(landed, ni_nwb
     its t = 0 came from is one of the four sources."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     _recipe, _truth, session_key, _session_dir = landed["ni"]
     _activation, row, _report = ni_nwb

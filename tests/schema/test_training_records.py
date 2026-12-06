@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from wl_preproc.schema import events
+from wl_xpreproc.schema import events
 
 
 @pytest.fixture(scope="module")
@@ -23,7 +23,7 @@ def events_activated(dj_conn, prefix):
 def _land(tmp_path, subject, day, mutate=None, changes=(), controls=(), **update):
     """A CI session with runs, its rig record carrying `changes` and
     `controls`, through the events stage."""
-    from wl_preproc.synth.recipe import RigRecordSpec
+    from wl_xpreproc.synth.recipe import RigRecordSpec
 
     from tests.schema.test_events import _populate_generated
 
@@ -33,7 +33,7 @@ def _land(tmp_path, subject, day, mutate=None, changes=(), controls=(), **update
 
 
 def _acts():
-    from wl_preproc.synth.recipe import RigChangeSpec, RigControlSpec
+    from wl_xpreproc.synth.recipe import RigChangeSpec, RigControlSpec
 
     member = {"kind": "member", "name": "J. W.", "account": "acct-1", "issuer": "https://wl.works",
               "token_id": "tok-1"}
@@ -48,8 +48,8 @@ def test_every_row_is_kept_as_written_and_timed_by_its_code(events_activated, dj
     """Section 8, part 1: every row of both files stored as written, each
     change and coded control at its code's session time, and a note, which
     strobes nothing, through the rig's clock."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.timeline import build_timeline
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.timeline import build_timeline
 
     changes, controls = _acts()
     recipe, key = _land(tmp_path, "trrec1", 1, changes=changes, controls=controls)
@@ -83,8 +83,8 @@ def test_a_value_mysqls_json_type_would_round_or_refuse_is_kept_as_written(event
     """The plan's Review Focus 2 (amendment 9): MySQL's json type rounds a
     double's seventeenth digit and refuses NaN, which wl-xcon's `json.dumps`
     writes; kept as JSON text, both read back as written."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.recipe import RigChangeSpec
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.recipe import RigChangeSpec
 
     recipe, key = _land(tmp_path, "trrec8", 8, changes=(RigChangeSpec(trial=1, was=float("nan"),
                                                                       now=0.30000000000000004),))
@@ -97,7 +97,7 @@ def test_a_count_that_disagrees_leaves_its_rows_untimed_and_names_both_counts(ev
                                                                               tmp_path):
     """A change row lost from the file: two codes, one row, so that number's
     rows stay untimed; the controls are timed as before."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def lose_a_change(session_dir):
         path = session_dir / "xcon" / "parameter_changes.jsonl"
@@ -112,7 +112,7 @@ def test_a_count_that_disagrees_leaves_its_rows_untimed_and_names_both_counts(ev
 
 
 def test_an_unreadable_line_is_named_by_file_and_line(events_activated, dj_conn, tmp_path):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def damage(session_dir):
         path = session_dir / "xcon" / "controls.jsonl"
@@ -129,7 +129,7 @@ def test_an_unreadable_line_is_named_by_file_and_line(events_activated, dj_conn,
 def test_another_animals_record_writes_no_training_records(events_activated, dj_conn, tmp_path):
     """Ask 5's rule: a `config.json` naming another subject is not this
     session's, and nothing of it is kept but its problem."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def another_animal(session_dir):
         path = session_dir / "xcon" / "config.json"
@@ -141,7 +141,7 @@ def test_another_animals_record_writes_no_training_records(events_activated, dj_
 
 
 def test_a_run_that_will_not_fit_is_a_problem_and_names_no_run(events_activated, dj_conn, tmp_path):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def far_run(session_dir):
         path = session_dir / "xcon" / "controls.jsonl"
@@ -158,7 +158,7 @@ def test_a_run_that_will_not_fit_is_a_problem_and_names_no_run(events_activated,
 
 
 def test_a_session_read_again_keeps_one_of_each_record(events_activated, dj_conn, tmp_path):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     changes, controls = _acts()
     recipe, key = _land(tmp_path, "trrec6", 6, changes=changes, controls=controls)
@@ -170,7 +170,7 @@ def test_a_session_without_training_records_fits_the_rigs_clock_from_its_runs(ev
                                                                              tmp_path):
     """Section 3.3: the fit is made on every session whose codes and rig
     record allow it; two closed runs give four instants."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     _recipe, key = _land(tmp_path, "trrec7", 7)
     assert (len(core.ParameterChange & key), len(core.RigControl & key)) == (0, 0)
@@ -185,8 +185,8 @@ def test_a_lone_surrogate_in_a_controls_text_is_kept_and_the_stage_completes(eve
     lone surrogate that utf8mb4 cannot store, failing the session's whole
     events stage on every pass. The detail's JSON text keeps it escaped, as
     exact JSON; a text column keeps its escape."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.recipe import RigControlSpec
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.recipe import RigControlSpec
 
     _recipe, key = _land(tmp_path, "trsurr1", 9, controls=(RigControlSpec(
         trial=2, kind="note", event_code=None, detail={"note": "lid \ud83d"},
@@ -200,8 +200,8 @@ def test_the_rig_is_an_actor_and_its_pause_without_a_code_is_timed_by_the_rigs_c
                                                                                     tmp_path):
     """wl-xcon's display process pauses the session itself: `by` is `{"kind": "system", "name": "display"}`.
     The row is stored with that actor, and a system pause that strobed nothing is timed through the clock fit."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.recipe import RigControlSpec
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.recipe import RigControlSpec
 
     system = {"kind": "system", "name": "display"}
     controls = (RigControlSpec(trial=2, by=system), RigControlSpec(trial=3, event_code=None, by=system),

@@ -7,7 +7,7 @@ import pytest
 
 from tests.scaling import _oracles
 from tests.scaling._bounds import TIME_RATIO_BOUND, time_ratio
-from wl_preproc.nwb.trim import BlockSet
+from wl_xpreproc.nwb.trim import BlockSet
 
 
 def _blocks(n, seed):

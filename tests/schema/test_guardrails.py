@@ -20,9 +20,9 @@ import datajoint as dj
 import numpy as np
 import pytest
 
-import wl_preproc.schema
+import wl_xpreproc.schema
 
-SOURCE_ROOT = pathlib.Path(__file__).resolve().parents[2] / "wl_preproc"
+SOURCE_ROOT = pathlib.Path(__file__).resolve().parents[2] / "wl_xpreproc"
 
 # "pipeline" is discovered below like any other schema submodule -- it still
 # needs activating, since every other module's own `.activate()` depends on
@@ -38,7 +38,7 @@ _EXCLUDED_SCHEMA_MODULES = frozenset({"pipeline"})
 
 
 def _discover_schema_modules() -> dict[str, object]:
-    """Every non-private submodule of `wl_preproc.schema`, imported and keyed
+    """Every non-private submodule of `wl_xpreproc.schema`, imported and keyed
     by name.
 
     Auto-discovered rather than hand-listed as `(core, coverage, paramset,
@@ -52,17 +52,17 @@ def _discover_schema_modules() -> dict[str, object]:
     extend a tuple here — it must be found by construction.
 
     `pkgutil.iter_modules` walks the package's own `__path__`, so a new
-    `wl_preproc/schema/<name>.py` is picked up without touching this file.
+    `wl_xpreproc/schema/<name>.py` is picked up without touching this file.
     Names starting with `_` are skipped before import — this excludes
     `_compat`, which defines no `@schema` table and only a shim function, and
     would contribute nothing even if imported, but there is no reason to pay
     for the import.
     """
     modules: dict[str, object] = {}
-    for info in pkgutil.iter_modules(wl_preproc.schema.__path__):
+    for info in pkgutil.iter_modules(wl_xpreproc.schema.__path__):
         if info.name.startswith("_"):
             continue
-        modules[info.name] = importlib.import_module(f"wl_preproc.schema.{info.name}")
+        modules[info.name] = importlib.import_module(f"wl_xpreproc.schema.{info.name}")
     return modules
 
 
@@ -107,15 +107,15 @@ def test_the_schema_module_sweep_discovers_a_module_added_after_this_file_was_wr
     being renamed or removed elsewhere.
     """
     swept_modules = {module_name for module_name, _, _ in all_tables}
-    assert "wl_preproc.schema.ingest" in swept_modules, (
-        "expected the auto-discovered sweep to include wl_preproc.schema.ingest; "
+    assert "wl_xpreproc.schema.ingest" in swept_modules, (
+        "expected the auto-discovered sweep to include wl_xpreproc.schema.ingest; "
         f"got {sorted(swept_modules)} instead — has the fixture regressed to a "
         "hardcoded module list?"
     )
 
 
 # `pipeline.activate()` binds five Element modules, not just this project's
-# own four (see `wl_preproc/schema/pipeline.py`). All five are swept below --
+# own four (see `wl_xpreproc/schema/pipeline.py`). All five are swept below --
 # not only `event`/`trial`, where the known offenders happen to live -- for
 # the same reason the sweep must not be scoped to `core, coverage, paramset,
 # request` alone: narrowing to the modules already known to be guilty is
@@ -226,7 +226,7 @@ def test_the_part_sweep_reaches_a_part_table_bound_to_an_underscore_name(dj_conn
 
 
 def test_the_delete_previews_parent_graph_matches_the_real_foreign_keys(all_tables):
-    """`wl_preproc/cli/deleting.py` hand-declares each table's parents and says
+    """`wl_xpreproc/cli/deleting.py` hand-declares each table's parents and says
     they "must be kept in sync" with the `->` lines in the schema modules. Its
     own guard compared only the *key set*, which is structurally blind to a
     wrong value — and one was already sitting there: the foreign key added to
@@ -234,14 +234,14 @@ def test_the_delete_previews_parent_graph_matches_the_real_foreign_keys(all_tabl
     still said `("Montage",)`.
 
     Called from here because the guard's parent half needs
-    `connection.dependencies`, and so cannot run in `wlpp delete`'s
+    `connection.dependencies`, and so cannot run in `wlxpp delete`'s
     no-database case (`tests/test_cli_guardrails.py` runs it as a bare
     subprocess). `all_tables` has the schemas activated, so this is the place
     where it does run, against DataJoint's own dependency graph rather than
     against a restatement of the declaration.
     """
-    from wl_preproc.cli.deleting import _assert_known_tables_are_real, _cascade_closure, _tables
-    from wl_preproc.schema import core, coverage, request
+    from wl_xpreproc.cli.deleting import _assert_known_tables_are_real, _cascade_closure, _tables
+    from wl_xpreproc.schema import core, coverage, request
 
     _assert_known_tables_are_real()
 
@@ -275,7 +275,7 @@ def all_tables_including_elements(all_tables):
     compliance for tables this project does not author is a different
     question than the one that test asks.
     """
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     tables = []
     for module_name, table_name, table in all_tables:
@@ -542,7 +542,7 @@ def _synthetic_required_secondary(table, exclude: str) -> dict:
 # untested, dead code since this file was written; Task 5 is its first live
 # exercise. `Quarantine` is deliberately NOT here: it is keyed on
 # `session_dir` alone with no foreign key at all (see
-# `wl_preproc/schema/ingest.py`'s module docstring for why), so it needs no
+# `wl_xpreproc/schema/ingest.py`'s module docstring for why), so it needs no
 # allow-list entry and is round-tripped for real below, exactly like every
 # other table without parents.
 #
@@ -691,33 +691,33 @@ def test_the_key_and_secondary_builders_agree_on_every_shared_type():
 # (e.g. `WaveformSet.Waveform`), not merely `Part`.
 _EXPECTED_EXERCISED_BLOB_ATTRIBUTES = frozenset(
     {
-        "wl_preproc.schema.ingest.Ingestion.topology",
-        "wl_preproc.schema.ingest.Quarantine.detail",
-        "wl_preproc.schema.paramset.ParamSet.params",
-        "wl_preproc.schema.request.Request.payload",
+        "wl_xpreproc.schema.ingest.Ingestion.topology",
+        "wl_xpreproc.schema.ingest.Quarantine.detail",
+        "wl_xpreproc.schema.paramset.ParamSet.params",
+        "wl_xpreproc.schema.request.Request.payload",
         # The NWB builder's inspector findings (design spec
         # `2026-09-28-nwb-builder-design.md` section 8), added 2026-09-28.
-        "wl_preproc.schema.nwb.NwbFile.inspector_findings",
+        "wl_xpreproc.schema.nwb.NwbFile.inspector_findings",
         # The file's description (design spec
         # `2026-09-29-nwb-publishing-design.md` section 2), added 2026-09-29.
-        "wl_preproc.schema.nwb.NwbFile.description",
-        "wl_preproc.schema.nwb.ActiveSet.activations",
-        "wl_preproc.schema.ephys.Unit.spike_times",
-        "wl_preproc.schema.ephys.Unit.spike_sites",
-        "wl_preproc.schema.ephys.Unit.spike_depths",
-        "wl_preproc.schema.ephys.WaveformSet.PeakWaveform.peak_electrode_waveform",
-        "wl_preproc.schema.ephys.WaveformSet.Waveform.waveform_mean",
-        "wl_preproc.schema.ephys.WaveformSet.Waveform.waveforms",
+        "wl_xpreproc.schema.nwb.NwbFile.description",
+        "wl_xpreproc.schema.nwb.ActiveSet.activations",
+        "wl_xpreproc.schema.ephys.Unit.spike_times",
+        "wl_xpreproc.schema.ephys.Unit.spike_sites",
+        "wl_xpreproc.schema.ephys.Unit.spike_depths",
+        "wl_xpreproc.schema.ephys.WaveformSet.PeakWaveform.peak_electrode_waveform",
+        "wl_xpreproc.schema.ephys.WaveformSet.Waveform.waveform_mean",
+        "wl_xpreproc.schema.ephys.WaveformSet.Waveform.waveforms",
         # Added with QualityMetrics.Channel, which closes parent spec section
         # 6.6's per-channel gap. Pinned here in the same commit that declares
         # it: a new array attribute that does not join this set is exactly the
         # silent hole this set exists to close.
-        "wl_preproc.schema.ephys.QualityMetrics.Channel.spectral_profile",
+        "wl_xpreproc.schema.ephys.QualityMetrics.Channel.spectral_profile",
         # How a session's display calibration made its cone colours light, as
         # wl-xcon's `config.json` gives it (design spec
         # `2026-10-14-session-kind-and-warnings-design.md` section 3), added
         # 2026-10-14 with the table that declares it.
-        "wl_preproc.schema.core.SessionRecord.calibration_cones",
+        "wl_xpreproc.schema.core.SessionRecord.calibration_cones",
     }
 )
 
@@ -802,7 +802,7 @@ def test_every_blob_attribute_round_trips_an_array(all_tables, dj_conn):
     # 2026-09-29, design spec `2026-09-29-nwb-publishing-design.md`). Removed
     # once round-tripped; the synthetic activation it hangs from stays, and
     # the NWB readiness gate keeps it out of the build stage.
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     for table, key in inserted:
         if table is nwb_schema.ActiveSet or table is nwb_schema.NwbFile:
@@ -824,7 +824,7 @@ def test_every_blob_attribute_round_trips_an_array(all_tables, dj_conn):
 
 def test_no_bare_delete_call_anywhere_in_the_source():
     """Section 10: cascading deletes reach further than expected, so no bare
-    .delete() exists in this codebase. wlpp delete prints the cascade and
+    .delete() exists in this codebase. wlxpp delete prints the cascade and
     defaults to a dry run instead."""
     offenders = []
     for path in SOURCE_ROOT.rglob("*.py"):
@@ -954,7 +954,7 @@ def test_no_code_path_writes_activation_supersedes():
 # The one function allowed to write `Activation.supersedes`, since the
 # canonical lifecycle (design spec `2026-09-30-canonical-lifecycle-design.md`
 # section 3). Until then the rule allowed no writer at all.
-_SUPERSEDES_WRITER = ("wl_preproc/schema/request.py", "submit_replacement")
+_SUPERSEDES_WRITER = ("wl_xpreproc/schema/request.py", "submit_replacement")
 
 
 def _supersedes_writes(rel: str, text: str) -> list[tuple[int, str]]:
@@ -996,18 +996,18 @@ def test_the_supersedes_rule_allows_exactly_one_function():
     another module, is still caught."""
     writer = "def submit_replacement(x):\n    row = {'supersedes': x}\n"
     other = "def submit(x):\n    row = {'supersedes': x}\n"
-    assert _supersedes_writes("wl_preproc/schema/request.py", writer) == []
-    assert _supersedes_writes("wl_preproc/schema/request.py", other) == [(2, "row = {'supersedes': x}")]
-    assert _supersedes_writes("wl_preproc/nwb/build.py", writer) == [(2, "row = {'supersedes': x}")]
+    assert _supersedes_writes("wl_xpreproc/schema/request.py", writer) == []
+    assert _supersedes_writes("wl_xpreproc/schema/request.py", other) == [(2, "row = {'supersedes': x}")]
+    assert _supersedes_writes("wl_xpreproc/nwb/build.py", writer) == [(2, "row = {'supersedes': x}")]
     after = writer + "\n\ndef later(x):\n    row['supersedes'] = x\n"
-    assert _supersedes_writes("wl_preproc/schema/request.py", after) == [(6, "row['supersedes'] = x")]
+    assert _supersedes_writes("wl_xpreproc/schema/request.py", after) == [(6, "row['supersedes'] = x")]
     # The 2b final review's M1: the function is its own lines, not every
     # line until the next `def` -- module-level code and an `async def`
     # after it are caught.
     module_level = writer + "\n\n_DEFAULT = {'supersedes': 1}\n"
-    assert _supersedes_writes("wl_preproc/schema/request.py", module_level) == [(5, "_DEFAULT = {'supersedes': 1}")]
+    assert _supersedes_writes("wl_xpreproc/schema/request.py", module_level) == [(5, "_DEFAULT = {'supersedes': 1}")]
     async_after = writer + "\n\nasync def later(x):\n    row['supersedes'] = x\n"
-    assert _supersedes_writes("wl_preproc/schema/request.py", async_after) == [(6, "row['supersedes'] = x")]
+    assert _supersedes_writes("wl_xpreproc/schema/request.py", async_after) == [(6, "row['supersedes'] = x")]
 
 
 def test_every_table_documents_its_key_in_schema(all_tables):
@@ -1020,7 +1020,7 @@ def test_every_table_documents_its_key_in_schema(all_tables):
     1. It asserted only that the comment block started with `#` -- never that
        it actually named the key via a `Key: (...)` line, which is the
        specific convention section 10 requires and which every table in this
-       schema already follows by hand (see e.g. `wl_preproc/schema/ephys.py`).
+       schema already follows by hand (see e.g. `wl_xpreproc/schema/ephys.py`).
        A docstring comment that never mentioned the key at all passed this
        test exactly as well as a fully compliant one.
     2. It swept only the flat `all_tables` fixture (`dir(module)`), which

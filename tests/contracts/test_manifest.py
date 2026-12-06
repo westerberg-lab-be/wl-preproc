@@ -3,7 +3,7 @@ import datetime
 import pytest
 from pydantic import ValidationError
 
-from wl_preproc.contracts.manifest import SessionManifest, StartedAtSource
+from wl_xpreproc.contracts.manifest import SessionManifest, StartedAtSource
 
 VALID = """
 schema_version: 1

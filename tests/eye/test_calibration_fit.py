@@ -11,7 +11,7 @@ re-measured at the scale it is cited at.
 import numpy as np
 import pytest
 
-from wl_preproc.eye.calibration import (
+from wl_xpreproc.eye.calibration import (
     MIN_CONDITIONING,
     CalibrationMap,
     CalibrationModel,

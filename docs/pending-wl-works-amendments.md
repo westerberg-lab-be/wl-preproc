@@ -114,7 +114,7 @@ and §11). **Shipped at that merge**, not before.
 
 **Added by part 2, the bridges (2026-12-01).** Opened with
 [`specs/2026-12-01-syncbox-bridges-design.md`](superpowers/specs/2026-12-01-syncbox-bridges-design.md).
-**Shipped at that merge**, not before. **Nothing is asked of wl-works' schemas.** `wlpp schemas export --out
+**Shipped at that merge**, not before. **Nothing is asked of wl-works' schemas.** `wlxpp schemas export --out
 docs/schemas` gives no diff, so no schema file changed.
 
 **The listing's fields are unchanged.** What changes is the value a session can hold. A session whose sync box
@@ -123,7 +123,7 @@ task PC, and the box's downtime is filled from the NI where the NI covers it, so
 C. A session whose box was down through a run, with no fill, is still D.
 
 **The NWB file's timing notes gain lines, only where the box restarted.** A file with no restart gains nothing. The
-lines are the text the code builds (`wl_preproc/nwb/timebase.py::bridge_notes`).
+lines are the text the code builds (`wl_xpreproc/nwb/timebase.py::bridge_notes`).
 - **One line per later clock,** in clock order. A clock a bridge placed:
   - "the sync box restarted: its clock from `<file>` is placed on session time by `<source>` over `<n>` pairs, to
     `<x>` ms RMS and `<y>` ms at most".
@@ -272,7 +272,7 @@ before. The prose is in `docs/ops/lab-host-protocol.md` (`PUT /positions`, *Reop
 - **A file of a retired montage is kept, readable and marked; nothing is deleted** (the requester's choice, spec 2):
   an invalid one is not discarded when its details arrive. The cursor carries the mark as a `superseded` change,
   also for a file already superseded by a replacement (D13).
-- **An activation of a retired montage is never built**, whether or not it had a file; `wlpp nwb build` refuses
+- **An activation of a retired montage is never built**, whether or not it had a file; `wlxpp nwb build` refuses
   it. The new montages' canonicals are fired by wl.works, as any canonical is.
 - **A canonical's description names no group by id any more** (D14). Where a shared group touches its montage, it
   ends with one fixed sentence: *Electrodes it shares with other montages at one position are also sorted across
@@ -488,7 +488,7 @@ unchanged.
   imprecise case, the manifest's `started_at` (what `session_datetime` is), taken when no other source falls
   within 60 s of it. Both are null until the daemon stores them, and they are fixed then: the NWB file holds
   the same value for every file built since. This is what lets a person's move time of day be placed between
-  runs. `wlpp nwb build` no longer takes `--nidq-timezone`; the re-time route is in `docs/ops/lab-host-protocol.md`.
+  runs. `wlxpp nwb build` no longer takes `--nidq-timezone`; the re-time route is in `docs/ops/lab-host-protocol.md`.
 - **`training_records.system_pauses`** (integer, default 0): the rig's own pauses, sent when its display process
   died. **`training_records.pauses` now counts a person's pauses only** (a pause row with no actor still counts as
   a person's). A copy that summed or compared `pauses` over time sees it fall for a session with a rig pause.
@@ -570,7 +570,7 @@ last run, SpikeGLX's NI keeps the time. **Shipped at 3b-1's merge**, not before.
   column texts `worst_residual`, `fitted_rate`, `residual_rms` and `first_sample` each now say what they hold for
   the eye tracker placed by its copy, and `time_source`'s text gains `analog`. The description's `notes` say how
   the eye was placed: the NI channel, the eye signal, the lag, and whether it was measured. The daily report
-  (`wlpp report`) gains the section "Eye placed by its analog copy (24 h)", naming each copy refused, each
+  (`wlxpp report`) gains the section "Eye placed by its analog copy (24 h)", naming each copy refused, each
   measured lag more than one frame from the rig's previous one, each copy whose measured lag fails its checks
   (out of bounds, or more than a frame from the barcodes), which makes the session D, and each absent copy whose
   channel search the two files' clocks did not aim. Nothing in the listing's or the description's
@@ -715,7 +715,7 @@ the requester's decisions of 2026-10-05.
   datasets; every other checksum stays as built. A manifest that froze the file's checksums (your
   Plan 24 §3.3) sees a correction there, and only there.
 - **What to amend on your side:** §7's *"A file already published keeps the details it was built
-  with, and the only fix wl.works can ask wl-preproc for today is a full replacement"* is no longer
+  with, and the only fix wl.works can ask wl-xpreproc for today is a full replacement"* is no longer
   true once this merges; the animal's *"N files built with earlier details"* falls to zero within a
   pass of the request that carries the correction. Nothing new is asked of you.
 
@@ -817,8 +817,8 @@ approved by the requester), and wl.works told the same day. **Ask 1 is BUILT** (
 
 # OPEN — wl.works fires the canonical NWB, and regenerates it by naming what it replaces
 
-*Acknowledged by wl.works on 2026-09-30, read on its local `main` at `862f3af9`, which was not yet pushed. It is queued in its `docs/superpowers/brainstorm-queue.md` as "wl-preproc's three NWB-export asks", its next session's brainstorm, and the requester confirmed the asks as theirs.*
-*Its `docs/ops/waiting-on.md` now says that wl.works fires the canonical and wl-preproc generates it.*
+*Acknowledged by wl.works on 2026-09-30, read on its local `main` at `862f3af9`, which was not yet pushed. It is queued in its `docs/superpowers/brainstorm-queue.md` as "wl-xpreproc's three NWB-export asks", its next session's brainstorm, and the requester confirmed the asks as theirs.*
+*Its `docs/ops/waiting-on.md` now says that wl.works fires the canonical and wl-xpreproc generates it.*
 
 **Opened 2026-09-30** with the canonical lifecycle
 ([`specs/2026-09-30-canonical-lifecycle-design.md`](superpowers/specs/2026-09-30-canonical-lifecycle-design.md)),
@@ -860,15 +860,15 @@ it must not guess a montage (parent spec §8.3, "no insertion record → no cano
    disagreement for a person.
 4. **Read `superseded_by`** in `GET /nwb`, alongside wl.works' own `supersedesId` and
    `supersededAt` (Plan 24 §10.4).
-5. **Change `docs/ops/waiting-on.md`,** which says "wl-preproc generates the canonical session
-   NWB automatically some hours after the data lands". wl.works now fires it; wl-preproc still
+5. **Change `docs/ops/waiting-on.md`,** which says "wl-xpreproc generates the canonical session
+   NWB automatically some hours after the data lands". wl.works now fires it; wl-xpreproc still
    generates the file.
 
 ---
 
 # OPEN — NWB files: find them, select them by what they hold, and say which are active
 
-*Acknowledged by wl.works on 2026-09-30, read on its local `main` at `862f3af9`, which was not yet pushed. It is queued in its `docs/superpowers/brainstorm-queue.md` as "wl-preproc's three NWB-export asks", its next session's brainstorm, and the requester confirmed the asks as theirs.*
+*Acknowledged by wl.works on 2026-09-30, read on its local `main` at `862f3af9`, which was not yet pushed. It is queued in its `docs/superpowers/brainstorm-queue.md` as "wl-xpreproc's three NWB-export asks", its next session's brainstorm, and the requester confirmed the asks as theirs.*
 
 **Opened 2026-09-29** with NWB publishing
 ([`specs/2026-09-29-nwb-publishing-design.md`](superpowers/specs/2026-09-29-nwb-publishing-design.md)),
@@ -918,12 +918,12 @@ every connection, as always ([`docs/ops/lab-host-protocol.md`](ops/lab-host-prot
 
 # OPEN — the activation-request payload gains the subject's details
 
-*Acknowledged by wl.works on 2026-09-30, read on its local `main` at `862f3af9`, which was not yet pushed. It is queued in its `docs/superpowers/brainstorm-queue.md` as "wl-preproc's three NWB-export asks", its next session's brainstorm, and the requester confirmed the asks as theirs.*
+*Acknowledged by wl.works on 2026-09-30, read on its local `main` at `862f3af9`, which was not yet pushed. It is queued in its `docs/superpowers/brainstorm-queue.md` as "wl-xpreproc's three NWB-export asks", its next session's brainstorm, and the requester confirmed the asks as theirs.*
 
 **Opened 2026-09-28** with the NWB builder
 ([`specs/2026-09-28-nwb-builder-design.md`](superpowers/specs/2026-09-28-nwb-builder-design.md)
 §9), the requester's decision: every NWB file names its subject's species, sex and date of
-birth, and **wl.works' `animal` record is the authority for all three.** wl-preproc lands only a
+birth, and **wl.works' `animal` record is the authority for all three.** wl-xpreproc lands only a
 stub (`ingest/landing.py`: sex unknown, a 1900-01-01 placeholder birth date), and cannot fetch
 the rest, for §11.2's reason: everything it needs from the ELN arrives with the request.
 
@@ -943,7 +943,7 @@ latest request wins.
 age nor date of birth as CRITICAL (measured 2026-09-28), and a file with a critical finding is
 not published. **Until wl.works sends `date_of_birth`, no NWB file is publishable.**
 
-**Still open on their side:** their caller must send the field, and row 18b's fake wl-preproc
+**Still open on their side:** their caller must send the field, and row 18b's fake wl-xpreproc
 must accept it.
 
 ---
@@ -980,7 +980,7 @@ same serial) cannot be joined. The request does not say which montage each inser
 this host notes the case in the file rather than guessing. If the case is real, each entry needs
 its montage.
 
-**Still open on their side:** their caller must send both keys, and row 18b's fake wl-preproc
+**Still open on their side:** their caller must send both keys, and row 18b's fake wl-xpreproc
 must accept them.
 
 ---
@@ -1002,10 +1002,10 @@ uniqueness index on the montage — it currently keys on `(animal_session_id) WH
 movement and no bank change", that pending amendment's own definition moves with it.**
 
 **Applying either alone leaves the two repositories disagreeing about what a montage is**, which is
-worse than applying neither: the index would enforce a grain wl-preproc no longer uses.
+worse than applying neither: the index would enforce a grain wl-xpreproc no longer uses.
 
 **Not applied here, deliberately.** §14 item 10 is wl.works' own open item, authored on their side.
-wl-preproc has ruled its half; whether wl.works accepts the widening is theirs to answer — the same
+wl-xpreproc has ruled its half; whether wl.works accepts the widening is theirs to answer — the same
 narrowing-rather-than-closing that item 9 below settled on, and for the same reason.
 
 ---
@@ -1016,13 +1016,13 @@ narrowing-rather-than-closing that item 9 below settled on, and for the same rea
 the probe serials and insertions it already carries, so that `ProbeInsertion` can record which
 trajectory a penetration ran — closing electrode → trajectory → CT/MR coregistration.
 
-**wl-preproc cannot fetch it instead.** §11.2: *"the app binds only to the WireGuard interface and
+**wl-xpreproc cannot fetch it instead.** §11.2: *"the app binds only to the WireGuard interface and
 we are on the lab LAN with no route in. So everything this machine needs from the ELN must arrive
 with the request."*
 
 **Two consumers, which is why this is an amendment and not an implementation detail.** §11.2 makes
 the protocol document a pre-January frozen interface, and wl.works' **18b contract tests run against
-a fake `wl-preproc`** — so the payload shape is load-bearing on their side before either machine
+a fake `wl-xpreproc`** — so the payload shape is load-bearing on their side before either machine
 exists.
 
 **Depends on** `wl-works` `docs/superpowers/specs/2026-08-22-trajectory-identity-design.md`
@@ -1051,20 +1051,20 @@ in place, with the reversal recorded.
 
 **This narrows their §9 item 1 rather than closing it.** Their open question is which stance
 `item_insertion.trajectoryId` points at, and it warns against *"a null that means three things"*.
-That discrimination is still theirs to make; what is settled is only that **wl-preproc will never
+That discrimination is still theirs to make; what is settled is only that **wl-xpreproc will never
 attempt it** — this host records what arrived and infers nothing from an absence. A missing
 `trajectory_id` is explicitly **not** a quarantine condition: §8.3's *"no insertion record → no
 canonical"* is about a missing insertion, which hides a probe move; an insertion naming no
 trajectory hides nothing.
 
 **Still open on their side**, and unchanged by the above: their caller must actually send the
-field, and row 18b's fake wl-preproc must carry it.
+field, and row 18b's fake wl-xpreproc must carry it.
 
 ---
 
 # CLOSED — item 9, the block and montage precondition
 
-**Applied 2026-08-15** on `wl-works` `main` at `156fb6f`, "docs: wl-preproc has ruled its half
+**Applied 2026-08-15** on `wl-works` `main` at `156fb6f`, "docs: wl-xpreproc has ruled its half
 of the block-authorship question". Committed locally and **not pushed** — that repository's
 remote belongs to another worker, who handles its publication.
 
@@ -1076,7 +1076,7 @@ neither. Both edits are pure appends — 35 insertions, zero deletions — and t
 `waiting-on.md` was recounted from the source list at 36 before and 36 after, confirming no
 count moved and no recount was owed elsewhere.
 
-**The item was narrowed, not closed, and that was deliberate.** wl-preproc ruled its own half;
+**The item was narrowed, not closed, and that was deliberate.** wl-xpreproc ruled its own half;
 whether wl.works accepts the split is theirs to answer, and the entry says so with its owner
 unchanged. Closing an item on their behalf would have been the same unilateral move that made
 this amendment necessary in the first place.
@@ -1098,20 +1098,20 @@ another worker. Writing into a dirty feature-branch tree is what
 
 Two documents describe one gap from opposite ends, and neither owns closing it.
 
-- **wl-preproc §8.3.1** (2026-08-13) ruled that this pipeline never writes block rows, decodes
+- **wl-xpreproc §8.3.1** (2026-08-13) ruled that this pipeline never writes block rows, decodes
   boundaries, cross-validates against `animal_session_block`, and **quarantines when rows are
   absent**. §13 recorded item 9 as *Closed*.
 - **wl-works Plan 11 §3.2** still reads *"neither taken… Owner: whoever plans 11a"*, and warns
   from its own side: *"If nobody has created the block rows by then, it has nothing to select
   over."*
 
-Because wl-preproc will not author these rows and **cannot open a connection to wl.works to
+Because wl-xpreproc will not author these rows and **cannot open a connection to wl.works to
 fetch them** (Plan 18 §4.1, Plan 20 §4.1, Plan 10 §11 — pull-only, confirmed from both sides),
 they became a blocking precondition for every automatic activation. Nothing commits wl.works
 to producing them, or says by when.
 
 **The same applies to montage boundaries.** §8.3 refused to guess them for the same reason, so
-`item_insertion` carries an identical precondition. wl-preproc's `Activation` table has a hard
+`item_insertion` carries an identical precondition. wl-xpreproc's `Activation` table has a hard
 foreign key to `Montage`, so with no montage row `submit()` cannot be called at all.
 
 ## The proposed resolution, which wl-works' own text already points at
@@ -1124,21 +1124,21 @@ plainly and leaves open:
 > block boundary decoded from a strobe is a **measurement**, not an authorship claim — closer
 > to row 27's transcription of `log_cmd.txt` and row 29's transcription of a `.spectrashop`
 > header than to a person writing a notebook entry. **Whether it lands in this table or in one
-> wl-preproc owns is the actual question**, and it belongs to whoever plans 11a or 20b.
+> wl-xpreproc owns is the actual question**, and it belongs to whoever plans 11a or 20b.
 
-**wl-preproc already owns that table.** `wl_preproc/schema/core.py` declares `Block` with
+**wl-xpreproc already owns that table.** `wl_xpreproc/schema/core.py` declares `Block` with
 `works_block_id=null : varchar(64)` — a nullable pointer at the authored record — and `Montage`
 alongside it. So the resolution needs no new structure on either side:
 
 | Concern | Owner | Table |
 |---|---|---|
-| The **measurement** — boundaries decoded from the event stream | wl-preproc | `core.Block`, `core.Montage` |
+| The **measurement** — boundaries decoded from the event stream | wl-xpreproc | `core.Block`, `core.Montage` |
 | The **authored record** — `label`, `position`, `createdBy`, task and template links | wl.works | `animal_session_block`, `item_insertion` |
-| The **link**, asserted when a human authors the row | wl.works asserts, wl-preproc records | `core.Block.works_block_id` |
+| The **link**, asserted when a human authors the row | wl.works asserts, wl-xpreproc records | `core.Block.works_block_id` |
 
 This satisfies Plan 14 §3.3 exactly as rows 27 and 29 already do — an actor-less job writes its
 own table and never an authored record — and it removes the precondition, because the canonical
-activation selects over wl-preproc's measured blocks rather than waiting on a human. Absence of
+activation selects over wl-xpreproc's measured blocks rather than waiting on a human. Absence of
 the wl.works row stops being a quarantine and becomes an unlinked block, reported and harmless.
 
 ## The amendments to make
@@ -1148,7 +1148,7 @@ form; nothing is rewritten.
 
 1. **Plan 11 §3.2** (anchor: the block ending *"**Owner: whoever plans 11a**, since these rows
    are 11a's and the canonical trigger cannot be built until it is answered."*) — append a dated
-   block recording that wl-preproc has ruled its own half, that it owns `core.Block` and
+   block recording that wl-xpreproc has ruled its own half, that it owns `core.Block` and
    `core.Montage` as measurement tables with `works_block_id` as the link, and that the third
    option this section itself left open is the one taken. The canonical trigger is therefore no
    longer gated on 11a.

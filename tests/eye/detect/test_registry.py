@@ -2,8 +2,8 @@ from dataclasses import dataclass
 
 import pytest
 
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.registry import DETECTORS, DetectorNotRegistered, get_detector
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.registry import DETECTORS, DetectorNotRegistered, get_detector
 
 
 def test_engbert_kliegl_is_registered_and_declares_its_vocabulary():
@@ -23,7 +23,7 @@ def test_an_unregistered_name_is_refused_by_name():
 def test_uneye_is_registered_and_declares_saccade_alone():
     """It does not split saccades from microsaccades (design spec
     `2026-10-06-uneye-design.md` section 3), and its defaults are its own."""
-    from wl_preproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, detect_uneye
+    from wl_xpreproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, detect_uneye
 
     detector = get_detector("uneye")
     assert (detector.vocabulary, detector.run, detector.defaults) == (
@@ -38,13 +38,13 @@ def test_the_registry_imports_without_torch():
     import subprocess
     import sys
 
-    code = "import sys, wl_preproc.eye.detect.registry; print('torch' in sys.modules)"
+    code = "import sys, wl_xpreproc.eye.detect.registry; print('torch' in sys.modules)"
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert result.stdout.strip() == "False"
 
 
 def test_only_uneye_can_be_unavailable_on_a_host():
-    """What `wlpp daemon` and `wlpp doctor` check (the U'n'Eye review's minor
+    """What `wlxpp daemon` and `wlxpp doctor` check (the U'n'Eye review's minor
     3): U'n'Eye needs its `uneye` extra; the six detectors reimplemented here
     need nothing beyond the core install."""
     assert {name for name, detector in DETECTORS.items() if detector.unavailable} == {"uneye"}
@@ -56,10 +56,10 @@ def test_an_unavailable_detector_is_named_with_why_and_the_fix(monkeypatch):
     import fail, as a missing torch would."""
     import sys
 
-    from wl_preproc.eye.detect import registry
+    from wl_xpreproc.eye.detect import registry
 
     assert registry.unavailable_detectors() == {}
-    monkeypatch.setitem(sys.modules, "wl_preproc.eye.vendor.uneye.classifier", None)
+    monkeypatch.setitem(sys.modules, "wl_xpreproc.eye.vendor.uneye.classifier", None)
     unavailable = registry.unavailable_detectors()
     assert list(unavailable) == ["uneye"]
     assert "ModuleNotFoundError" in unavailable["uneye"]
@@ -84,9 +84,9 @@ def test_bmd_leaves_torch_the_only_openmp_runtime():
 
     code = """
 import numba, numpy as np
-import wl_preproc.eye.detect.bmd
+import wl_xpreproc.eye.detect.bmd
 from tests.eye.detect._uneye_traces import FS_HZ, all_usable, planted
-from wl_preproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, detect_uneye
+from wl_xpreproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, detect_uneye
 
 @numba.njit(parallel=True)
 def roots(x):
@@ -119,7 +119,7 @@ def test_bmd_keeps_numba_off_openmp_when_its_environment_changes():
 
     code = """
 import os, numba, numpy as np
-import wl_preproc.eye.detect.bmd
+import wl_xpreproc.eye.detect.bmd
 os.environ["NUMBA_WARNINGS"] = "0"
 
 @numba.njit(parallel=True)
@@ -167,7 +167,7 @@ def _fake_detector(name, vocabulary, intervals):
     global registry is this subsystem's completeness claim
     (`register_default_paramsets`' set equality against it), and a test that
     mutated it would break that claim for whatever ran next in the session."""
-    from wl_preproc.eye.detect.registry import Detector
+    from wl_xpreproc.eye.detect.registry import Detector
 
     return Detector(
         name=name,
@@ -193,8 +193,8 @@ def test_a_detector_emitting_an_undeclared_label_is_rejected():
     that keeps each of them honest about what it emits. (Until 2026-10-06
     this said "six unwritten detectors"; all seven are written now.)
     """
-    from wl_preproc.eye.detect.labels import Run
-    from wl_preproc.eye.detect.registry import UndeclaredLabel
+    from wl_xpreproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.registry import UndeclaredLabel
 
     liar = _fake_detector(
         "liar",
@@ -222,7 +222,7 @@ def test_a_conforming_detectors_intervals_pass_through_unchanged():
     until then this test passed `None` for every input."""
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.labels import Run
 
     intervals = [Run(0, 10, Label.SACCADE), Run(20, 30, Label.MICROSACCADE)]
     honest = _fake_detector("honest", {Label.SACCADE, Label.MICROSACCADE}, intervals)
@@ -237,8 +237,8 @@ def test_the_registered_detector_runs_through_detect_and_conforms():
     check is exercised by fixtures alone."""
     import numpy as np
 
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     rng = np.random.default_rng(3)
     gaze = rng.normal(0.0, 0.01, (2000, 2))
@@ -268,8 +268,8 @@ def test_a_detector_receives_the_sampling_rate():
     for one set of parameters."""
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.registry import Detector
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.registry import Detector
 
     seen = {}
 
@@ -290,9 +290,9 @@ def test_a_detector_receives_the_sampling_rate():
 
 
 def test_nystrom_holmqvist_is_registered_with_its_vocabulary_and_defaults():
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.nystrom_holmqvist import NystromHolmqvistParams
-    from wl_preproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.nystrom_holmqvist import NystromHolmqvistParams
+    from wl_xpreproc.eye.detect.registry import get_detector
 
     detector = get_detector("nystrom_holmqvist")
 
@@ -303,9 +303,9 @@ def test_nystrom_holmqvist_is_registered_with_its_vocabulary_and_defaults():
 
 
 def test_remodnav_is_registered_with_its_vocabulary_and_defaults():
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, RemodnavParams
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, RemodnavParams
 
     detector = get_detector("remodnav")
 
@@ -315,9 +315,9 @@ def test_remodnav_is_registered_with_its_vocabulary_and_defaults():
 
 
 def test_nslr_is_registered_with_its_vocabulary_and_defaults():
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.nslr import DEFAULT_NSLR_PARAMS, NslrParams
-    from wl_preproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.nslr import DEFAULT_NSLR_PARAMS, NslrParams
+    from wl_xpreproc.eye.detect.registry import get_detector
 
     detector = get_detector("nslr")
 
@@ -327,9 +327,9 @@ def test_nslr_is_registered_with_its_vocabulary_and_defaults():
 
 
 def test_bmd_is_registered_with_its_vocabulary_defaults_and_take_off_rule():
-    from wl_preproc.eye.detect.bmd import DEFAULT_BMD_PARAMS, BmdParams
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS, get_detector
+    from wl_xpreproc.eye.detect.bmd import DEFAULT_BMD_PARAMS, BmdParams
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS, get_detector
 
     detector = get_detector("bmd")
 
@@ -346,8 +346,8 @@ def test_bmd_declares_its_saccades_are_engbert_kliegls_and_its_gate_runs_at_ek_d
     Engbert-Kliegl stored a saccade, because BMD's are copies of those. That
     is exact only while BMD's gate runs Engbert-Kliegl at the settings
     Engbert-Kliegl is registered with, so this pins both."""
-    from wl_preproc.eye.detect.engbert_kliegl import EngbertKlieglParams
-    from wl_preproc.eye.detect.registry import DETECTORS, get_detector
+    from wl_xpreproc.eye.detect.engbert_kliegl import EngbertKlieglParams
+    from wl_xpreproc.eye.detect.registry import DETECTORS, get_detector
 
     bmd = get_detector("bmd")
     assert bmd.copies_saccades_from == "engbert_kliegl"
@@ -372,8 +372,8 @@ def test_a_run_is_trimmed_at_withheld_ends_and_dropped_across_a_withheld_stretch
     edges walked into blinks: 10% (left) and 19% (right) of its saccades."""
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.registry import Detector
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.registry import Detector
 
     n = 60
     usable = np.ones(n, dtype=bool)
@@ -411,8 +411,8 @@ def test_a_glissade_goes_with_its_saccade_when_the_guard_drops_or_cuts_its_end()
     reference recording without their saccade."""
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.registry import Detector
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.registry import Detector
 
     n = 80
     usable = np.ones(n, dtype=bool)
@@ -447,7 +447,7 @@ def test_a_detectors_own_params_mean_per_axis():
     """Amendment 3: absent the key, a paramset means per-axis, so every
     detector that declares `geometry` defaults to it; the registered default
     paramset writes true angle last."""
-    from wl_preproc.eye.detect.geometry import PER_AXIS
+    from wl_xpreproc.eye.detect.geometry import PER_AXIS
 
     declared = {name: detector.defaults.geometry for name, detector in DETECTORS.items()
                 if hasattr(detector.defaults, "geometry")}
@@ -473,8 +473,8 @@ def test_a_run_may_span_lost_samples_and_its_measured_samples_make_it():
       reach its detector's minimum; one holding none is untouched."""
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import Run
-    from wl_preproc.eye.detect.registry import Detector
+    from wl_xpreproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.registry import Detector
 
     n = 60
     available = np.full(n, None, dtype=object)

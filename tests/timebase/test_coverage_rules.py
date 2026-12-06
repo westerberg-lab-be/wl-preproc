@@ -13,7 +13,7 @@ a block from a sort. So `partial` is a first-class state, never collapsed into
 
 import pytest
 
-from wl_preproc.timebase.coverage import classify_coverage
+from wl_xpreproc.timebase.coverage import classify_coverage
 
 
 @pytest.mark.parametrize(
@@ -89,9 +89,9 @@ def test_run_coverage_populates_a_row_for_every_run_and_system(dj_conn, prefix, 
     `2026-10-01-session-listing-and-run-requests-design.md` section 5)."""
     import datetime
 
-    from wl_preproc.schema import core, coverage, ingest, pipeline, timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import core, coverage, ingest, pipeline, timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     coverage.activate(prefix=prefix)
     timebase.activate(prefix=prefix)

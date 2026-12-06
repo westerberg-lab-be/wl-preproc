@@ -8,7 +8,7 @@ import datetime
 import pytest
 from pydantic import ValidationError
 
-from wl_preproc.contracts.done import (
+from wl_xpreproc.contracts.done import (
     DONE_SCHEMA_VERSION,
     DoneMarker,
     FileEntry,

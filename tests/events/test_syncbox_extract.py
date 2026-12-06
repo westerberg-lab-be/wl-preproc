@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from wl_preproc.events import extract
+from wl_xpreproc.events import extract
 
 
 def test_syncbox_words_come_back_in_order_with_their_ticks(tmp_path):

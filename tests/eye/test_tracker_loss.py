@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from wl_preproc.eye.ohdpi import read_tracker_loss, tracker_loss
+from wl_xpreproc.eye.ohdpi import read_tracker_loss, tracker_loss
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "ohdpi" / "OpenIris-sample.txt"
 

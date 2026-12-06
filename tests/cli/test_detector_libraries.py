@@ -14,9 +14,9 @@ _REPORT = {"populated": 0, "stale_jobs_reaped": 0, "freed_skipped": 0, "archived
 
 
 def test_the_daemon_refuses_a_pass_while_a_detectors_libraries_are_missing(monkeypatch, capsys):
-    from wl_preproc import daemon
-    from wl_preproc.cli.main import main
-    from wl_preproc.eye.detect import registry
+    from wl_xpreproc import daemon
+    from wl_xpreproc.cli.main import main
+    from wl_xpreproc.eye.detect import registry
 
     passes = []
     monkeypatch.setattr(daemon, "run_once", lambda **kwargs: passes.append(kwargs) or _REPORT)
@@ -28,9 +28,9 @@ def test_the_daemon_refuses_a_pass_while_a_detectors_libraries_are_missing(monke
 
 
 def test_the_daemon_runs_its_pass_when_nothing_is_missing(monkeypatch, capsys):
-    from wl_preproc import daemon
-    from wl_preproc.cli.main import main
-    from wl_preproc.eye.detect import registry
+    from wl_xpreproc import daemon
+    from wl_xpreproc.cli.main import main
+    from wl_xpreproc.eye.detect import registry
 
     passes = []
     monkeypatch.setattr(daemon, "run_once", lambda **kwargs: passes.append(kwargs) or _REPORT)
@@ -51,7 +51,7 @@ def offline(monkeypatch):
     did not."""
     import datajoint
 
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     answered: list[str] = []
     monkeypatch.setattr(datajoint, "conn",
@@ -65,8 +65,8 @@ def _offline_lines(out: str) -> bool:
 
 
 def test_doctor_fails_the_detector_libraries_check_while_one_is_missing(monkeypatch, capsys, offline):
-    from wl_preproc.cli.doctor import run_checks
-    from wl_preproc.eye.detect import registry
+    from wl_xpreproc.cli.doctor import run_checks
+    from wl_xpreproc.eye.detect import registry
 
     monkeypatch.setattr(registry, "unavailable_detectors", lambda: {"uneye": _WHY})
     assert "detector libraries" in run_checks()
@@ -77,8 +77,8 @@ def test_doctor_fails_the_detector_libraries_check_while_one_is_missing(monkeypa
 
 
 def test_doctor_passes_the_detector_libraries_check_when_all_are_present(monkeypatch, capsys, offline):
-    from wl_preproc.cli.doctor import run_checks
-    from wl_preproc.eye.detect import registry
+    from wl_xpreproc.cli.doctor import run_checks
+    from wl_xpreproc.eye.detect import registry
 
     monkeypatch.setattr(registry, "unavailable_detectors", lambda: {})
     assert "detector libraries" not in run_checks()
@@ -90,8 +90,8 @@ def test_doctor_passes_the_detector_libraries_check_when_all_are_present(monkeyp
 
 def test_doctor_reports_a_check_that_cannot_run_rather_than_raising(monkeypatch, capsys, offline):
     """As its database and stale-jobs checks do."""
-    from wl_preproc.cli.doctor import run_checks
-    from wl_preproc.eye.detect import registry
+    from wl_xpreproc.cli.doctor import run_checks
+    from wl_xpreproc.eye.detect import registry
 
     def broken():
         raise RuntimeError("the registry would not load")

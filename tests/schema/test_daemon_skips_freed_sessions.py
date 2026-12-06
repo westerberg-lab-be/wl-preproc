@@ -19,7 +19,7 @@ import pytest
 
 
 def _session_row(prefix, subject):
-    from wl_preproc.schema import archive, pipeline
+    from wl_xpreproc.schema import archive, pipeline
 
     archive.activate(prefix=prefix)
     pipeline.lab.Lab.insert1(
@@ -41,7 +41,7 @@ def _session_row(prefix, subject):
 
 
 def _freed(key, hour, prefix):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     archive.activate(prefix=prefix)
     archive.ScratchReclamation.insert1(
@@ -50,7 +50,7 @@ def _freed(key, hour, prefix):
 
 
 def _restored(key, hour, prefix):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     archive.activate(prefix=prefix)
     archive.ScratchRehydration.insert1(
@@ -59,7 +59,7 @@ def _restored(key, hour, prefix):
 
 
 def _is_freed(key, prefix):
-    from wl_preproc.archive.scratch import currently_freed
+    from wl_xpreproc.archive.scratch import currently_freed
 
     return key in currently_freed(prefix=prefix)
 
@@ -97,7 +97,7 @@ def test_every_daemon_stage_keys_its_work_by_session(dj_conn, prefix):
     either do nothing or, through `dj.Not`, exclude its every key. Pinned here
     so a future stage that is not per-session fails a test instead of being
     silently skipped whole."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     for table in daemon._computed_tables():
@@ -111,13 +111,13 @@ def landed_ci(tmp_path, dj_conn, prefix):
     """A real CI_RECIPE session landed through `scan_once`, under a caller's
     subject, deleted from the shared database at teardown (the reason
     `tests/cli/test_reclaim_and_rehydrate.py::landed` gives)."""
-    from wl_preproc.contracts.manifest import SessionManifest
-    from wl_preproc.contracts.paths import MANIFEST_FILENAME
-    from wl_preproc.ingest.landing import manifest_session_key
-    from wl_preproc.ingest.watcher import scan_once
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import CI_RECIPE
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.contracts.manifest import SessionManifest
+    from wl_xpreproc.contracts.paths import MANIFEST_FILENAME
+    from wl_xpreproc.ingest.landing import manifest_session_key
+    from wl_xpreproc.ingest.watcher import scan_once
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import CI_RECIPE
+    from wl_xpreproc.synth.session import generate_session
 
     subjects = []
 
@@ -146,8 +146,8 @@ def test_the_daemon_skips_a_freed_session_and_resumes_it_once_rehydrated(
     stages record `no_recording` and the event stage error on every pass.
     The freeing is simulated the way `free_session` leaves things: a
     `ScratchReclamation` row and no directory at the recorded path."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline, timebase
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline, timebase
 
     session_dir, key = landed_ci("dskfree")
     pristine = tmp_path / "pristine"
@@ -182,9 +182,9 @@ def test_every_stage_skips_a_freed_eye_session_and_catches_up_like_a_control(
     pending jobs before it was freed, which `reap_stale_jobs` can also
     re-pend -- and after rehydration one pass leaves it with exactly the rows
     an identical session that was never freed has."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import EYE_RECIPE
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import EYE_RECIPE
 
     freed_dir, freed_key = landed_ci("dskeye", EYE_RECIPE)
     _control_dir, control_key = landed_ci("dskctl", EYE_RECIPE)
@@ -228,7 +228,7 @@ def test_the_archive_stage_skips_a_freed_session(monkeypatch, tmp_path):
     under its key."""
     import datetime as _dt
 
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     key = {"subject": "arcfree", "session_datetime": _dt.datetime(2027, 5, 1, 9, 0)}
     calls = []

@@ -25,7 +25,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def schemas(dj_conn, prefix):
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     detect.activate(prefix=prefix)
     return detect
@@ -47,7 +47,7 @@ def test_the_label_enum_declares_all_eight_values(schemas, enum_values):
     """Complete from the start even though stage 1 produces five. Adding a
     value later is a schema change and the migration window closes January
     2027."""
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.labels import Label
 
     attr = schemas.EyeDetection.Run.heading.attributes["label"]
     assert enum_values(attr.type) == {label.value for label in Label}
@@ -88,7 +88,7 @@ def test_a_run_row_carries_its_measurements_nullably(schemas):
 def test_both_tables_are_daemon_stages():
     """`TrialCoverage` was missing from `_computed_tables()` for a whole phase
     and silently returned tier D for every session."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     names = {table.__name__ for table in daemon._computed_tables()}
     assert {"EyeValidity", "EyeDetection"} <= names
@@ -167,7 +167,7 @@ def test_the_two_paramset_references_can_name_different_paramset_types(
 
     import datajoint as dj
 
-    from wl_preproc.schema import paramset, pipeline
+    from wl_xpreproc.schema import paramset, pipeline
 
     paramset.activate(prefix=prefix)
 

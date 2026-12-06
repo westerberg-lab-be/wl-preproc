@@ -28,7 +28,7 @@ ground-truth SACCADE ONSET: the drift's own value at the instant a hold
 begins is uncontrolled, so the transition into and out of the hold would be
 an uncontrolled-amplitude, single-frame jump. Measured directly (this
 docstring's numbers come from `_ramp_fixations`'s own construction, verified
-against the real `wl_preproc.eye.detect.velocity`/`engbert_kliegl` code
+against the real `wl_xpreproc.eye.detect.velocity`/`engbert_kliegl` code
 against a real generated file before this file was written): a single-frame
 position jump elevates the five-point estimator's velocity over exactly 4
 consecutive samples, one short of Engbert-Kliegl's own default 6-sample
@@ -55,7 +55,7 @@ import time
 import numpy as np
 import pytest
 
-# Module-level, like `_always`'s import far below (`from wl_preproc.schema.
+# Module-level, like `_always`'s import far below (`from wl_xpreproc.schema.
 # detect import _always`, ahead of `test_the_conjunction_inherits_the_
 # detectors_own_minimum_duration`) -- though for an unrelated reason, not
 # "unlike every other import in this file": most test functions here do
@@ -76,12 +76,12 @@ import pytest
 # error rather than failing the import itself) because a NESTED function's
 # `__globals__` is still the ENCLOSING MODULE's namespace, never the
 # enclosing function's own locals.
-from wl_preproc.eye.detect.engbert_kliegl import EngbertKlieglParams
-from wl_preproc.eye.detect.geometry import (
+from wl_xpreproc.eye.detect.engbert_kliegl import EngbertKlieglParams
+from wl_xpreproc.eye.detect.geometry import (
     DEFAULT_GEOMETRY, PER_AXIS, TRUE_ANGLE, directions, local_coordinates_deg, true_angle_deg, wrap_360_deg,
 )
-from wl_preproc.eye.detect.labels import Label, Run
-from wl_preproc.eye.detect.measure import amplitude, classify
+from wl_xpreproc.eye.detect.labels import Label, Run
+from wl_xpreproc.eye.detect.measure import amplitude, classify
 
 TRIAL_DURATION_S = 3.0
 
@@ -229,7 +229,7 @@ _GLISSADE_GAP_SAMPLES = 10
 # own ~2.4 deg, satisfying `_glissade_bounds`' "no larger than its saccade"
 # omission rule by construction rather than by choosing a value and hoping.
 #
-# Verified directly against the real `wl_preproc.eye.detect.velocity.
+# Verified directly against the real `wl_xpreproc.eye.detect.velocity.
 # velocity` and `detect_nystrom_holmqvist` functions, not estimated: fed a
 # raw trace shaped exactly like this (the same 500 px / 0.032 s / 16-substep
 # saccade `stepped_session` already uses, this gap, this wobble), with
@@ -292,10 +292,10 @@ def _land_calibrated_session(tmp_path_factory, *, dirname, session_id, subject,
     calibration fixations `_expected_raw_points` fits. Moved out of
     `_build_glissade_session` unchanged when `_build_pursuit_session` became
     its second user. Returns `session_key`."""
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _expected_raw_points, _land, _write_fixations
 
@@ -361,8 +361,8 @@ def _build_glissade_session(
 
     Returns `session_key`.
     """
-    from wl_preproc.synth.ohdpi import OHDPI_FPS
-    from wl_preproc.synth.recipe import EyeFixationSpec
+    from wl_xpreproc.synth.ohdpi import OHDPI_FPS
+    from wl_xpreproc.synth.recipe import EyeFixationSpec
 
     n_cal_trials = 4
     n_trials = n_cal_trials + 1
@@ -407,7 +407,7 @@ def _build_pursuit_session(tmp_path_factory, *, dirname, session_id, subject, se
     like `_build_glissade_session`: four calibration trials of natural drift,
     then the detection trial from back-to-back `EyeFixationSpec`s, so both
     eyes move by the same mechanism."""
-    from wl_preproc.synth.recipe import EyeFixationSpec
+    from wl_xpreproc.synth.recipe import EyeFixationSpec
 
     n_cal_trials = _PURSUIT_N_CAL_TRIALS
     n_trials = n_cal_trials + 1
@@ -430,12 +430,12 @@ def _build_pursuit_session(tmp_path_factory, *, dirname, session_id, subject, se
 def _first_row_at(onset_s: float) -> int:
     """The file row an injection at session time `onset_s` starts on.
 
-    `OHDPI_PRE_ROLL_S`/`OHDPI_FPS` read off `wl_preproc.synth.ohdpi` rather
+    `OHDPI_PRE_ROLL_S`/`OHDPI_FPS` read off `wl_xpreproc.synth.ohdpi` rather
     than written out as 0.6 and 500.0, so the row an injector writes and the
     row a test looks for it at cannot drift apart from the writer that
     produced the file.
     """
-    from wl_preproc.synth.ohdpi import OHDPI_FPS, OHDPI_PRE_ROLL_S
+    from wl_xpreproc.synth.ohdpi import OHDPI_FPS, OHDPI_PRE_ROLL_S
 
     return round((onset_s + OHDPI_PRE_ROLL_S) * OHDPI_FPS)
 
@@ -456,7 +456,7 @@ def _inject_single_eye_ramps(session_dir, ramps) -> None:
     re-writing a whole recording per ramp would double a fixture's own cost
     for nothing.
     """
-    from wl_preproc.synth.ohdpi import HEADER
+    from wl_xpreproc.synth.ohdpi import HEADER
 
     (ohdpi_txt,) = (session_dir / "ohdpi").glob("*.txt")
     lines = ohdpi_txt.read_text(encoding="utf-8").splitlines()
@@ -513,7 +513,7 @@ def _ramp_fixations(start_s, from_xy, to_xy, dur_s, n_substeps):
     """`n_substeps` consecutive, back-to-back one-frame holds approximating a
     linear ramp from `from_xy` to `to_xy` -- see this module's own docstring
     for why a single instantaneous jump will not do."""
-    from wl_preproc.synth.recipe import EyeFixationSpec
+    from wl_xpreproc.synth.recipe import EyeFixationSpec
 
     step_dur = dur_s / n_substeps
     fixations = []
@@ -555,8 +555,8 @@ def daemon_module(dj_conn, prefix):
     `daemon.register_default_paramsets` is where production's own claim is
     tested, by a subprocess that registers nothing itself.
     """
-    from wl_preproc import daemon
-    from wl_preproc.schema import detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import detect
 
     daemon.activate_all(prefix=prefix)
     detect.register_default_paramsets()
@@ -601,10 +601,10 @@ def _build_stepped_session(
 
     Returns `(session_key, segment, onset_times)`.
     """
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.synth.recipe import BlockSpec, EyeFixationSpec, MontageSpec, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.synth.recipe import BlockSpec, EyeFixationSpec, MontageSpec, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _expected_raw_points, _land, _write_fixations
 
@@ -727,7 +727,7 @@ def _inject_missing_left_gaze(session_dir) -> None:
     affected line by column, replace one field, rewrite. `read_columns` parses
     `NaN` as a missing value, so the left eye's gaze is NaN on exactly that
     row and its velocity is NaN two rows either side."""
-    from wl_preproc.synth.ohdpi import HEADER
+    from wl_xpreproc.synth.ohdpi import HEADER
 
     (ohdpi_txt,) = (session_dir / "ohdpi").glob("*.txt")
     lines = ohdpi_txt.read_text(encoding="utf-8").splitlines()
@@ -777,7 +777,7 @@ def test_a_saccade_across_a_dropped_frame_is_one_saccade_flagged_with_its_lost_s
     inside a saccade split it in two, or erased it. The four rows whose
     velocity spans the gap are lost, and each trace's saccade is carried
     across them: one saccade, its four lost samples counted, flagged."""
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.schema import detect, paramset
 
     key = dropped_frame_session
     gap = _DROPPED_FRAME_ROW - 1
@@ -824,7 +824,7 @@ def drifting_stepped_session(daemon_module, prefix, tmp_path_factory):
     steps. Date, subject and seed checked unclaimed across `tests/` on
     2026-09-27. Returns `(session_key, report, planted_onsets)`."""
     from tests.schema.test_eye_populate import _rows_for_times
-    from wl_preproc.synth.ohdpi import FIXATIONAL_DRIFT_PX_PER_SQRT_FRAME
+    from wl_xpreproc.synth.ohdpi import FIXATIONAL_DRIFT_PX_PER_SQRT_FRAME
 
     session_key, segment, onset_times = _build_stepped_session(
         tmp_path_factory,
@@ -859,7 +859,7 @@ def near_miss_session(daemon_module, prefix, tmp_path_factory):
     session_key, _segment, _onset_times = _build_stepped_session(
         tmp_path_factory,
         # `subject` is `varchar(8)` (element-animal's own limit, restated at
-        # `wl_preproc/schema/ingest.py`) -- "detnear1" is exactly 8.
+        # `wl_xpreproc/schema/ingest.py`) -- "detnear1" is exactly 8.
         dirname="detectnear", session_id="2027-06-06_01", subject="detnear1",
         session_datetime=datetime.datetime(2027, 6, 6, 9, 0), seed=606,
         after_generate=_inject_near_miss_pair,
@@ -948,8 +948,8 @@ def _build_mixed_eye_session(
     callers actually care about.
     """
     from tests.schema.test_eye_populate import _rows_for_times
-    from wl_preproc.schema import detect, eye as eye_schema
-    from wl_preproc.schema.eye import _coefficient_columns
+    from wl_xpreproc.schema import detect, eye as eye_schema
+    from wl_xpreproc.schema.eye import _coefficient_columns
 
     session_key, segment, onset_times = _build_stepped_session(
         tmp_path_factory,
@@ -989,7 +989,7 @@ def left_refused_session(daemon_module, prefix, tmp_path_factory):
     return _build_mixed_eye_session(
         daemon_module, prefix, tmp_path_factory,
         # `subject` is `varchar(8)` (element-animal's own limit, restated at
-        # `wl_preproc/schema/ingest.py`'s own comment) -- "detmixl1" is
+        # `wl_xpreproc/schema/ingest.py`'s own comment) -- "detmixl1" is
         # exactly 8 characters; "detrightleft1"-style spelled-out names are
         # not an option here.
         dirname="detectleft", session_id="2027-06-03_01", subject="detmixl1",
@@ -1031,7 +1031,7 @@ def out_of_order_session(daemon_module, prefix, tmp_path_factory):
     pass that follows, planted onsets)`.
     """
     from tests.schema.test_eye_populate import _rows_for_times
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, segment, onset_times = _build_stepped_session(
         tmp_path_factory,
@@ -1085,7 +1085,7 @@ def test_the_next_full_pass_then_computes_both_eyes(out_of_order_session):
     events, calibrates, and only then reaches this table -- computes both
     eyes and all three traces, with the planted onsets intact.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _out_of_order_rows, report, onsets = out_of_order_session
     assert not any(
@@ -1139,7 +1139,7 @@ def uncalibrated_session(daemon_module, prefix, tmp_path_factory):
     pytest fixtures cannot be called directly (see this module's own
     docstring)."""
     from tests.schema.test_eye_populate import N_TRIALS, _inject_fixations, _land, _recipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.session import generate_session
 
     root = tmp_path_factory.mktemp("detectuncal")
     recipe = _recipe("2027-06-02_01", "detuncl1", seed=602, include_ohdpi=True)
@@ -1171,7 +1171,7 @@ def _detector(name):
     owns is whatever that function registered for it, and hardcoding 0 or 1
     would make these tests depend on `DETECTORS`' insertion order.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     return {"paramset_idx": detect.register_default_paramsets()[name]}
 
@@ -1180,7 +1180,7 @@ def _detector_names():
     """Every registered detector, for the invariants that hold across all of
     them. Reading `DETECTORS` rather than naming two keeps these tests
     covering detector seven on the day it lands."""
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     return sorted(DETECTORS)
 
@@ -1201,7 +1201,7 @@ def test_a_planted_step_is_detected_at_its_planted_time(stepped_session):
     disagreement". A detector whose model assumes a drifting eye is held to
     the same steps on one instead (`_HELD_ON_A_DRIFTING_EYE`).
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, planted_onsets = stepped_session
     amplitudes_deg = [abs(step) * CAL_SCALE for step in _STEPS_PX]
@@ -1256,8 +1256,8 @@ def test_bmd_finds_every_planted_step_on_a_drifting_eye(drifting_stepped_session
     2026-09-27. On realistic drift BMD's false alarms were measured at about
     one a minute at most (design spec `2026-09-27-bmd-design.md` section
     5.1)."""
-    from wl_preproc.schema import detect
-    from wl_preproc.synth.ohdpi import FIXATIONAL_DRIFT_PX_PER_SQRT_FRAME
+    from wl_xpreproc.schema import detect
+    from wl_xpreproc.synth.ohdpi import FIXATIONAL_DRIFT_PX_PER_SQRT_FRAME
 
     assert FIXATIONAL_DRIFT_PX_PER_SQRT_FRAME > 0.0, "the drifting session must drift"
     session_key, _report, planted_onsets = drifting_stepped_session
@@ -1283,8 +1283,8 @@ def test_bmd_microsaccades_are_measured_from_take_off(stepped_session):
     `microsaccade` or, at the cut or above, as `saccade` (final review I1).
     The saccades it copies from Engbert-Kliegl carry none and are measured
     as `measure` measures them."""
-    from wl_preproc.eye.detect.measure import measure
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.measure import measure
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     checked = 0
@@ -1312,7 +1312,7 @@ def test_the_baseline_detector_finds_the_planted_steps(stepped_session):
     one detector whose numbers design spec section 5 actually measured. Kept
     separate so a failure names which claim broke: the shared ground truth, or
     Engbert-Kliegl specifically."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, planted_onsets = stepped_session
     runs = (
@@ -1340,7 +1340,7 @@ def test_the_runs_tile_the_whole_trace(stepped_session):
     intervals overlapped -- which `runs_from_labels` cannot express and
     `_insert_trace` would silently resolve by last-write-wins -- has to break
     this here rather than three tables downstream."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     for name in _detector_names():
@@ -1378,7 +1378,7 @@ def test_every_per_criterion_fraction_reaches_the_master_row(stepped_session):
     (`MASK_PRECEDENCE`), so the stored `blink` runs cover exactly the raw
     blink criterion's samples and nothing else.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     for eye_value in ("left", "right"):
@@ -1402,7 +1402,7 @@ def test_a_refused_mask_leaves_every_fraction_null(uncalibrated_session):
     only there. A refused row has no mask at all, so there is no criterion
     to attribute anything to -- and `0.0` would read as "this criterion
     rejected nothing", which is a measurement this row never made."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report = uncalibrated_session
     for eye_value in ("left", "right"):
@@ -1425,7 +1425,7 @@ def test_a_missing_gaze_value_is_lost_and_counted_end_to_end(missing_gaze_sessio
     measured is lost, carried by a run where the loss is short (design spec
     `2026-11-06-eye-lost-data-and-region-design.md` section 2); true when
     written.*"""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, missing_row = missing_gaze_session
 
@@ -1455,7 +1455,7 @@ def test_no_detector_measures_a_missing_gaze_value(missing_gaze_session):
 
     *Until 2026-11-06 it was withheld, every left run over it the mask's
     `invalid`; true when written.*"""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     def covering(table, trace, name, start, stop):
         (row,) = (table & {**session_key, "trace": trace, **_detector(name)}
@@ -1489,9 +1489,9 @@ def test_saccade_runs_carry_measurements_and_others_do_not(stepped_session):
 
     *Until the conjunction round of 2026-09-27 the floor applied to per-eye
     traces only, and this said so; true when written.*"""
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import detect
-    from wl_preproc.schema.detect import _eye_detection_params
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import detect
+    from wl_xpreproc.schema.detect import _eye_detection_params
 
     session_key, _report, _ = stepped_session
     fs_hz = _stored_inputs(session_key, "left")[3]
@@ -1519,12 +1519,12 @@ def _stored_inputs(session_key, eye_value):
     spec section 5)."""
     from pathlib import Path
 
-    from wl_preproc.eye.detect.labels import Label, Run, labels_from_runs
-    from wl_preproc.eye.detect.velocity import local_velocity
-    from wl_preproc.eye.gaze import gaze_trace
-    from wl_preproc.eye.ohdpi import read_ohdpi
-    from wl_preproc.schema import core, detect, ingest
-    from wl_preproc.schema import eye as eye_schema
+    from wl_xpreproc.eye.detect.labels import Label, Run, labels_from_runs
+    from wl_xpreproc.eye.detect.velocity import local_velocity
+    from wl_xpreproc.eye.gaze import gaze_trace
+    from wl_xpreproc.eye.ohdpi import read_ohdpi
+    from wl_xpreproc.schema import core, detect, ingest
+    from wl_xpreproc.schema import eye as eye_schema
 
     session_dir = Path((ingest.Ingestion & session_key).fetch1("session_dir"))
     segment = (core.Segment & {**session_key, "system": "ohdpi"}).fetch1()
@@ -1583,7 +1583,7 @@ def test_no_saccade_row_is_stored_at_zero_amplitude_with_a_nonzero_peak_velocity
       conjunction saccade rows unmeasured, and none at 0.0 deg. The other
       detectors' conjunctions, unchanged, hold 36 rows at exactly 0.0 deg:
       Engbert-Kliegl 12, Otero-Millan 11, REMoDNaV 9, Nystrom-Holmqvist 4."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     seen = 0
@@ -1625,8 +1625,8 @@ def test_nslr_saccade_rows_under_10_ms_carry_no_measurement(stepped_session):
     The conjunction floor is pinned without MySQL instead, through the real
     `_insert_trace`
     (`test_insert_trace_applies_nslrs_floor_but_not_its_landing_rule_to_the_conjunction`)."""
-    from wl_preproc.schema import detect
-    from wl_preproc.schema import paramset
+    from wl_xpreproc.schema import detect
+    from wl_xpreproc.schema import paramset
 
     session_key, _report, _ = stepped_session
     fs_hz = _stored_inputs(session_key, "left")[3]
@@ -1663,7 +1663,7 @@ def test_nslr_measures_each_planted_step_to_where_the_eye_lands(stepped_session)
     4). Asserted
     against the endpoint-exclusive value too, so turning the landing rule
     off fails here."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, planted_onsets = stepped_session
     held = [onset for onset, step in zip(planted_onsets, _STEPS_PX, strict=True)
@@ -1692,8 +1692,8 @@ def test_every_other_detectors_measurements_are_unchanged(stepped_session):
     more: the conjunction takes NSLR's floor but not its landing rule
     (`_insert_trace`'s docstring). The conjunction is measured on the LEFT
     eye's gaze, as `make()` measures it."""
-    from wl_preproc.eye.detect.measure import measure
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.measure import measure
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     inputs = {eye: _stored_inputs(session_key, eye) for eye in ("left", "right")}
@@ -1732,7 +1732,7 @@ def test_reliability_survives_the_run_re_derivation(stepped_session):
     makes a non-null value evidence of the carry rather than of a default
     someone changed.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     rows = (
@@ -1752,7 +1752,7 @@ def test_uneyes_own_saccades_carry_its_mean_saccade_probability(stepped_session)
     through the run re-derivation: 0.5 to 1 on every saccade it stored
     here, none of them merged across a gap (a merged run can carry less:
     amendment 7)."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     rows = (detect.EyeDetection.Run & {**session_key, "trace": "left", **_detector("uneye")}).to_dicts()
@@ -1766,7 +1766,7 @@ def test_a_detector_with_no_reliability_stores_none_rather_than_a_number(stepped
     because four of the seven detectors have no such index -- a stored
     number there for Engbert-Kliegl would be invented, and would make the
     column unreadable for the detectors that do compute one."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     rows = (
@@ -1784,7 +1784,7 @@ def test_the_conjunction_trace_never_carries_a_borrowed_reliability(stepped_sess
     no per-detection index for it, on any detector. Attributing either eye's
     would be a fabricated number in the one column a reader consults to decide
     what to believe."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     for name in _detector_names():
@@ -1821,7 +1821,7 @@ def test_the_middle_planted_step_is_classified_as_a_microsaccade(stepped_session
     so they carry the same three labels, and a constant label rule stores
     three `microsaccade`s instead.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, planted_onsets = stepped_session
     for trace in ("left", "conjunction"):
@@ -1851,7 +1851,7 @@ def test_the_conjunction_requires_temporal_overlap_in_both_eyes(stepped_session)
     absent from both `left` and `conjunction` -- not only that every
     conjunction span happens to overlap something in `left`.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
 
@@ -1918,11 +1918,11 @@ def test_engbert_kliegl_conjunction_rows_are_unchanged(stepped_session):
     `n_saccades`/`n_microsaccades`, and every OTHER detector, are not pinned
     here -- that exhaustive byte-identical comparison is what
     `test_the_run_count_measured_against_the_reference_recording` is for,
-    and it is skipped by default (it requires `WLPP_OHDPI_REFERENCE` to
+    and it is skipped by default (it requires `WLXPP_OHDPI_REFERENCE` to
     point at a real recording -- see that test's own skip message). What
     this test proves, every default run, is exact timing and labelling for
     the one fixture in this suite built to plant known transitions."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
 
@@ -1977,8 +1977,8 @@ def test_a_sub_floor_binocular_overlap_is_no_conjunction_event(near_miss_session
     zero beside a peak velocity of hundreds of degrees per second, which is
     the pair design spec section 6.5 fits a main sequence from.
     """
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
+    from wl_xpreproc.schema import detect
 
     session_key, _report = near_miss_session
     floor = DEFAULT_EK_PARAMS.min_duration_samples
@@ -2032,7 +2032,7 @@ def _assert_reason_echoes_validity(session_key, trace, eye):
     `eye` row's own reason -- fetched per eye, never picked arbitrarily from
     a query spanning both (the exact shape of the original defect, fix
     round reviewer finding 1)."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     validity_reason = (detect.EyeValidity & {**session_key, "eye": eye}).fetch1("reason")
     # A refusal comes from the CALIBRATION, not from any detector, so every
@@ -2062,7 +2062,7 @@ def test_a_refused_left_eye_leaves_the_right_eye_computed(left_refused_session):
     hand against the actual reverted code before this file was committed;
     see this task's own fix report for the pasted failure.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, report, onsets = left_refused_session
     assert not any(
@@ -2101,7 +2101,7 @@ def test_a_refused_right_eye_leaves_the_left_eye_computed(right_refused_session)
     hardcodes an eye (e.g. always trusting `left`, the same shortcut
     `_insert_trace`'s own conjunction measurement takes deliberately and
     states in its own comment) passes one direction and fails the other."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, report, onsets = right_refused_session
     assert not any(
@@ -2146,7 +2146,7 @@ def test_a_session_with_no_calibration_is_refused_with_a_reason(uncalibrated_ses
     calibration-flavoured reason verbatim (`test_both_eyes_refused_each_
     trace_carries_its_own_eyes_reason`, below, checks that wording and its
     provenance directly)."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, report = uncalibrated_session
     assert not any(
@@ -2172,7 +2172,7 @@ def test_both_eyes_refused_each_trace_carries_its_own_eyes_reason(uncalibrated_s
     `EyeValidity & 'status = "refused"'` query the way the original defect
     did. `conjunction` is refused too, with its own reason stated (never
     left blank, and never simply equal to either eye's)."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report = uncalibrated_session
 
@@ -2202,8 +2202,8 @@ def test_the_registered_paramsets_match_the_detector_registry(daemon_module):
     THIS file's own earlier tests happen to activate one first, and fail run
     in isolation.
     """
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import detect
 
     registered = detect.register_default_paramsets()
     assert set(registered) == set(DETECTORS)
@@ -2215,9 +2215,9 @@ def test_the_validity_mask_never_emits_a_real_fixation_label():
     because `validity_labels` itself never emits `Label.FIXATION` as a real
     verdict -- asserted directly here (Task 7 preflight finding 2) rather
     than relied on silently."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS, validity_labels
-    from wl_preproc.eye.ohdpi import TrackerLoss
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS, validity_labels
+    from wl_xpreproc.eye.ohdpi import TrackerLoss
 
     n = 50
     rng = np.random.default_rng(0)
@@ -2238,13 +2238,13 @@ def test_the_validity_mask_never_emits_a_real_fixation_label():
     assert Label.INVALID in present
 
 
-# Moved to `wl_preproc.schema.detect` alongside `_conjunction_runs`, its new
+# Moved to `wl_xpreproc.schema.detect` alongside `_conjunction_runs`, its new
 # production caller -- a second definition here would be exactly the "two
 # definitions of one fact" `labels.py::LabelledInterval`'s own comment warns
 # against. Still used bare below: the H3 duration-floor tests (unchanged) and
 # the `_conjunction_runs` tests both call it without a local import, exactly
 # as they did when it was defined in this module.
-from wl_preproc.schema.detect import _always
+from wl_xpreproc.schema.detect import _always
 
 
 def test_the_conjunction_inherits_the_detectors_own_minimum_duration():
@@ -2264,9 +2264,9 @@ def test_the_conjunction_inherits_the_detectors_own_minimum_duration():
     `stop - start == 1` special case in `measure` would have missed are
     covered too, not only the most visible ones.
     """
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _min_duration_samples, _overlapping
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _min_duration_samples, _overlapping
 
     floor = DEFAULT_EK_PARAMS.min_duration_samples
     # Read off the detector's own defaults, then pinned: the arithmetic below
@@ -2313,8 +2313,8 @@ def test_a_detector_declaring_no_minimum_duration_gets_two_samples():
     """
     from dataclasses import dataclass
 
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _min_duration_samples, _overlapping
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _min_duration_samples, _overlapping
 
     @dataclass(frozen=True, slots=True)
     class _NoFloorParams:
@@ -2345,8 +2345,8 @@ def test_each_detectors_two_eye_floor_is_its_own_minimum_and_never_one_sample(de
     sample, for any detector. At the rig's 498.55 Hz 10 ms is 5 samples.
     Before it, only Engbert-Kliegl's minimum was read, and the other five
     detectors' two-eye events could be one sample long, at 0.0 deg."""
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema.detect import _eye_detection_params, _min_duration_samples, _params_for
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema.detect import _eye_detection_params, _min_duration_samples, _params_for
 
     detector = get_detector(detector_name)
     assert _min_duration_samples(_params_for(detector, _eye_detection_params(detector)), 498.55) == floor
@@ -2358,8 +2358,8 @@ def test_a_millisecond_minimum_is_counted_in_samples_as_the_detector_counts_it(f
     `_Samples.at`; the two-eye floor counts it the same way, so the
     conjunction never admits an event its own eyes' detector would not.
     Still never below 2 samples (at 250 Hz, 10 ms rounds to 2)."""
-    from wl_preproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, _Samples
-    from wl_preproc.schema.detect import _min_duration_samples
+    from wl_xpreproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, _Samples
+    from wl_xpreproc.schema.detect import _min_duration_samples
 
     own = _Samples.at(DEFAULT_REMODNAV_PARAMS, fs_hz).min_saccade
     assert _min_duration_samples(DEFAULT_REMODNAV_PARAMS, fs_hz) == max(own, 2)
@@ -2375,8 +2375,8 @@ def test_a_left_fixation_never_crosses_a_right_saccade():
     fixation would have crossed a right saccade and been kept as a binocular
     event. No stage-1 or stage-2A test could reach this: finding it needs a
     detector that emits more than one kind, and neither stage has one."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_runs
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_runs
 
     left = [Run(0, 1000, Label.FIXATION)]
     right = [Run(400, 460, Label.SACCADE)]
@@ -2386,8 +2386,8 @@ def test_a_left_fixation_never_crosses_a_right_saccade():
 def test_a_binocular_glissade_survives_as_pso():
     """The shape rule. Both eyes called it `pso`; the conjunction says `pso`,
     not `saccade` and not nothing."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_runs
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_runs
 
     left = [Run(100, 130, Label.SACCADE), Run(130, 160, Label.PSO)]
     right = [Run(105, 135, Label.SACCADE), Run(135, 165, Label.PSO)]
@@ -2401,8 +2401,8 @@ def test_kinds_that_disagree_produce_no_conjunction_run_of_either():
     nothing. This is NOT the arbitration stage 1 removed: that rule RANKED
     the two eyes' labels through `PRECEDENCE`; this requires agreement and
     ranks nothing."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_runs
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_runs
 
     left = [Run(100, 160, Label.SACCADE)]
     right = [Run(100, 160, Label.PSO)]
@@ -2416,8 +2416,8 @@ def test_the_amplitude_split_is_one_kind_not_two():
     the conjunction settles by measuring its OWN amplitude, exactly as stage 1
     did. Dropping this pair would be a behaviour change for the two shipped
     detectors."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_runs
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_runs
 
     left = [Run(100, 160, Label.SACCADE)]
     right = [Run(100, 160, Label.MICROSACCADE)]
@@ -2443,8 +2443,8 @@ def test_spans_of_different_kinds_never_overlap():
     passed on that broken result without ever executing. It stays anyway,
     now that the equality above it has already proved there are three runs
     to check."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_runs
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_runs
 
     left = [Run(0, 50, Label.SACCADE), Run(50, 100, Label.PSO),
             Run(100, 150, Label.PURSUIT)]
@@ -2465,8 +2465,8 @@ def test_spans_of_different_kinds_never_overlap():
 def test_conjunction_runs_come_back_sorted_by_start():
     """Concatenating per-kind results would otherwise return them grouped by
     kind, which makes every assertion about them depend on dict ordering."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_runs
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_runs
 
     left = [Run(200, 260, Label.PSO), Run(0, 60, Label.SACCADE)]
     right = [Run(200, 260, Label.PSO), Run(0, 60, Label.SACCADE)]
@@ -2517,12 +2517,12 @@ def test_the_shared_amplitude_cut_reaches_otero_millan_through_the_paramset():
 
     Lives here rather than in `tests/eye/detect/test_otero_millan.py` because
     `_params_for` is schema-layer code: no other test under `tests/eye/`
-    imports `wl_preproc.schema`, and one that did would make that tier require
+    imports `wl_xpreproc.schema`, and one that did would make that tier require
     DataJoint, which the 3.13 cross-check environment does not install.
     """
-    from wl_preproc.eye.detect.otero_millan import OteroMillanParams
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema.detect import _params_for
+    from wl_xpreproc.eye.detect.otero_millan import OteroMillanParams
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema.detect import _params_for
 
     raw = {
         "detector": "otero_millan",
@@ -2548,9 +2548,9 @@ def test_params_for_drops_keys_the_detector_does_not_declare():
     paramset carries."""
     from dataclasses import asdict
 
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS, EngbertKlieglParams
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema.detect import _params_for
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS, EngbertKlieglParams
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema.detect import _params_for
 
     raw = {
         "detector": "engbert_kliegl",
@@ -2579,10 +2579,10 @@ def test_a_shared_paramset_key_reaches_the_detector_that_declares_it():
     """
     from dataclasses import asdict
 
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
-    from wl_preproc.eye.detect.measure import MICROSACCADE_MAX_DEG
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema.detect import _params_for
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
+    from wl_xpreproc.eye.detect.measure import MICROSACCADE_MAX_DEG
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema.detect import _params_for
 
     revised = 0.25
     assert revised != MICROSACCADE_MAX_DEG
@@ -2614,9 +2614,9 @@ def test_a_detector_with_no_amplitude_labels_is_not_handed_the_threshold():
     forced to accept a parameter it cannot use, and
     `TypeError: unexpected keyword argument` is what a real paramset would
     hand the first session that reached it."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import Detector
-    from wl_preproc.schema.detect import _params_for
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import Detector
+    from wl_xpreproc.schema.detect import _params_for
 
     blind = Detector(
         name="amplitude_blind",
@@ -2656,9 +2656,9 @@ def test_the_shared_threshold_is_registered_once_and_no_detector_shadows_it(monk
     """
     from dataclasses import replace
 
-    from wl_preproc.eye.detect import engbert_kliegl, otero_millan
-    from wl_preproc.eye.detect.measure import MICROSACCADE_MAX_DEG
-    from wl_preproc.schema import detect as detect_schema, paramset
+    from wl_xpreproc.eye.detect import engbert_kliegl, otero_millan
+    from wl_xpreproc.eye.detect.measure import MICROSACCADE_MAX_DEG
+    from wl_xpreproc.schema import detect as detect_schema, paramset
 
     captured: dict[str, list[dict]] = {}
 
@@ -2731,8 +2731,8 @@ def _run_insert_trace(intervals, n_samples=200, fs_hz=500.0, *, detector_name="e
     """`EyeDetection._insert_trace` over a ramp and a fully-available mask
     unless given others, as `detector_name` at its default params, in
     `geometry`, returning `(master_row, run_rows)`."""
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema import detect as detect_schema
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema import detect as detect_schema
 
     if gaze is None:
         gaze = np.zeros((n_samples, 2))
@@ -2769,7 +2769,7 @@ def test_insert_trace_stores_the_label_each_interval_carries():
     since `classify` over the detector's own span reproduces exactly the
     label the detector already assigned.
     """
-    from wl_preproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.labels import Label, Run
 
     master, rows = _run_insert_trace(
         [Run(20, 40, Label.PSO), Run(60, 80, Label.MICROSACCADE), Run(100, 140, Label.SACCADE)]
@@ -2788,7 +2788,7 @@ def test_insert_trace_measures_only_the_event_labels():
     `microsaccade` label", and section 6.5 fits the main sequence from
     exactly those two columns. A `pso` carrying them would put lens ringing
     into that fit."""
-    from wl_preproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.labels import Label, Run
 
     _master, rows = _run_insert_trace([Run(20, 40, Label.PSO), Run(60, 80, Label.SACCADE)])
 
@@ -2811,7 +2811,7 @@ def _insert_trace_inputs(n_samples=200):
     """A trace for the `_insert_trace` rule tests: gaze moving differently on
     each axis, and a rising speed, so a run's peak is always its last
     sample. One 4 ms and one 40 ms saccade interval at 500 Hz."""
-    from wl_preproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.labels import Label, Run
 
     gaze = _ramp_gaze(n_samples, 0.1)
     gaze[:, 1] = 0.01 * np.arange(n_samples) ** 1.5
@@ -2831,7 +2831,7 @@ def test_insert_trace_applies_nslrs_rule_per_eye_and_measure_for_every_other_det
     *Named `..._to_its_per_eye_traces_only` until the conjunction round of
     2026-09-27, when NSLR's conjunction still kept `measure`; its conjunction
     has its own test below.*"""
-    from wl_preproc.eye.detect.measure import measure
+    from wl_xpreproc.eye.detect.measure import measure
 
     gaze, v, brief, long_, intervals = _insert_trace_inputs()
     for trace in ("left", "right"):
@@ -2864,9 +2864,9 @@ def test_insert_trace_applies_nslrs_floor_but_not_its_landing_rule_to_the_conjun
     NSLR conjunction saccade under 10 ms (the shortest on any of the six is
     8 samples, 16 ms). Before the decision, the one-sample row below was
     stored at 0.0 deg, and the 2-sample row at its first step alone."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.measure import measure
-    from wl_preproc.schema.detect import _STORED_MEASUREMENTS
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.measure import measure
+    from wl_xpreproc.schema.detect import _STORED_MEASUREMENTS
 
     gaze, v, brief, long_, intervals = _insert_trace_inputs()
     one_sample = (100, 101)
@@ -2893,7 +2893,7 @@ def test_insert_trace_stores_a_zero_displacement_with_its_positions_and_no_direc
     at that sample's gaze, and no direction -- never 0 deg, "rightward". Real
     data reaches this: Nystrom-Holmqvist's conjunction admits one-sample
     events."""
-    from wl_preproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.labels import Label, Run
 
     gaze, v, _brief, _long, _intervals = _insert_trace_inputs()
     _master, rows = _run_insert_trace([Run(100, 101, Label.SACCADE)], detector_name="nystrom_holmqvist",
@@ -2908,8 +2908,8 @@ def test_nslr_declares_its_measurement_rule_and_no_other_detector_does():
     """The landing rule is structural, so it is on the registry entry; the
     10 ms floor changes stored values, so it is in the paramset whose hash
     addresses them (the controller's ruling on the requester's decision)."""
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema.detect import _eye_detection_params
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema.detect import _eye_detection_params
 
     for name, detector in DETECTORS.items():
         params = _eye_detection_params(detector)
@@ -2945,9 +2945,9 @@ def test_the_conjunction_labels_each_span_from_its_own_amplitude():
     other in the second. A reversion to ranking the eyes' labels fails the
     second assertion; a reversion that ranked the other way fails the first.
     """
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema.detect import _conjunction_label, _overlapping
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema.detect import _conjunction_label, _overlapping
 
     detector = get_detector("engbert_kliegl")
     params = {"detector": "engbert_kliegl", "microsaccade_max_deg": 1.0}
@@ -2995,11 +2995,11 @@ def test_the_conjunction_label_matches_the_amplitude_that_gets_stored():
     `_overlapping`'s output, because it is the stored pair section 6.5
     reads.
     """
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.measure import classify
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema import detect as detect_schema
-    from wl_preproc.schema.detect import _conjunction_label, _overlapping
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.measure import classify
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema import detect as detect_schema
+    from wl_xpreproc.schema.detect import _conjunction_label, _overlapping
 
     n_samples = 400
     gaze = _ramp_gaze(n_samples, 0.1)
@@ -3039,9 +3039,9 @@ def _two_eye_rows(detector_name, runs, gaze, offered, geometry=PER_AXIS):
     stage's own `_conjunction_trace` and `_insert_trace` given both eyes,
     exactly as `EyeDetection.make()` stores them (design spec
     `2026-11-19-two-eye-label-design.md`)."""
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.eye.detect.velocity import local_velocity, velocity
-    from wl_preproc.schema import detect as detect_schema
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.velocity import local_velocity, velocity
+    from wl_xpreproc.schema import detect as detect_schema
 
     fs_hz = 500.0
     detector = get_detector(detector_name)
@@ -3168,10 +3168,10 @@ def test_two_touching_intersections_become_one_conjunction_event():
     intervals. `registry.py::DetectFn` permits one; today's does not, which
     is why this is asserted rather than left to the reference recording.
     """
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema import detect as detect_schema
-    from wl_preproc.schema.detect import _conjunction_label, _overlapping
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema import detect as detect_schema
+    from wl_xpreproc.schema.detect import _conjunction_label, _overlapping
 
     n_samples = 200
     gaze = _ramp_gaze(n_samples, 0.05)
@@ -3211,9 +3211,9 @@ def test_a_pso_capable_detector_no_longer_raises():
     so the mixed case does not arise."""
     import numpy as np
     from dataclasses import replace
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema.detect import _conjunction_label
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema.detect import _conjunction_label
 
     nystrom = replace(
         DETECTORS["engbert_kliegl"],
@@ -3242,9 +3242,9 @@ def test_the_saccadic_slice_decides_degeneracy_not_the_whole_vocabulary():
     `microsaccade` in the mouth of a detector that cannot emit it."""
     import numpy as np
     from dataclasses import replace
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema.detect import _conjunction_label
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema.detect import _conjunction_label
 
     # 1-D, like the sibling test above -- deliberately, not an oversight.
     # `measure.amplitude` reads `gaze_deg[stop - 1] - gaze_deg[start]` as an
@@ -3269,9 +3269,9 @@ def test_the_full_split_still_classifies_by_amplitude():
     """Engbert-Kliegl and Otero-Millan are unchanged, and this is the
     assertion that says so at the unit level."""
     import numpy as np
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema.detect import _conjunction_label
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema.detect import _conjunction_label
 
     # `amplitude(, geometry=PER_AXIS)` reads `gaze_deg[stop - 1] - gaze_deg[start]` as an (x, y)
     # pair -- `measure.py::amplitude`'s own `displacement[0], displacement[1]`
@@ -3298,8 +3298,8 @@ def test_an_empty_vocabulary_still_raises():
     `registry.Detector.detect` refuses every label it emits."""
     import numpy as np, pytest
     from dataclasses import replace
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema.detect import UndecidedConjunctionLabel, _conjunction_label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema.detect import UndecidedConjunctionLabel, _conjunction_label
 
     empty = replace(DETECTORS["engbert_kliegl"], vocabulary=frozenset())
     with pytest.raises(UndecidedConjunctionLabel, match="empty vocabulary"):
@@ -3334,9 +3334,9 @@ def test_a_detector_declaring_no_saccadic_label_raises_only_if_invoked():
     """
     from dataclasses import replace
     import numpy as np
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema.detect import UndecidedConjunctionLabel, _conjunction_label
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema.detect import UndecidedConjunctionLabel, _conjunction_label
 
     pso_only = replace(
         DETECTORS["engbert_kliegl"],
@@ -3366,9 +3366,9 @@ def test_a_vocabulary_beyond_the_amplitude_split_no_longer_refuses_to_label_the_
     assertions below, which that change did not touch and which are not
     duplicated there.
     """
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import Detector
-    from wl_preproc.schema.detect import _conjunction_label
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import Detector
+    from wl_xpreproc.schema.detect import _conjunction_label
 
     glissade_aware = Detector(
         name="nystrom_holmqvist",
@@ -3409,7 +3409,7 @@ def test_a_vocabulary_beyond_the_amplitude_split_no_longer_refuses_to_label_the_
     # the detector that actually classifies -- a degenerate split reads no
     # threshold at all, which `test_a_degenerate_amplitude_split_never_labels_
     # outside_the_declared_vocabulary` pins directly.
-    from wl_preproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.registry import get_detector
 
     with pytest.raises(KeyError, match="microsaccade_max_deg"):
         _conjunction_label(
@@ -3458,9 +3458,9 @@ def test_a_degenerate_amplitude_split_never_labels_outside_the_declared_vocabula
     direction -- small intersections falling below the cut on a detector
     that cannot say `microsaccade` -- is the one most likely to fire first.
     """
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.registry import Detector
-    from wl_preproc.schema.detect import _conjunction_label, _overlapping
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.registry import Detector
+    from wl_xpreproc.schema.detect import _conjunction_label, _overlapping
 
     # 0.1 deg per sample, so a 30-sample span is 2.9 deg and a 6-sample span
     # 0.5 deg -- either side of the 1.0 deg cut, as in
@@ -3495,7 +3495,7 @@ def test_a_degenerate_amplitude_split_never_labels_outside_the_declared_vocabula
     # Not vacuous: over these same two spans the FULL split really does
     # answer both ways, so the loop above is overriding a live disagreement
     # rather than agreeing with `classify` by coincidence.
-    from wl_preproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.registry import get_detector
 
     full = _conjunction_label(
         get_detector("engbert_kliegl"), {"microsaccade_max_deg": 1.0}, gaze
@@ -3521,8 +3521,8 @@ def test_a_detector_declaring_nothing_cannot_label_a_conjunction():
     detector, whose non-saccadic kinds are real and simply none of this
     function's business.
     """
-    from wl_preproc.eye.detect.registry import Detector
-    from wl_preproc.schema.detect import UndecidedConjunctionLabel, _conjunction_label
+    from wl_xpreproc.eye.detect.registry import Detector
+    from wl_xpreproc.schema.detect import UndecidedConjunctionLabel, _conjunction_label
 
     silent = Detector(
         name="declares_nothing", vocabulary=frozenset(),
@@ -3564,13 +3564,13 @@ def test_the_detection_key_source_has_no_stray_eye_attribute(daemon_module):
     fails with this direct, targeted message rather than the crash three
     tables away that a bare `daemon.run_once()` call would otherwise raise.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     key_source_pk = set(detect.EyeDetection.key_source.primary_key)
     assert "eye" not in key_source_pk
     # `trace` is native to `EyeDetection` -- filled by `make()`'s own three
     # inserts, never supplied by `key_source` -- exactly the shape `eye` is
-    # for `EyeCalibration`/`EyeQuality` (`wl_preproc/schema/eye.py`'s own
+    # for `EyeCalibration`/`EyeQuality` (`wl_xpreproc/schema/eye.py`'s own
     # `key_source`s carry no `eye` either, for the identical reason). So
     # `key_source`'s own primary key is the table's own MINUS `trace`, not
     # equal to it outright.
@@ -3606,7 +3606,7 @@ def _scaled_affine_map(scale: float):
     range be CHOSEN when nothing has fit a real one. `CalibrationMap` (not a
     bare tuple), so `apply_map`/`basis` are exercised exactly as every real
     caller exercises them."""
-    from wl_preproc.eye.calibration import CalibrationMap, CalibrationModel
+    from wl_xpreproc.eye.calibration import CalibrationMap, CalibrationModel
 
     return CalibrationMap(model=CalibrationModel.AFFINE, x=(0.0, scale, 0.0), y=(0.0, 0.0, scale))
 
@@ -3621,9 +3621,9 @@ def _mask_and_velocity(raw_xy, loss, fs_hz, frame_gaps, scale):
     are `EyeValidity.make()`'s own bookkeeping, not an input to anything
     below. Returning the labels array keeps every helper downstream
     (`_detect`, `_encode`) taking the per-sample mask they always took."""
-    from wl_preproc.eye.calibration import apply_map
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS, validity_labels
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.calibration import apply_map
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS, validity_labels
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze = apply_map(_scaled_affine_map(scale), raw_xy)
     v = velocity(gaze, fs_hz)
@@ -3648,8 +3648,8 @@ def _detect(gaze, v, mask, fs_hz):
     same lookup `EyeDetection.make()` uses), through `Detector.detect` -- the
     vocabulary-checked entry point `make()` itself calls, not the raw `run` --
     at its default parameters. Returns labelled `Run`s."""
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
-    from wl_preproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
+    from wl_xpreproc.eye.detect.registry import get_detector
 
     return get_detector("engbert_kliegl").detect(gaze, v, mask, fs_hz, DEFAULT_EK_PARAMS)
 
@@ -3664,7 +3664,7 @@ def _encode(mask, intervals):
     (or, for the conjunction, from the `label_for` `_overlapping` was handed):
     this helper mirrors `_insert_trace`, and `_insert_trace` assigns no
     labels of its own."""
-    from wl_preproc.eye.detect.labels import Label, runs_from_labels
+    from wl_xpreproc.eye.detect.labels import Label, runs_from_labels
 
     labels = mask.copy()
     n_saccade = n_microsaccade = 0
@@ -3696,15 +3696,15 @@ def _stored_rows(detector_name, raw, loss, recording, scale, geometry):
     `measure_event_run` since the eye piece, and gaze whose lost samples were
     never filled. It reported 22, 105 and 31 contradictions where the stage
     stored 0, 0 and 6 (design spec `2026-11-19-two-eye-label-design.md`)."""
-    from wl_preproc.eye.calibration import apply_map
-    from wl_preproc.eye.detect.geometry import TRUE_ANGLE
-    from wl_preproc.eye.detect.glitch import repair_glitches
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.eye.detect.validity import (
+    from wl_xpreproc.eye.calibration import apply_map
+    from wl_xpreproc.eye.detect.geometry import TRUE_ANGLE
+    from wl_xpreproc.eye.detect.glitch import repair_glitches
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.validity import (
         DEFAULT_VALIDITY_PARAMS, fill_lost, frame_numbers, rows_across_gaps, validity_labels,
     )
-    from wl_preproc.eye.detect.velocity import local_velocity, velocity
-    from wl_preproc.schema import detect as detect_schema
+    from wl_xpreproc.eye.detect.velocity import local_velocity, velocity
+    from wl_xpreproc.schema import detect as detect_schema
 
     detector = get_detector(detector_name)
     params = {**detect_schema._eye_detection_params(detector), "geometry": geometry}
@@ -3814,10 +3814,10 @@ def test_the_run_count_measured_against_the_reference_recording(capsys):
     depends on exactly the calibration scale this recording does not have.
     Part 1 measures that dependence directly too.
     """
-    sample = os.environ.get("WLPP_OHDPI_REFERENCE")
+    sample = os.environ.get("WLXPP_OHDPI_REFERENCE")
     if not sample:
         pytest.skip(
-            "WLPP_OHDPI_REFERENCE is not set. Point it at a real OpenIrisDPI "
+            "WLXPP_OHDPI_REFERENCE is not set. Point it at a real OpenIrisDPI "
             "recording's raw .txt file to run this test -- the reference "
             "recording this repository's design spec measures against is "
             "OpenIris-2024Jul31-114628.txt (633 MB, 1,177,799 rows, ~39.3 "
@@ -3826,15 +3826,15 @@ def test_the_run_count_measured_against_the_reference_recording(capsys):
             "materials -- see design spec section 5. Never commit that file."
         )
 
-    from wl_preproc.eye.calibration import apply_map
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.measure import classify
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.eye.detect.velocity import velocity
-    from wl_preproc.eye.gaze import purkinje_vector
-    from wl_preproc.eye.ohdpi import read_ohdpi, read_tracker_loss
-    from wl_preproc.schema.detect import _conjunction_label, _conjunction_runs, _overlapping
+    from wl_xpreproc.eye.calibration import apply_map
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.measure import classify
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.gaze import purkinje_vector
+    from wl_xpreproc.eye.ohdpi import read_ohdpi, read_tracker_loss
+    from wl_xpreproc.schema.detect import _conjunction_label, _conjunction_runs, _overlapping
 
     t0 = time.monotonic()
     recording = read_ohdpi(sample)
@@ -4090,7 +4090,7 @@ def test_the_run_count_measured_against_the_reference_recording(capsys):
 
 def test_the_run_encoding_stays_far_below_one_run_per_sample(stepped_session):
     """A guard on the ENCODING alone, not on biological event rates: CI never
-    has the real recording (`WLPP_OHDPI_REFERENCE`, above, is unset there), so
+    has the real recording (`WLXPP_OHDPI_REFERENCE`, above, is unset there), so
     without this the run/sample ratio is unguarded in CI specifically. This
     says nothing about how many runs a real session should have, and nothing
     about the figure `test_the_run_count_measured_against_the_reference_
@@ -4100,7 +4100,7 @@ def test_the_run_encoding_stays_far_below_one_run_per_sample(stepped_session):
     sample) would fail here, loudly, long before anyone reached for the
     design spec's own number.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     # Every detector: the run/sample ratio is a claim about the ENCODING, and
@@ -4162,7 +4162,7 @@ def _delete_fixture_paramset(name: str) -> None:
     and if the fixture's row was never inserted at all, the filter simply
     finds nothing and this returns having done nothing, rather than raising.
     """
-    from wl_preproc.schema import paramset
+    from wl_xpreproc.schema import paramset
 
     rows = (paramset.ParamSet & {"paramset_type": "eye_detection"}).to_dicts()
     stale = [row for row in rows if row["params"].get("detector") == name]
@@ -4245,10 +4245,10 @@ def test_a_multi_kind_detector_populates_and_keeps_its_vocabulary(stepped_sessio
     from dataclasses import replace
     from unittest.mock import patch
 
-    from wl_preproc import daemon
-    from wl_preproc.eye.detect.labels import Label, LabelledInterval
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.eye.detect.labels import Label, LabelledInterval
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import detect
 
     def detect_two_kinds(
         gaze_deg, velocity_deg_s, available, fs_hz, params: EngbertKlieglParams
@@ -4355,10 +4355,10 @@ def test_a_multi_kind_detector_writes_all_three_traces(stepped_session, prefix):
     from dataclasses import replace
     from unittest.mock import patch
 
-    from wl_preproc import daemon
-    from wl_preproc.eye.detect.labels import Label, LabelledInterval
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.eye.detect.labels import Label, LabelledInterval
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import detect
 
     def detect_two_kinds(
         gaze_deg, velocity_deg_s, available, fs_hz, params: EngbertKlieglParams
@@ -4436,8 +4436,8 @@ def test_nystrom_holmqvist_populates_all_three_traces(stepped_session, prefix):
     Through `daemon.run_once()`, never `make()` by hand: stage 1's worst
     defect was that nothing in production registered the detection paramsets,
     and it stayed invisible because every test registered its own."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
 
@@ -4476,8 +4476,8 @@ def test_the_conjunction_of_a_pso_detector_can_carry_pso(stepped_session, prefix
     run`, below, is the test that closes that gap, on a fixture
     (`glissade_session`) built to contain a genuine post-saccadic wobble in
     both eyes."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
 
@@ -4518,8 +4518,8 @@ def test_a_real_saccade_and_glissade_produce_a_binocular_pso_conjunction_run(
 
     Through `daemon.run_once()`, never `make()` by hand, matching every
     other test in this file."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import detect
 
     session_key, _report = glissade_session
 
@@ -4543,8 +4543,8 @@ def test_a_binocular_slow_ramp_produces_a_pursuit_conjunction_run(pursuit_sessio
     fixture where both eyes follow a slow ramp, the real detector's own
     conjunction carries `pursuit`. Through `daemon.run_once()`, as every test
     in this file is."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import detect
 
     session_key, _report = pursuit_session
 
@@ -4604,9 +4604,9 @@ def test_registering_a_third_detector_does_not_raise(daemon_module):
     naming nothing."""
     from dataclasses import dataclass, replace
 
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import detect, paramset
 
     @dataclass(frozen=True, slots=True)
     class _ThirdParams:
@@ -4660,10 +4660,10 @@ def test_the_shared_threshold_still_wins_over_a_detectors_own_field():
     NO existing test. This is the test that would."""
     from dataclasses import dataclass, replace
 
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.measure import MICROSACCADE_MAX_DEG
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.measure import MICROSACCADE_MAX_DEG
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import detect
 
     shadowing_value = MICROSACCADE_MAX_DEG + 4.0
 
@@ -4697,9 +4697,9 @@ def test_bmds_own_events_are_measured_from_take_off_and_its_copied_saccades_are_
     trace. The saccades it copies from Engbert-Kliegl carry no reliability
     and are measured as `measure` measures them. No other detector, and no
     conjunction, uses the rule."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema.detect import _measured_from_takeoff
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema.detect import _measured_from_takeoff
 
     bmd, ek = get_detector("bmd"), get_detector("engbert_kliegl")
     assert _measured_from_takeoff(bmd, "left", Label.MICROSACCADE, 0.8)
@@ -4733,7 +4733,7 @@ def test_every_stored_event_row_carries_the_geometry_its_amplitude_reads(stepped
     - any other row has none of the five."""
     import math
 
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     geometry = ("start_x_deg", "start_y_deg", "end_x_deg", "end_y_deg", "direction_deg")
@@ -4770,7 +4770,7 @@ def test_a_planted_steps_stored_direction_is_the_planted_direction(stepped_sessi
     within `_DIRECTION_TOLERANCE_DEG`. BMD is read on its drifting copy
     (`_HELD_ON_A_DRIFTING_EYE`), and NSLR is not held below 1 deg
     (`_NOT_USED_BELOW_1_DEG`)."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     positions = [0.0]
     for step in _STEPS_PX:
@@ -4803,7 +4803,7 @@ def test_a_planted_steps_stored_direction_is_the_planted_direction(stepped_sessi
 
 
 def _offered(n, withheld=()):
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.labels import Label
 
     offered = np.full(n, None, dtype=object)
     for index in withheld:
@@ -4816,8 +4816,8 @@ def test_a_one_eye_event_the_other_eye_could_not_see_is_kept_whole():
     eye's saccade, so the right eye could not have confirmed it. It is kept
     whole, and marked `left` along its whole length, including where both
     eyes were usable (section 4)."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_fallback
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_fallback
 
     saccade = Run(10, 20, Label.SACCADE)
     kept, source = _conjunction_fallback([saccade], [], _offered(40), _offered(40, range(15, 40)))
@@ -4830,8 +4830,8 @@ def test_a_one_eye_event_the_other_eye_lost_data_during_is_kept_whole():
     one-eye event whole when the other eye's data was missing at any point
     during it. A loss is carried by a run of its own eye, and never confirms
     the other eye's (the final review of 2026-11-07, C1)."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_fallback
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_fallback
 
     saccade = Run(10, 20, Label.SACCADE)
     right = _offered(40)
@@ -4843,8 +4843,8 @@ def test_a_one_eye_event_the_other_eye_lost_data_during_is_kept_whole():
 
 def test_an_unmatched_event_the_other_eye_could_see_is_still_dropped():
     """The two-eye rule stands wherever both eyes were usable throughout."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_fallback
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_fallback
 
     kept, source = _conjunction_fallback([Run(10, 20, Label.SACCADE)], [], _offered(40), _offered(40))
     assert kept == []
@@ -4856,8 +4856,8 @@ def test_a_label_the_conjunction_does_not_carry_is_never_kept():
     intersected (`labels.py::kind_of` is `None`), so NSLR's own fixation run
     is not kept at a mask edge, and the which-eye trace stays `both` over
     its usable samples."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_fallback
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_fallback
 
     kept, source = _conjunction_fallback([Run(10, 20, Label.FIXATION)], [], _offered(40), _offered(40, [15]))
     assert kept == []
@@ -4873,8 +4873,8 @@ def test_an_event_the_other_eye_saw_only_in_part_is_kept_whole(right_label):
     could not have seen the whole event, so the left eye's run is kept
     whole. The right eye's run, over which the left eye was usable
     throughout, is not a candidate."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_fallback
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_fallback
 
     saccade = Run(10, 20, Label.SACCADE)
     kept, _ = _conjunction_fallback([saccade], [Run(12, 18, Label(right_label))],
@@ -4888,8 +4888,8 @@ def test_two_candidates_that_overlap_or_touch_are_both_dropped(right_run):
     """Spec section 2's ruling, as widened while building: each eye was
     withheld somewhere in the other's run, so both are candidates, and they
     overlap or touch, so both are dropped."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_fallback
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_fallback
 
     right = {"different kind, overlapping": Run(18, 26, Label.PSO),
              "one label, touching": Run(20, 26, Label.SACCADE),
@@ -4902,7 +4902,7 @@ def test_two_candidates_that_overlap_or_touch_are_both_dropped(right_run):
 def test_the_which_eye_trace_names_the_usable_eyes():
     """Spec section 4, with nothing kept: `both`, `left` where only the left
     eye was usable, `right` where only the right, `neither` where no eye."""
-    from wl_preproc.schema.detect import _conjunction_fallback, _value_runs
+    from wl_xpreproc.schema.detect import _conjunction_fallback, _value_runs
 
     _kept, source = _conjunction_fallback([], [], _offered(12, [6, 7, 8, 9]), _offered(12, [2, 3, 8, 9]))
     assert _value_runs(source) == [(0, 2, "both"), (2, 4, "left"), (4, 6, "both"), (6, 8, "right"),
@@ -4916,8 +4916,8 @@ def test_where_one_eye_alone_is_usable_the_conjunction_takes_its_events_whole():
     glissade. The two-eye intersection inside the left eye's saccade gives
     way to it. Where one eye is usable the fill is `None`, painted
     `fixation`."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _conjunction_parts
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _conjunction_parts
 
     left = [Run(10, 20, Label.SACCADE), Run(30, 40, Label.DRIFT)]
     right = [Run(10, 14, Label.SACCADE), Run(22, 28, Label.PSO)]
@@ -4939,8 +4939,8 @@ def test_a_kept_one_eye_event_is_stored_as_its_own_eyes_row(detector_name, rule,
     under that eye's rules -- NSLR's landing sample, BMD's take-off sample
     for its own events, neither of which the conjunction's two-eye runs use
     -- and carries its own reliability."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.measure import measure_event_run
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.measure import measure_event_run
 
     gaze, v, _brief, _long, _intervals = _insert_trace_inputs()
     left_gaze = gaze * 2.0
@@ -4968,7 +4968,7 @@ def test_a_conjunction_run_is_measured_on_the_eye_usable_throughout_it(withheld,
     *Until the final review of 2026-09-28 this named a two-eye saccade
     joined by its one-eye continuation, which no longer arises; true when
     written.*"""
-    from wl_preproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.labels import Label, Run
 
     gaze, v, *_ = _insert_trace_inputs()
     eye_gaze = {"left": gaze * 2.0, "right": gaze * 3.0}
@@ -4999,7 +4999,7 @@ def _withhold_one_eye_then_both(session_dir) -> None:
     first planted step to 150 ms after its onset, so only the left eye can
     see it, and BOTH eyes' over `_BOTH_WITHHELD_S`. `_build_stepped_session`
     puts the detection trial after four calibration trials."""
-    from wl_preproc.synth.ohdpi import HEADER
+    from wl_xpreproc.synth.ohdpi import HEADER
 
     (ohdpi_txt,) = (session_dir / "ohdpi").glob("*.txt")
     lines = ohdpi_txt.read_text(encoding="utf-8").splitlines()
@@ -5045,7 +5045,7 @@ def test_the_both_eyes_trace_keeps_a_step_only_the_left_eye_could_see(one_eye_ga
     planted step, every registered detector's both-eyes trace still carries
     it. It is marked `left` in `EyeDetection.Source`, which tiles the trace,
     and it is measured as the left eye's own row."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, planted, _both_withheld_row = one_eye_gap_session
     first = planted[0]
@@ -5079,7 +5079,7 @@ def test_where_neither_eye_is_usable_the_both_eyes_trace_keeps_the_left_masks_la
     """Spec section 1's last row: with both eyes withheld, the both-eyes
     trace carries the left eye's own mask label, as it did before the
     fallback -- not `fixation` -- and `EyeDetection.Source` says `neither`."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     def covering(table, trace, name, start, stop):
         (row,) = (table & {**session_key, "trace": trace, **_detector(name)}
@@ -5099,7 +5099,7 @@ def test_where_neither_eye_is_usable_the_both_eyes_trace_keeps_the_left_masks_la
 def test_the_which_eye_trace_is_both_throughout_when_both_eyes_are_usable(stepped_session):
     """Spec section 4: the stepped session withholds nothing, so every
     registered detector's both-eyes trace draws on both eyes throughout."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _ = stepped_session
     for name in _detector_names():
@@ -5112,8 +5112,8 @@ def test_the_which_eye_trace_is_both_throughout_when_both_eyes_are_usable(steppe
 def _stored_conjunction(detector_name, left, right, gaze, v, left_offered, right_offered):
     """The conjunction's stored event rows for two eyes' runs, assembled as
     `EyeDetection.make()` assembles them, at the detector's default params."""
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema.detect import (
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema.detect import (
         _conjunction_label,
         _conjunction_parts,
         _conjunction_runs,
@@ -5152,7 +5152,7 @@ def test_a_two_eye_saccade_whose_other_eye_drops_out_mid_flight_is_one_event(det
     stores ONE event: the left eye's run whole, as the left eye's own row
     stores it -- never the intersection plus a one-eye fragment whose label
     contradicts its amplitude."""
-    from wl_preproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.labels import Label, Run
 
     gaze, v = _a_saccade(60, 80, 0.075)
     left_offered = np.full(200, None, dtype=object)
@@ -5173,7 +5173,7 @@ def test_a_two_eye_saccade_is_one_event_when_the_other_eye_stops_short_of_its_bl
     """The final review's C1, second shape: the right eye's run ends two
     samples before its mask withholds, so the intersection and the left
     eye's one-eye stretch are separated by `fixation`. Still one event."""
-    from wl_preproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.labels import Label, Run
 
     gaze, v = _a_saccade(55, 80, 0.2)
     left_offered = np.full(200, None, dtype=object)
@@ -5192,9 +5192,9 @@ def test_a_two_eye_saccade_whose_eyes_drop_out_at_opposite_ends_keeps_its_inters
     What stands is the two-eye intersection, labelled from its own
     amplitude as before this branch; nothing of either run is stored as a
     one-eye fragment."""
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.schema.detect import _eye_detection_params
-    from wl_preproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.schema.detect import _eye_detection_params
+    from wl_xpreproc.eye.detect.registry import get_detector
 
     gaze, v = _a_saccade(58, 80, 0.075)
     left_offered = np.full(200, None, dtype=object)
@@ -5220,7 +5220,7 @@ def test_a_two_eye_span_gives_way_only_where_a_kept_run_covers_it():
     share a label, and are stored as one run, as the left eye's own trace
     stores its two runs. Six such spans on the reference recording, all
     Nystrom-Holmqvist's (2026-09-28)."""
-    from wl_preproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.labels import Label, Run
 
     gaze, v = _a_saccade(40, 80, 0.1)
     left_offered = np.full(200, None, dtype=object)
@@ -5244,7 +5244,7 @@ _GLITCH_PX = 1000.0
 
 
 def _inject_left_eye_glitches(session_dir) -> None:
-    from wl_preproc.synth.ohdpi import HEADER
+    from wl_xpreproc.synth.ohdpi import HEADER
 
     (ohdpi_txt,) = (session_dir / "ohdpi").glob("*.txt")
     lines = ohdpi_txt.read_text(encoding="utf-8").splitlines()
@@ -5284,7 +5284,7 @@ def test_no_detector_stores_a_tracker_glitch_as_a_saccade(glitch_session):
     reads it. Each planted glitch is a 5 deg jump and back, which the shared
     five-point velocity reads as about 830 deg/s, under the mask's 1000 deg/s
     limit -- so before the repair it was usable, and detected."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, glitch_rows = glitch_session
     for name in _detector_names():
@@ -5299,7 +5299,7 @@ def test_no_detector_stores_a_tracker_glitch_as_a_saccade(glitch_session):
 def test_the_share_of_gaze_repaired_is_stored_per_eye(glitch_session):
     """`EyeValidity.frac_glitch_repaired`: the seven planted samples in the
     left eye, none in the right."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session_key, _report, _rows = glitch_session
     rows = {r["eye"]: r for r in (detect.EyeValidity & session_key).to_dicts()}
@@ -5322,9 +5322,9 @@ def _across_the_cut(n_samples=30):
 def test_the_conjunction_label_reads_the_paramsets_geometry():
     """As it reads the cut, from the paramset dict; a paramset without the key
     means per-axis (amendment 3)."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema.detect import _conjunction_label
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema.detect import _conjunction_label
 
     detector, gaze = get_detector("engbert_kliegl"), _across_the_cut()
     true = _conjunction_label(detector, {"microsaccade_max_deg": 1.0, "geometry": "true-angle"}, gaze)
@@ -5333,8 +5333,8 @@ def test_the_conjunction_label_reads_the_paramsets_geometry():
 
 
 def test_insert_trace_measures_in_the_geometry_it_is_given():
-    from wl_preproc.eye.detect.labels import Label, Run
-    from wl_preproc.eye.detect.measure import amplitude
+    from wl_xpreproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.measure import amplitude
 
     gaze = _across_the_cut()
     sizes = {}
@@ -5350,7 +5350,7 @@ def test_a_paramsets_geometry_is_read_once_and_an_unknown_one_refused():
     """True-angle spec section 3, amendment 3: absent, per-axis; a value that
     is neither setting is refused where the stage reads it, rather than
     detecting per axis and failing later in measurement."""
-    from wl_preproc.schema.detect import _geometry_of
+    from wl_xpreproc.schema.detect import _geometry_of
 
     assert _geometry_of({}) == "per-axis"
     assert _geometry_of({"geometry": "true-angle"}) == "true-angle"
@@ -5363,7 +5363,7 @@ def test_a_two_eye_saccade_across_a_dropped_frame_is_measured_on_its_eyes_measur
     that eye's measured samples', never the speed of the rows whose velocity
     spans the gap, which the even spacing inflates (the final review of
     2026-11-07, I1)."""
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.schema import detect, paramset
 
     key = dropped_frame_session
     gap = _DROPPED_FRAME_ROW - 1
@@ -5383,7 +5383,7 @@ def test_a_session_that_recorded_no_field_is_masked_at_the_placeholder(dropped_f
     """No `config.json`, so no setup: the region is the paramset's own, and
     the mask says so (design spec `2026-11-06-eye-lost-data-and-region-design.md`
     section 7)."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     rows = (detect.EyeValidity & dropped_frame_session & {"status": "computed"}).to_dicts()
     assert rows and {(row["region_half_width_deg"], row["region_half_height_deg"], row["region_from_setup"])
@@ -5396,9 +5396,9 @@ def test_a_flagged_saccade_is_left_out_of_each_fit_and_the_report_says_so(droppe
     main sequence and vigor fit only saccades measured throughout, and the
     daily report counts what each fit left out, and names each eye masked at
     the placeholder region."""
-    from wl_preproc.cli.report import _placeholder_region_lines, _vigor_lines
-    from wl_preproc.eye.detect.main_sequence import DEFAULT_MAIN_SEQUENCE_PARAMS
-    from wl_preproc.schema import detect, main_sequence, paramset
+    from wl_xpreproc.cli.report import _placeholder_region_lines, _vigor_lines
+    from wl_xpreproc.eye.detect.main_sequence import DEFAULT_MAIN_SEQUENCE_PARAMS
+    from wl_xpreproc.schema import detect, main_sequence, paramset
 
     key = dropped_frame_session
     (ek,) = [row["paramset_idx"] for row in (paramset.ParamSet & {"paramset_type": "eye_detection"}).to_dicts()
@@ -5424,8 +5424,8 @@ def test_the_report_on_a_mask_table_read_without_its_region_names_the_statements
     read it names the statements (the final review of 2026-11-07)."""
     import datetime
 
-    from wl_preproc.cli.report import build_report
-    from wl_preproc.schema import detect
+    from wl_xpreproc.cli.report import build_report
+    from wl_xpreproc.schema import detect
 
     key = dropped_frame_session
     heading = detect.EyeValidity.heading

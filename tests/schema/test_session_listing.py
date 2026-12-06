@@ -15,7 +15,7 @@ def listed(dj_conn, prefix, tmp_path_factory):
     """Two sessions, then one daemon pass. `runs`: its blocks wrapped in
     runs, run 1 faulted (its block unclosed), and SpikeGLX restarted at 11 s
     with a new bank, inside run 2. `plain`: no run markers."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     sessions = {
@@ -44,8 +44,8 @@ def listed(dj_conn, prefix, tmp_path_factory):
 
 
 def test_an_entry_reads_what_the_daemon_measured(listed):
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.schema import ephys
 
     recipe, key = listed["runs"]
     entry = session_entry(key)
@@ -75,7 +75,7 @@ def test_an_entry_carries_what_wl_xcons_record_says_the_session_was(listed):
     run ran against, and each accepted warning, its run as the measured run's
     number and its acceptor without the token (design spec
     `2026-10-14-session-kind-and-warnings-design.md` section 4)."""
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     recipe, key = listed["runs"]
     entry = session_entry(key)
@@ -97,7 +97,7 @@ def test_an_entry_counts_the_training_records_and_names_its_clock(listed):
     change, a pause and a manual reward, counted from the database; the
     resume and the note are in neither count. A session wl-xcon did not run
     has none to count, and the sync box kept time in both."""
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     _recipe, key = listed["runs"]
     entry = session_entry(key)
@@ -114,7 +114,7 @@ def test_the_listing_does_not_read_the_colour_model_it_does_not_list(listed, mon
     kind's deferred minor 4)."""
     import datajoint as dj
 
-    from wl_preproc.listing.entry import gather_all
+    from wl_xpreproc.listing.entry import gather_all
 
     keys = [key for _recipe, key in listed.values()]
     connection, sent = dj.conn(), []
@@ -134,7 +134,7 @@ def test_the_listing_does_not_read_the_colour_model_it_does_not_list(listed, mon
 def test_one_sessions_entry_is_found_by_its_key_in_any_form_mysql_compares(listed):
     """Its time as text too, as the per-session reading took it (the M9
     review's M1); a session that has not landed is named."""
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     _recipe, key = listed["runs"]
     assert session_entry({**key, "session_datetime": key["session_datetime"].isoformat(sep=" ")}) == session_entry(key)
@@ -143,7 +143,7 @@ def test_one_sessions_entry_is_found_by_its_key_in_any_form_mysql_compares(liste
 
 
 def test_a_session_without_run_markers_is_listed_waiting(listed):
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     _recipe, key = listed["plain"]
     entry = session_entry(key)
@@ -157,8 +157,8 @@ def test_a_block_with_no_stored_trial_lists_none(listed):
     database (the listing's M9), where a count over a join that keeps every
     block counts one for a block it matched to nothing (the M9 review's C1).
     Removed again before the change log's tests."""
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.schema import core, pipeline
 
     _recipe, key = listed["runs"]
     run = (core.Run & key & {"run_number": 2}).fetch1()
@@ -175,9 +175,9 @@ def test_a_block_with_no_stored_trial_lists_none(listed):
 
 
 def test_get_sessions_lists_each_logged_session_as_it_stands_and_its_cursor(listed, prefix):
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.responder.sessions import list_sessions
-    from wl_preproc.schema import ingest
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.responder.sessions import list_sessions
+    from wl_xpreproc.schema import ingest
 
     listing = list_sessions(None, prefix=prefix)
     assert listing["cursor"] == max(ingest.SessionChange.to_arrays("change_seq"))
@@ -192,14 +192,14 @@ def test_get_sessions_lists_each_logged_session_as_it_stands_and_its_cursor(list
 
 
 def _changes(key):
-    from wl_preproc.schema import ingest
+    from wl_xpreproc.schema import ingest
 
     return (ingest.SessionChange & key).to_dicts(order_by="change_seq")
 
 
 def test_one_pass_logs_each_listed_session_once_with_its_entrys_digest(listed):
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.listing.stage import digest
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.listing.stage import digest
 
     for _recipe, key in listed.values():
         (change,) = _changes(key)
@@ -207,7 +207,7 @@ def test_one_pass_logs_each_listed_session_once_with_its_entrys_digest(listed):
 
 
 def test_an_unchanged_entry_is_not_logged_again(listed):
-    from wl_preproc.listing.stage import run_stage
+    from wl_xpreproc.listing.stage import run_stage
 
     before = {name: len(_changes(key)) for name, (_recipe, key) in listed.items()}
     _appended, errors = run_stage()
@@ -218,14 +218,14 @@ def test_an_unchanged_entry_is_not_logged_again(listed):
 def test_a_fact_that_arrives_later_lists_the_session_again(listed, prefix):
     """A rejected segment recorded after the first listing changes the entry,
     so that session alone is logged again; removing it logs it once more."""
-    from wl_preproc.listing.stage import run_stage
-    from wl_preproc.schema import core
+    from wl_xpreproc.listing.stage import run_stage
+    from wl_xpreproc.schema import core
 
     _recipe, key = listed["runs"]
     _plain, other = listed["plain"]
     row = {**key, "system": "spikeglx", "file_path": "late/run_g9_t0.nidq.bin", "reason": "late"}
-    from wl_preproc.responder.sessions import list_sessions
-    from wl_preproc.schema import ingest
+    from wl_xpreproc.responder.sessions import list_sessions
+    from wl_xpreproc.schema import ingest
 
     before, other_before = len(_changes(key)), len(_changes(other))
     cursor = max(ingest.SessionChange.to_arrays("change_seq"))
@@ -243,9 +243,9 @@ def test_a_fact_that_arrives_later_lists_the_session_again(listed, prefix):
 
 def test_a_pass_leaves_the_listing_to_a_process_holding_its_lock(listed, prefix):
     from tests.schema.test_request import _raw_connection
-    from wl_preproc import daemon
-    from wl_preproc.nwb.lock import lock_name
-    from wl_preproc.schema import core
+    from wl_xpreproc import daemon
+    from wl_xpreproc.nwb.lock import lock_name
+    from wl_xpreproc.schema import core
 
     _recipe, key = listed["runs"]
     row = {**key, "system": "spikeglx", "file_path": "late/run_g8_t0.nidq.bin", "reason": "late"}
@@ -261,7 +261,7 @@ def test_a_pass_leaves_the_listing_to_a_process_holding_its_lock(listed, prefix)
         other.close()
         (core.RejectedSegment & row).delete_quick()
     assert len(_changes(key)) == before
-    assert any(error.startswith("SessionChange: another wlpp process holds the listing lock")
+    assert any(error.startswith("SessionChange: another wlxpp process holds the listing lock")
                for error in report["errors"])
 
 
@@ -269,8 +269,8 @@ def test_a_pass_leaves_the_listing_to_a_process_holding_its_lock(listed, prefix)
 def test_a_session_whose_entry_fails_is_named_in_the_error(listed, prefix, monkeypatch):
     """GET /sessions still answers 500, which wl.works retries, and the error
     names the session (final review M5)."""
-    from wl_preproc.listing import entry
-    from wl_preproc.responder.sessions import list_sessions
+    from wl_xpreproc.listing import entry
+    from wl_xpreproc.responder.sessions import list_sessions
 
     real = entry.build_entry
 
@@ -286,7 +286,7 @@ def test_a_session_whose_entry_fails_is_named_in_the_error(listed, prefix, monke
 
 def test_a_stage_that_cannot_read_reports_it_instead_of_raising(listed, monkeypatch):
     """So the daemon's later stages still run (final review M7)."""
-    from wl_preproc.listing import stage
+    from wl_xpreproc.listing import stage
 
     def broken():
         raise RuntimeError("the database went away")
@@ -301,7 +301,7 @@ def test_a_stage_that_cannot_read_reports_it_instead_of_raising(listed, monkeypa
 
 
 def test_the_stage_reads_each_table_once_however_many_sessions_it_lists(listed, monkeypatch, selects):
-    from wl_preproc.listing import stage
+    from wl_xpreproc.listing import stage
 
     keys = [key for _recipe, key in listed.values()]
 
@@ -319,8 +319,8 @@ def test_the_stage_reads_each_table_once_however_many_sessions_it_lists(listed, 
 def test_get_sessions_reads_each_table_once_however_many_sessions_it_lists(listed, prefix, selects):
     """The cursors are chosen from the change log so that one, then two,
     sessions changed after them."""
-    from wl_preproc.responder.sessions import list_sessions
-    from wl_preproc.schema import ingest
+    from wl_xpreproc.responder.sessions import list_sessions
+    from wl_xpreproc.schema import ingest
 
     changes = ingest.SessionChange.to_dicts(order_by="change_seq DESC")
     after, seen = {}, set()
@@ -341,7 +341,7 @@ def test_get_sessions_reads_each_table_once_however_many_sessions_it_lists(liste
 def test_the_rigs_pauses_are_counted_from_stored_rows_apart_from_a_persons(listed):
     """A member's pause, the rig's own (`by.kind` "system") and one with no actor, landed and read back:
     the person's two are `pauses`, the rig's is `system_pauses`."""
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     entry = session_entry(listed["rigpause"][1])
     assert (entry["training_records"]["pauses"], entry["training_records"]["system_pauses"]) == (2, 1)
@@ -352,9 +352,9 @@ def test_the_listing_carries_the_derived_montages(dj_conn, prefix, tmp_path_fact
     """Through one pass: the montage the stage stored, listed with the seq it was derived from."""
     from tests.identities import new_animal, new_serial
     from tests.positions import before_t0, land, put
-    from wl_preproc import daemon
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.schema import core
+    from wl_xpreproc import daemon
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.schema import core
 
     daemon.activate_all(prefix=prefix)
     session = new_animal().session()
@@ -383,8 +383,8 @@ def test_a_retired_montage_names_its_unbuilt_activations(dj_conn, prefix, tmp_pa
     """Spec section 4.4 (amended): activation 1 of montage 2 is the derivative, never built, and has no `GET /nwb`
     entry; the listing states it. Montages 1 and 3 and the reopen with its reason are listed, placed."""
     from tests.positions import reopen_moved_probe
-    from wl_preproc import daemon
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc import daemon
+    from wl_xpreproc.listing.entry import session_entry
 
     daemon.activate_all(prefix=prefix)
     fired = reopen_moved_probe(daemon, prefix, tmp_path_factory)

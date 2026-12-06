@@ -11,11 +11,11 @@ import os
 
 import pytest
 
-from wl_preproc.contracts.paths import SessionLayout
-from wl_preproc.ingest.params import PARAMS_FILENAME, register_session_params
-from wl_preproc.schema import paramset
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.contracts.paths import SessionLayout
+from wl_xpreproc.ingest.params import PARAMS_FILENAME, register_session_params
+from wl_xpreproc.schema import paramset
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 @pytest.fixture
@@ -62,7 +62,7 @@ def test_a_nested_unknown_key_inside_params_is_not_rejected(layout):
     `dict`, not a nested model. Section 5.3 describes one `ParamSet` table
     shared by preprocessing, artifact removal, clustering, LFP, MUA and eye
     detection, each with its own parameter shape, and nothing anywhere in this
-    codebase (checked: `wl_preproc/schema/paramset.py` stores `params` as an
+    codebase (checked: `wl_xpreproc/schema/paramset.py` stores `params` as an
     opaque content-hashed blob; no per-`paramset_type` schema exists) records
     which keys are "known" for a given `paramset_type`. Rejecting an "unknown"
     key inside `params` would mean rejecting against a reference set this

@@ -15,8 +15,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.synth.recipe import SyntheticTask
-from wl_preproc.synth.ohdpi import (
+from wl_xpreproc.synth.recipe import SyntheticTask
+from wl_xpreproc.synth.ohdpi import (
     _SACCADE_SEED_KEY,
     OHDPI_FPS,
     OHDPI_PRE_ROLL_S,
@@ -25,17 +25,17 @@ from wl_preproc.synth.ohdpi import (
     eye_traces,
     saccadic_gaze_px,
 )
-from wl_preproc.synth.recipe import EYE_RECIPE, RECIPES, BlockSpec, EyeCopy, MontageSpec, SessionRecipe
-from wl_preproc.synth.session import generate_session
-from wl_preproc.synth.spikeglx import (
+from wl_xpreproc.synth.recipe import EYE_RECIPE, RECIPES, BlockSpec, EyeCopy, MontageSpec, SessionRecipe
+from wl_xpreproc.synth.session import generate_session
+from wl_xpreproc.synth.spikeglx import (
     EYE_PROCESSING_MEDIAN_S,
     NIDQ_N_DIGITAL_WORDS,
     NIDQ_SAMPLE_RATE_HZ,
     SPIKEGLX_PRE_ROLL_S,
     eye_copy_frame_arrivals_s,
 )
-from wl_preproc.timebase import analog_copy
-from wl_preproc.timebase._nidq_meta import read_nidq_meta
+from wl_xpreproc.timebase import analog_copy
+from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
 
 N_XA = 16
 COPY_CHANNEL = 3

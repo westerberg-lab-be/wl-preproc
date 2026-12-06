@@ -4,7 +4,7 @@ clock's bridge and downtime, and each segment placed through one (design spec
 
 from __future__ import annotations
 
-from wl_preproc.nwb.timebase import bridge_notes
+from wl_xpreproc.nwb.timebase import bridge_notes
 
 
 def _bridge(**fields) -> dict:

@@ -1,6 +1,6 @@
 import pytest
 
-from wl_preproc.ephys.sorter_geometry import MultiShankSpacingUnsupported, kilosort_spacing
+from wl_xpreproc.ephys.sorter_geometry import MultiShankSpacingUnsupported, kilosort_spacing
 
 
 @pytest.mark.parametrize(
@@ -60,7 +60,7 @@ def test_the_32um_default_does_not_isolate_the_columns_as_section_7_claimed():
     import numpy as np
     from kilosort.spikedetect import nearest_chans, template_centers
 
-    from wl_preproc.ephys.geometry import electrode_rows
+    from wl_xpreproc.ephys.geometry import electrode_rows
 
     sites = electrode_rows("NP1032")[:64]
     xc = np.array([s["x_coord"] for s in sites], dtype=float)

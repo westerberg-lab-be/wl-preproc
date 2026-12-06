@@ -3,7 +3,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def cov(dj_conn, prefix):
-    from wl_preproc.schema import core, coverage, pipeline
+    from wl_xpreproc.schema import core, coverage, pipeline
 
     pipeline.activate(prefix=prefix)
     core.activate(prefix=prefix)
@@ -49,9 +49,9 @@ def test_trial_coverage_populates_a_row_for_every_trial_and_system(
     """
     import datetime
 
-    from wl_preproc.schema import core, events, ingest, pipeline, timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import core, events, ingest, pipeline, timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     ingest.activate(prefix=prefix)
     timebase.activate(prefix=prefix)

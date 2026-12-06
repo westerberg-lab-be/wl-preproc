@@ -15,7 +15,7 @@ DEMO = {"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -24,8 +24,8 @@ def daemon_module(dj_conn, prefix):
 @pytest.fixture(scope="module")
 def built(daemon_module, prefix, tmp_path_factory):
     """A demo, landed, listed and built."""
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.nwb.build import build
 
     _recipe, key = _restart_session(tmp_path_factory, None, runs=True, subject="dmnwb1",
                                     session_id="2025-07-13_01", rig_record={"demo": True})

@@ -1,4 +1,4 @@
-"""`wl_preproc/eye/xcon.py`: wl-xcon's own online
+"""`wl_xpreproc/eye/xcon.py`: wl-xcon's own online
 calibration log, read rather than mis-assembled or guessed at.
 
 Written as raw YAML text, not built through `yaml.safe_dump`, so each fixture
@@ -17,8 +17,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from wl_preproc.eye.calibration import CalibrationMap, CalibrationModel, OnlineCalibration
-from wl_preproc.eye.xcon import read_xcon_map
+from wl_xpreproc.eye.calibration import CalibrationMap, CalibrationModel, OnlineCalibration
+from wl_xpreproc.eye.xcon import read_xcon_map
 
 # Two eyes, deliberately DIFFERENT coefficients -- so a test comparing
 # `.left` against `.right` cannot pass by accident the way it could if both

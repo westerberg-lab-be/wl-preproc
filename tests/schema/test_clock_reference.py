@@ -28,12 +28,12 @@ def landed(dj_conn, prefix, tmp_path_factory):
     12.5 s from its fit (`rig_clock`); and an NI session dated years from both
     the rig's clock and any NI file (`manifest`). Deleted afterwards."""
     from tests.schema.test_eye_populate import _land
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import CI_RECIPE, NI_CLOCK_RECIPE, SYNTH_EPOCH
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase.clock import BARCODE_EPOCH
-    from wl_preproc.timebase.segments import session_reference
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import CI_RECIPE, NI_CLOCK_RECIPE, SYNTH_EPOCH
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase.clock import BARCODE_EPOCH
+    from wl_xpreproc.timebase.segments import session_reference
 
     daemon.activate_all(prefix=prefix)
     sessions = {}
@@ -62,13 +62,13 @@ def landed(dj_conn, prefix, tmp_path_factory):
 
 
 def _stored(key) -> dict:
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     return (timebase.ClockReference & key).fetch1()
 
 
 def test_a_sync_box_session_stores_its_first_barcodes_time(landed):
-    from wl_preproc.timebase.clock import BARCODE_EPOCH
+    from wl_xpreproc.timebase.clock import BARCODE_EPOCH
 
     sessions, report = landed
     key, _session_dir, first = sessions["barcode"]
@@ -79,7 +79,7 @@ def test_a_sync_box_session_stores_its_first_barcodes_time(landed):
 
 
 def test_an_ni_session_with_a_rig_clock_fit_stores_the_fits_time(landed):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     sessions, report = landed
     key, _session_dir, _first = sessions["rig_clock"]
@@ -95,7 +95,7 @@ def test_an_ni_session_with_a_rig_clock_fit_stores_the_fits_time(landed):
 
 
 def test_an_ni_session_far_from_every_source_stores_the_manifests_time(landed):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     sessions, report = landed
     key, _session_dir, _first = sessions["manifest"]
@@ -110,9 +110,9 @@ def test_an_ni_session_far_from_every_source_stores_the_manifests_time(landed):
 def test_the_listing_carries_the_stored_value_and_its_digest_follows_it(landed):
     """The entry lists the stored row, microseconds kept, and the listing
     stage's digest changes when the stored value does, so wl.works is told."""
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.listing.stage import digest
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.listing.stage import digest
+    from wl_xpreproc.schema import timebase
 
     sessions, _report = landed
     key, _session_dir, _first = sessions["rig_clock"]
@@ -133,8 +133,8 @@ def test_the_listing_carries_the_stored_value_and_its_digest_follows_it(landed):
 def test_the_build_waits_for_the_stored_value(landed):
     """A session whose t = 0 is not stored yet is not built: `readiness`
     names the wait, as for every other stage the file reads."""
-    from wl_preproc.nwb.gather import readiness
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.nwb.gather import readiness
+    from wl_xpreproc.schema import timebase
 
     sessions, _report = landed
     key, _session_dir, _first = sessions["manifest"]

@@ -8,9 +8,9 @@ import numpy as np
 import pytest
 
 from tests.scaling import _oracles
-from wl_preproc.eye.detect.consensus import PSO_AS_FIXATION, PSO_AS_SACCADE, _event_starts, comparison_mask
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.registry import DETECTORS
+from wl_xpreproc.eye.detect.consensus import PSO_AS_FIXATION, PSO_AS_SACCADE, _event_starts, comparison_mask
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.registry import DETECTORS
 
 PAIRS = list(itertools.combinations(sorted(DETECTORS), 2))
 

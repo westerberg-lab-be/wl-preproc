@@ -2,8 +2,8 @@ import struct
 
 import pytest
 
-from wl_preproc.synth.recipe import STIM_RECIPE, ChannelSpec
-from wl_preproc.synth.rhs_header import (
+from wl_xpreproc.synth.recipe import STIM_RECIPE, ChannelSpec
+from wl_xpreproc.synth.rhs_header import (
     BOARD_MODE_STIM_RECORD,
     MAGIC,
     MAJOR_VERSION,
@@ -170,7 +170,7 @@ def test_channel_names_come_from_the_recipe(tmp_path):
         rhs_signal_group_header,
     )
 
-    from wl_preproc.synth.recipe import ChannelSpec
+    from wl_xpreproc.synth.recipe import ChannelSpec
 
     named = tuple(
         ChannelSpec(name=f"C-{i:03d}", impedance_ohms=3.0e6)

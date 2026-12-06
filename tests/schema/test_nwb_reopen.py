@@ -25,43 +25,43 @@ _REASON = "serial moved after run 1 too"  # reopen_serial_moved's
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
 
 
 def _build_and_record(key, root):
-    from wl_preproc.nwb.build import build, record
-    from wl_preproc.nwb.gather import readiness
+    from wl_xpreproc.nwb.build import build, record
+    from wl_xpreproc.nwb.gather import readiness
 
     assert readiness(key) is None
     record(key, build(key, root))
 
 
 def _last_change_seq() -> int:
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     seqs = nwb_schema.NwbChange.to_arrays("change_seq")
     return int(max(seqs)) if len(seqs) else 0
 
 
 def _superseded_changes(key) -> list[dict]:
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     return (nwb_schema.NwbChange & key & {"kind": "superseded"}).to_dicts(order_by="change_seq")
 
 
 def _listed(prefix, since=None) -> dict:
     """`GET /nwb`'s files by activation."""
-    from wl_preproc.nwb.publish import activation_tuple
-    from wl_preproc.responder.nwb import list_files
+    from wl_xpreproc.nwb.publish import activation_tuple
+    from wl_xpreproc.responder.nwb import list_files
 
     return {activation_tuple({**entry["activation"]}): entry for entry in list_files(since, prefix=prefix)["files"]}
 
 
 def _tuple(key) -> tuple:
-    from wl_preproc.nwb.publish import activation_tuple
+    from wl_xpreproc.nwb.publish import activation_tuple
 
     return activation_tuple(key)
 
@@ -71,8 +71,8 @@ def _birth_unknown(subject: str):
     """The subject's date of birth unknown for the block, as
     `test_nwb_build.py`'s invalid-file tests make it: a file built inside is
     `invalid`, and its details are stale once the date is back."""
-    from wl_preproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
+    from wl_xpreproc.schema import pipeline
 
     where = {"subject": subject}
     birth = (pipeline.subject.Subject & where).fetch1("subject_birth_date")
@@ -91,8 +91,8 @@ def reopened(daemon_module, prefix, tmp_path_factory):
     montage 3's canonical accepted and built after it. Anything the shared
     database had left to note superseded is noted before the reopen, and the
     cursor taken there."""
-    from wl_preproc.nwb.build import note_superseded
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.nwb.build import note_superseded
+    from wl_xpreproc.responder.jobs import accept
 
     fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
     key = fired["key"]
@@ -115,7 +115,7 @@ def reopened(daemon_module, prefix, tmp_path_factory):
 @pytest.fixture(scope="module")
 def noted(reopened):
     """`note_superseded()` twice after the reopen: what each recorded."""
-    from wl_preproc.nwb.build import note_superseded
+    from wl_xpreproc.nwb.build import note_superseded
 
     return note_superseded(), note_superseded()
 
@@ -126,7 +126,7 @@ def test_a_retired_montages_file_is_superseded_by_the_correction(reopened, noted
     The file stays where it is."""
     from pathlib import Path
 
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     listed = _listed(prefix)
     retired, kept = reopened["canonicals"][2], reopened["canonicals"][1]
@@ -155,9 +155,9 @@ def test_the_correction_is_noted_once(reopened, noted, prefix):
 def test_an_activation_of_a_retired_montage_is_never_built(reopened, noted, tmp_path_factory):
     """Spec section 4.3: the derivative on montage 2, ready but never built
     before the correction, is not built by the stage, and no error names it."""
-    from wl_preproc.nwb.build import run_stage
-    from wl_preproc.nwb.gather import readiness
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.build import run_stage
+    from wl_xpreproc.nwb.gather import readiness
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     derivative = reopened["derivative"]
     assert readiness(derivative) is None
@@ -167,8 +167,8 @@ def test_an_activation_of_a_retired_montage_is_never_built(reopened, noted, tmp_
 
 
 def test_the_cli_will_not_build_it(reopened, noted, prefix, tmp_path_factory, capsys):
-    from wl_preproc.cli.main import main
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.cli.main import main
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     derivative = reopened["derivative"]
     assert main(_command(derivative, tmp_path_factory.mktemp("nwb-reopen-command"), prefix)) == 1
@@ -183,8 +183,8 @@ def replaced_then_reopened(noted, daemon_module, prefix, tmp_path_factory):
     replaced, the replacement built and the canonical noted superseded by it;
     then `reopen_serial_moved`. After `noted`, so that fixture counts only
     `reopened`'s session."""
-    from wl_preproc.nwb.build import note_superseded
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.nwb.build import note_superseded
+    from wl_xpreproc.responder.jobs import accept
 
     fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
     key, canonical = fired["key"], fired["canonicals"][2]
@@ -205,8 +205,8 @@ def test_a_superseded_and_then_retired_file_is_noted_again(replaced_then_reopene
     """D13: the canonical's first `superseded` change came before the
     retirement, so the correction records a second; the replacement, also
     of montage 2, gets its first. Both marks are listed."""
-    from wl_preproc.nwb.build import note_superseded
-    from wl_preproc.schema import core
+    from wl_xpreproc.nwb.build import note_superseded
+    from wl_xpreproc.schema import core
 
     canonical = replaced_then_reopened["canonicals"][2]
     replacement = replaced_then_reopened["replacement"]
@@ -262,7 +262,7 @@ def test_no_reason_reaches_the_file(reopened, noted, prefix):
     """D19: the reopen's reason is in no dataset or attribute of any built
     canonical of the session, montage 3's built after the reopen among them,
     and in nothing `GET /nwb` lists for them."""
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     activations = [*reopened["canonicals"].values(), reopened["successor"]]
     listed = _listed(prefix)
@@ -277,7 +277,7 @@ def test_a_kept_canonicals_file_stays_true_after_the_correction(reopened, noted,
     group 1 touched it, ends its description with the fixed sentence, which
     names no group. The reopen retires group 1 and keeps the file: no new
     change, and no superseded mark."""
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
     from tests.schema.test_nwb_probes import _shared_sentence
 
     kept = reopened["canonicals"][1]
@@ -296,8 +296,8 @@ def test_a_freed_sessions_retired_activation_asks_for_no_rehydration(reopened, n
     """D13: in a freed session the stage asks for a rehydration only to
     build what it would build; the derivative on retired montage 2 is never
     built, so no error names it, and nothing is recorded for it."""
-    from wl_preproc.nwb.build import run_stage
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.build import run_stage
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     derivative = reopened["derivative"]
     _recorded, errors = run_stage(tmp_path_factory.mktemp("nwb-reopen-freed"), freed=[_session(reopened)])
@@ -313,9 +313,9 @@ def test_a_retired_montages_invalid_file_survives_its_details_arriving(reopened,
     and the file stay as they were."""
     from pathlib import Path
 
-    from wl_preproc.nwb.build import resolved_invalid, run_stage
-    from wl_preproc.nwb.publish import activation_tuple
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.build import resolved_invalid, run_stage
+    from wl_xpreproc.nwb.publish import activation_tuple
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     retired = reopened["canonicals"][2]
     before = (nwb_schema.NwbFile & retired).fetch1()
@@ -332,10 +332,10 @@ def test_a_reopened_session_passes_the_canonical_check_on_its_current_montages(r
     """Final review I1: reclaim counts a session's CURRENT montages only. Montage 2, retired by the correction,
     holds a canonical whose file is `invalid`; it must not block the session for good, while montages 1 and 3 have
     their canonicals written and (as the publish stage would have left them) placed."""
-    from wl_preproc.archive.reclaim import _canonical_nwb
-    from wl_preproc.schema import core
+    from wl_xpreproc.archive.reclaim import _canonical_nwb
+    from wl_xpreproc.schema import core
 
     key = reopened["key"]
     assert (core.RetiredMontage & key).to_arrays("montage_id").tolist() == [2]
-    monkeypatch.setattr("wl_preproc.nwb.publish.current_placement", lambda activation: {"tier": "fast"})
+    monkeypatch.setattr("wl_xpreproc.nwb.publish.current_placement", lambda activation: {"tier": "fast"})
     assert _canonical_nwb(key, prefix) == (True, "")

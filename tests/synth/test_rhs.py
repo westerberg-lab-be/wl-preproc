@@ -3,17 +3,17 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from wl_preproc.synth.rhs import (
+from wl_xpreproc.synth.rhs import (
     BARCODE_DIGITAL_BIT,
     RHS_PRE_ROLL_S,
     RHS_SAMPLE_RATE_HZ,
     STROBE_DIGITAL_BIT,
     write_rhs,
 )
-from wl_preproc.synth.recipe import CI_RECIPE, STIM_RECIPE
-from wl_preproc.synth.rhs_header import MAGIC
-from wl_preproc.synth.stim import SETTLE_DURATION_S, unpack_stim_word
-from wl_preproc.synth.timeline import build_timeline
+from wl_xpreproc.synth.recipe import CI_RECIPE, STIM_RECIPE
+from wl_xpreproc.synth.rhs_header import MAGIC
+from wl_xpreproc.synth.stim import SETTLE_DURATION_S, unpack_stim_word
+from wl_xpreproc.synth.timeline import build_timeline
 
 # STIM_RECIPE declares no channels, so write_rhs_header applies its Port A
 # default. Spelled out rather than derived from the emitter: a test that asks the
@@ -289,7 +289,7 @@ def test_header_declares_the_stim_step_size(tmp_path):
     """
     extractors = pytest.importorskip("spikeinterface.extractors")
 
-    from wl_preproc.synth.rhs import STIM_STEP_SIZE_A
+    from wl_xpreproc.synth.rhs import STIM_STEP_SIZE_A
 
     _, out, _ = emit(tmp_path)
     header = (out / "info.rhs").read_bytes()

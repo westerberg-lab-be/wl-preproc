@@ -36,8 +36,8 @@ EVENTS = [{"time_s": 1.0, "event_type": "TRIAL_START", "trial_id": 1, "block_id"
 def _write(tmp_path, build):
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.session import new_file
-    from wl_preproc.nwb.write import write_atomically
+    from wl_xpreproc.nwb.session import new_file
+    from wl_xpreproc.nwb.write import write_atomically
 
     nwb = new_file(SESSION)
     build(nwb)
@@ -58,7 +58,7 @@ def test_the_file_is_one_activation_on_session_time(tmp_path):
 
 
 def test_runs_blocks_trials_and_events(tmp_path):
-    from wl_preproc.nwb.intervals import add_blocks, add_runs, add_task_events, add_trials
+    from wl_xpreproc.nwb.intervals import add_blocks, add_runs, add_task_events, add_trials
 
     def build(nwb):
         add_runs(nwb, RUNS, ["ohdpi", "spikeglx"])
@@ -91,7 +91,7 @@ def test_runs_blocks_trials_and_events(tmp_path):
 def test_the_trials_carry_their_condition_and_the_settings_that_varied(tmp_path):
     """Design spec `2026-09-29-nwb-publishing-design.md` section 2.2: the
     condition's name, and one column per setting that varied."""
-    from wl_preproc.nwb.intervals import add_trials
+    from wl_xpreproc.nwb.intervals import add_trials
 
     trials = [{**TRIALS[0], "condition": "contrast-50", "settings": {"contrast": 0.5, "xy": "[0, 5]"}},
               {**TRIALS[0], "trial_id": 2, "start_s": 4.0, "stop_s": 5.0, "condition": "",
@@ -107,7 +107,7 @@ def test_the_trials_carry_their_condition_and_the_settings_that_varied(tmp_path)
 def test_the_trials_carry_what_the_rigs_record_says_of_each_trial(tmp_path):
     """Design spec `2026-11-07-rig-record-fields-design.md` section 3: one
     column per field some trial's line carries, described."""
-    from wl_preproc.nwb.intervals import add_trials
+    from wl_xpreproc.nwb.intervals import add_trials
 
     trials = [{**TRIALS[0], "record": {"counting": "owed", "repeat_of": -1, "planned_lead_in": 1}},
               {**TRIALS[0], "trial_id": 2, "start_s": 4.0, "stop_s": 5.0,
@@ -125,7 +125,7 @@ def test_the_stimulus_tables_join_the_rig_record_module_or_make_it(tmp_path):
     """Design spec `2026-11-07-rig-record-fields-design.md` section 4: a
     table with no row is not written; the module is made when the session
     has no record of its own."""
-    from wl_preproc.nwb.rig_record import add_rig_tables
+    from wl_xpreproc.nwb.rig_record import add_rig_tables
 
     entry = {"trial_id": 1, "entry": 0, "stimulus": "fix", "kind": "show", "frame": 1, "off": -1, "changed": "",
              "drawn": 1, "unresolved": "", "x_deg": 0.0, "y_deg": 0.0, "eccentricity_deg": 0.0,
@@ -148,7 +148,7 @@ def test_the_stimulus_tables_join_the_rig_record_module_or_make_it(tmp_path):
 
 def test_runs_and_blocks_carry_what_the_rigs_record_says_of_them(tmp_path):
     """Design spec `2026-11-07-rig-record-fields-design.md` section 5."""
-    from wl_preproc.nwb.intervals import add_blocks, add_runs
+    from wl_xpreproc.nwb.intervals import add_blocks, add_runs
 
     runs = [{**RUNS[0], "record": {"plan": "training", "end_reason": "plan_done", "seed": "7", "rig_trials": 4}},
             {**RUNS[1], "record": {"plan": "", "end_reason": "", "seed": "", "rig_trials": -1}}]
@@ -169,7 +169,7 @@ def test_runs_and_blocks_carry_what_the_rigs_record_says_of_them(tmp_path):
 
 
 def test_the_conditions_table_and_none_when_no_condition_is_known(tmp_path):
-    from wl_preproc.nwb.intervals import add_conditions
+    from wl_xpreproc.nwb.intervals import add_conditions
 
     conditions = [{"name": "contrast-50", "code": None, "settings": {"contrast": 0.5},
                    "varying": {"hold": {"min": 0.3, "max": 0.35}}, "trials": {"total": 2, "by_outcome": {"correct": 2}}},
@@ -192,7 +192,7 @@ def test_the_conditions_table_and_none_when_no_condition_is_known(tmp_path):
 
 def test_the_conditions_table_carries_drawn_and_person_held_values_where_recorded(tmp_path):
     """Design spec `2026-11-07-rig-record-fields-design.md` section 6."""
-    from wl_preproc.nwb.intervals import add_conditions
+    from wl_xpreproc.nwb.intervals import add_conditions
 
     conditions = [{"name": "c", "code": None, "settings": {}, "varying": {},
                    "drawn": {"hold": {"sources": ["task"], "min": 0.2, "max": 0.8}}, "live": {},
@@ -210,7 +210,7 @@ def test_the_conditions_table_carries_drawn_and_person_held_values_where_recorde
         assert all("'{}'" in table[name].description and "''" in table[name].description for name in ("drawn", "live"))
 
 def test_the_timebase_tables(tmp_path):
-    from wl_preproc.nwb.timebase import add_timebase
+    from wl_xpreproc.nwb.timebase import add_timebase
 
     provenance = {"tier": "A", "n_systems_aligned": 2, "n_segments": 2, "n_rejected_segments": 0,
                   "worst_residual_us": 12.0, "worst_drift_ppm": 3.0}
@@ -233,7 +233,7 @@ def test_the_timebase_tables(tmp_path):
 def _timebase_texts(tmp_path, clock: str, reference: dict) -> dict:
     """The texts `add_timebase` writes under `clock`: the module's
     description, and each column's of the tables whose texts depend on it."""
-    from wl_preproc.nwb.timebase import add_timebase
+    from wl_xpreproc.nwb.timebase import add_timebase
 
     provenance = {"tier": "N", "n_systems_aligned": 1, "n_segments": 1, "n_rejected_segments": 0,
                   "worst_residual_us": 0.0, "worst_drift_ppm": 0.0}
@@ -352,7 +352,7 @@ def _eye_data(n=2000, eyes=("left", "right")):
 
 
 def test_the_eye_series_share_one_timestamps_dataset(tmp_path):
-    from wl_preproc.nwb.eye import add_eye_series
+    from wl_xpreproc.nwb.eye import add_eye_series
 
     times, gaze, pupil = _eye_data()
     path, io, nwb = _write(tmp_path, lambda nwb: add_eye_series(nwb, times, gaze, pupil))
@@ -374,8 +374,8 @@ def test_each_eye_has_its_true_eccentricity_and_polar_angle_beside_its_gaze(tmp_
     """True-angle spec section 8: a second series per eye on the gaze's own
     timestamps, NaN where the gaze is and the polar angle NaN at the centre;
     the gaze's reference frame names its convention and its partner."""
-    from wl_preproc.eye.detect.geometry import eccentricity_polar_deg
-    from wl_preproc.nwb.eye import add_eye_series
+    from wl_xpreproc.eye.detect.geometry import eccentricity_polar_deg
+    from wl_xpreproc.nwb.eye import add_eye_series
 
     times, gaze, pupil = _eye_data(n=20)
     gaze["left"][3] = [0.0, 0.0]
@@ -398,7 +398,7 @@ def test_a_polar_angle_just_below_360_is_stored_as_0_not_360(tmp_path):
     """Gaze a millionth of a degree below the right horizontal meridian has a
     polar angle of 359.99999433, which float32 rounds to 360.0: the series
     holds [0, 360)."""
-    from wl_preproc.nwb.eye import add_eye_series
+    from wl_xpreproc.nwb.eye import add_eye_series
 
     times, gaze, pupil = _eye_data(n=4, eyes=("left",))
     gaze["left"][:] = [10.0, -1e-6]
@@ -409,7 +409,7 @@ def test_a_polar_angle_just_below_360_is_stored_as_0_not_360(tmp_path):
 
 
 def test_continuous_chunks_are_about_256_kb():
-    from wl_preproc.nwb.columns import CHUNK_BYTES, continuous
+    from wl_xpreproc.nwb.columns import CHUNK_BYTES, continuous
 
     io = continuous(np.zeros((1_000_000, 2), dtype=np.float32))
     assert io.io_settings["chunks"] == (CHUNK_BYTES // 8, 2)
@@ -418,7 +418,7 @@ def test_continuous_chunks_are_about_256_kb():
 
 def test_an_eye_with_no_calibration_has_no_gaze(tmp_path):
     """Design spec section 10's one partial case."""
-    from wl_preproc.nwb.eye import add_eye_series
+    from wl_xpreproc.nwb.eye import add_eye_series
 
     times, gaze, pupil = _eye_data(eyes=("left",))
     _path, io, nwb = _write(tmp_path, lambda nwb: add_eye_series(nwb, times, gaze, pupil))
@@ -427,7 +427,7 @@ def test_an_eye_with_no_calibration_has_no_gaze(tmp_path):
 
 
 def test_the_eye_tables(tmp_path):
-    from wl_preproc.nwb.eye import add_eye_tables
+    from wl_xpreproc.nwb.eye import add_eye_tables
 
     calibration = [{"eye": "left", "calibration_source": "fitted", "calibration_model": "affine",
                     "gx_const": 0.1, "gx_dx": 1.0, "gx_dy": 0.0, "gx_dx2": None, "gx_dy2": None, "gx_dxdy": None,
@@ -447,7 +447,7 @@ def test_the_eye_tables(tmp_path):
 
 
 def test_every_detectors_events_and_sources_and_agreement(tmp_path):
-    from wl_preproc.nwb.eye_events import add_agreement, add_detections, add_sources
+    from wl_xpreproc.nwb.eye_events import add_agreement, add_detections, add_sources
 
     runs = [{"start_s": 1.0, "stop_s": 1.04, "label": "saccade", "amplitude_deg": 2.0, "peak_velocity_deg_s": 150.0,
              "start_x_deg": 0.0, "start_y_deg": 0.0, "end_x_deg": 2.0, "end_y_deg": 0.0, "direction_deg": 0.0,
@@ -477,7 +477,7 @@ def test_every_detectors_events_and_sources_and_agreement(tmp_path):
 def test_the_event_tables_carry_each_positions_eccentricity_and_polar_angle(tmp_path):
     """True-angle spec section 7: four columns beside the positions, and a
     fixation row's positions with no size."""
-    from wl_preproc.nwb.eye_events import MEASUREMENTS, add_detections
+    from wl_xpreproc.nwb.eye_events import MEASUREMENTS, add_detections
 
     runs = [{"start_s": 1.0, "stop_s": 1.04, "label": "saccade", "amplitude_deg": 1.8, "start_x_deg": 20.0,
              "start_y_deg": 0.0, "end_x_deg": 20.0, "end_y_deg": 2.0, "direction_deg": 90.0,
@@ -497,7 +497,7 @@ def test_the_event_tables_carry_each_positions_eccentricity_and_polar_angle(tmp_
 
 
 def test_a_table_with_no_rows_writes(tmp_path):
-    from wl_preproc.nwb.intervals import add_task_events
+    from wl_xpreproc.nwb.intervals import add_task_events
 
     _path, io, nwb = _write(tmp_path, lambda nwb: add_task_events(nwb, []))
     with io:
@@ -515,7 +515,7 @@ def _probe(serial, **fields):
 
 def test_a_probe_the_recording_does_not_name_has_no_model(tmp_path):
     """An Intan probe is listed from wl.works' report alone (section 5)."""
-    from wl_preproc.nwb.probes import add_probes
+    from wl_xpreproc.nwb.probes import add_probes
 
     intan = _probe("R-7", probe_type=None, insertion_number=3)
     _path, io, nwb = _write(tmp_path, lambda nwb: add_probes(nwb, [intan]))
@@ -530,7 +530,7 @@ def test_each_probe_says_who_named_it_and_the_sites_positions_their_unit(tmp_pat
     """The older minors' a27 and a28: a probe its .meta names without a part
     number is the .meta's, not wl.works' report's, and rel_x and rel_y are
     micrometres."""
-    from wl_preproc.nwb.probes import add_probes
+    from wl_xpreproc.nwb.probes import add_probes
 
     site = {"x": 16.0, "y": 20.0, "shank": 0, "electrode": 0}
     meta_only = _probe("18194824", probe_type=None, named_by="meta", electrodes=[site])
@@ -547,7 +547,7 @@ def test_each_probe_says_who_named_it_and_the_sites_positions_their_unit(tmp_pat
 
 def test_a_validity_stretch_says_a_lost_one_is_carried(tmp_path):
     """The older minors' a7: `lost` is a validity label, carried, not withheld."""
-    from wl_preproc.nwb.eye import add_eye_tables
+    from wl_xpreproc.nwb.eye import add_eye_tables
 
     validity = {"left": [(3.0, 3.2, "lost")], "right": []}
     _path, io, nwb = _write(tmp_path, lambda nwb: add_eye_tables(nwb, [], validity, {"left": [], "right": []}))
@@ -563,7 +563,7 @@ def test_a_validity_stretch_says_a_lost_one_is_carried(tmp_path):
     ("at_rig", "assigned at rig: V4v"), ("other", "assigned otherwise: V4v"),
 ])
 def test_a_groups_description_names_both_areas(source, words):
-    from wl_preproc.nwb.probes import area_text
+    from wl_xpreproc.nwb.probes import area_text
 
     probe = _probe("1", target={"area": "V4d", "atlas": "CHARM", "atlas_level": 6},
                    assignment={"area": "V4v", "source": source, "asserted_at": T0})
@@ -576,7 +576,7 @@ def test_a_serial_an_hdf5_name_cannot_hold_is_kept_whole_under_a_safe_name(tmp_p
     """The final review's M4: HDMF refuses `/` and `:` in an object's name,
     and an Intan probe's serial comes from wl.works unchecked. The device
     and group names are made safe; the serial itself is kept whole."""
-    from wl_preproc.nwb.probes import add_probes
+    from wl_xpreproc.nwb.probes import add_probes
 
     odd = _probe("A1x32/5:mm", probe_type=None)
     _path, io, nwb = _write(tmp_path, lambda nwb: add_probes(nwb, [odd]))
@@ -589,7 +589,7 @@ def test_a_serial_an_hdf5_name_cannot_hold_is_kept_whole_under_a_safe_name(tmp_p
 def test_runs_that_hold_no_block_add_no_block_table(tmp_path):
     """A run that stopped before its first trial has no block; an empty
     table is not written."""
-    from wl_preproc.nwb.intervals import add_blocks, add_runs
+    from wl_xpreproc.nwb.intervals import add_blocks, add_runs
 
     def build(nwb):
         add_runs(nwb, RUNS[:1], ["ohdpi"])
@@ -620,7 +620,7 @@ RIG_RECORD = {
 
 
 def test_each_run_carries_the_calibration_it_ran_against(tmp_path):
-    from wl_preproc.nwb.intervals import add_runs
+    from wl_xpreproc.nwb.intervals import add_runs
 
     runs = [{**RUNS[0], "calibration": "rig-a-2026-10-01"}, RUNS[1]]
     _path, io, nwb = _write(tmp_path, lambda nwb: add_runs(nwb, runs, ["ohdpi"]))
@@ -631,7 +631,7 @@ def test_each_run_carries_the_calibration_it_ran_against(tmp_path):
 def test_the_rig_record_holds_the_session_and_the_warnings_it_accepted(tmp_path):
     import json
 
-    from wl_preproc.nwb.rig_record import add_rig_record
+    from wl_xpreproc.nwb.rig_record import add_rig_record
 
     _path, io, nwb = _write(tmp_path, lambda nwb: add_rig_record(nwb, RIG_RECORD))
     with io:
@@ -655,7 +655,7 @@ def test_the_rig_record_holds_its_training_records_with_who_acted_by_kind_only(t
     untimed), its values and detail as JSON text, and the kind of actor."""
     import math
 
-    from wl_preproc.nwb.rig_record import add_rig_record
+    from wl_xpreproc.nwb.rig_record import add_rig_record
 
     record = {**RIG_RECORD, "parameter_changes": [
         {"session_time": 2.5, "run_number": 1, "name": "reward_ml", "was": "0.2", "now": "0.25", "sequence": 1,
@@ -683,7 +683,7 @@ def test_the_rig_record_holds_its_training_records_with_who_acted_by_kind_only(t
 def a_set(**fields):
     """A change line's fields as `events/rigrecords.py::change_fields` reads
     them: a person's value, as every row before wl-xcon's engine build C3."""
-    from wl_preproc.events.rigrecords import ChangeFields
+    from wl_xpreproc.events.rigrecords import ChangeFields
 
     return ChangeFields(**{"kind": "set", "change": None, "trial_number": None, "went": None, "step": None,
                            "to": None, "from_draw": None, "block": None, "moment": None, "strobed_nothing": False,
@@ -694,7 +694,7 @@ def test_the_change_log_is_published_by_kind_and_act(tmp_path):
     """Design spec `2026-11-07-rig-record-fields-design.md` section 7: a
     revert's rows share their act; a clear, which strobed nothing, is timed
     by the rig's clock; a range's values are draws."""
-    from wl_preproc.nwb.rig_record import add_rig_record
+    from wl_xpreproc.nwb.rig_record import add_rig_record
 
     def change(name, fields, time_source="code"):
         return {"session_time": 1.0, "run_number": 1, "name": name, "was": "1", "now": "2", "sequence": None,
@@ -728,7 +728,7 @@ def test_a_kind_and_calibration_not_recorded_are_empty_and_no_warnings_mean_no_t
     """A `config.json` written before wl-xcon's engine build B: the session
     row says nothing was recorded, and a session that accepted no warning
     has no warnings table."""
-    from wl_preproc.nwb.rig_record import add_rig_record
+    from wl_xpreproc.nwb.rig_record import add_rig_record
 
     record = {"session_kind": None, "calibration": None, "warnings": [], "parameter_changes": [], "controls": []}
     _path, io, nwb = _write(tmp_path, lambda nwb: add_rig_record(nwb, record))
@@ -743,8 +743,8 @@ def test_a_kind_and_calibration_not_recorded_are_empty_and_no_warnings_mean_no_t
 
 def test_each_event_carries_its_lost_samples_and_its_flag(tmp_path):
     """Design spec `2026-11-06-eye-lost-data-and-region-design.md` section 10."""
-    from wl_preproc.nwb.eye_events import add_detections
-    from wl_preproc.nwb.gather import MASK_LABELS
+    from wl_xpreproc.nwb.eye_events import add_detections
+    from wl_xpreproc.nwb.gather import MASK_LABELS
 
     runs = [{"start_s": 1.0, "stop_s": 1.04, "label": "saccade", "n_lost": 4, "flagged": 1},
             {"start_s": 1.04, "stop_s": 2.0, "label": "fixation", "n_lost": 0, "flagged": 0}]
@@ -761,7 +761,7 @@ def test_the_change_logs_descriptions_say_what_a_suggestion_is(tmp_path):
     `block`, its was and now stages, its block the stage it was judged in, and
     a suggestion is by nobody; the table and its columns say so (the pop-out
     review's items 1 and 2)."""
-    from wl_preproc.nwb.rig_record import add_rig_record
+    from wl_xpreproc.nwb.rig_record import add_rig_record
 
     change = {"session_time": 1.0, "run_number": 1, "name": "block", "was": '"Alone"', "now": '"Fade-in"',
               "sequence": None, "by_kind": None, "time_source": "rig_clock",
@@ -779,7 +779,7 @@ def test_the_change_logs_descriptions_say_what_a_suggestion_is(tmp_path):
 
 def test_a_withdrawals_stager_is_published_by_kind_only(tmp_path):
     """A withdrawn row changes nothing; `staged_by_kind` says who had sent it, never their name or account (D2)."""
-    from wl_preproc.nwb.rig_record import add_rig_record
+    from wl_xpreproc.nwb.rig_record import add_rig_record
 
     def change(name, fields):
         return {"session_time": 1.0, "run_number": 1, "name": name, "was": "0.5", "now": "0.5", "sequence": None,
@@ -805,7 +805,7 @@ def test_a_stop_says_when_it_is_the_tightest_bound_and_not_a_measured_end(tmp_pa
     (`schema/events.py::_trial_stop_time`), and a block's its BLOCK_END or its last event; neither description may
     claim the accuracy of a measured start (the final review's Important 1; design spec
     `2026-11-17-full-precision-trial-times-design.md` item 7)."""
-    from wl_preproc.nwb.intervals import add_blocks, add_trials
+    from wl_xpreproc.nwb.intervals import add_blocks, add_trials
 
     def build(nwb):
         add_blocks(nwb, BLOCKS)
@@ -820,7 +820,7 @@ def test_a_stop_says_when_it_is_the_tightest_bound_and_not_a_measured_end(tmp_pa
 
 
 def test_the_stimulus_tables_write_the_console_columns_only_when_their_rows_carry_them(tmp_path):
-    from wl_preproc.nwb.rig_record import add_rig_tables
+    from wl_xpreproc.nwb.rig_record import add_rig_tables
 
     nan = float("nan")
     entry = {"trial_id": 1, "entry": 0, "stimulus": "fix", "kind": "show", "frame": 1, "off": -1, "changed": "",
@@ -847,7 +847,7 @@ def test_the_stimulus_tables_write_the_console_columns_only_when_their_rows_carr
 
 
 def test_only_the_console_columns_are_optional_in_the_stimulus_tables(tmp_path):
-    from wl_preproc.nwb.rig_record import add_rig_tables
+    from wl_xpreproc.nwb.rig_record import add_rig_tables
 
     entry = {"trial_id": 1, "entry": 0, "stimulus": "fix", "kind": "show", "frame": 1, "off": -1, "changed": "",
              "drawn": 1, "unresolved": "", "x_deg": 0.0, "y_deg": 0.0, "eccentricity_deg": 0.0,
@@ -863,7 +863,7 @@ def test_only_the_console_columns_are_optional_in_the_stimulus_tables(tmp_path):
 
 def test_protocol_text():
     """The file's protocol (the ethics approval design's goal 2)."""
-    from wl_preproc.nwb.session import protocol_text
+    from wl_xpreproc.nwb.session import protocol_text
 
     assert protocol_text("ECD-1", "NTS-BE-2") == "ECD ECD-1; NTS NTS-BE-2"
     assert protocol_text("ECD-1", None) == "ECD ECD-1"
@@ -872,7 +872,7 @@ def test_protocol_text():
 
 
 def test_a_file_states_its_ethics_approval_and_none_without_one():
-    from wl_preproc.nwb.session import new_file
+    from wl_xpreproc.nwb.session import new_file
 
     assert new_file({**SESSION, "ethics_approval": "ECD-1", "nts_identifier": "NTS-BE-2"}).protocol == (
         "ECD ECD-1; NTS NTS-BE-2")
@@ -883,7 +883,7 @@ def test_a_request_stored_without_the_ethics_fields_states_none():
     """The ethics approval piece's final review, I1: a request stored before
     the fields existed has no key, and a payload with no metadata none; each
     reads as none (the design's goal 4)."""
-    from wl_preproc.nwb.gather import request_ethics
+    from wl_xpreproc.nwb.gather import request_ethics
 
     assert request_ethics({}) == (None, None)
     assert request_ethics({"metadata": {}}) == (None, None)

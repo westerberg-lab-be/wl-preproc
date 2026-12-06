@@ -13,7 +13,7 @@ from tests.schema.test_nwb_probes import _canonical, _position_each_probe, _sess
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -30,7 +30,7 @@ def _no_task_file(spikeglx_directory):
 def test_the_description_names_a_repeated_number_and_one_too_large(daemon_module, prefix, tmp_path_factory):
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     _recipe, key = _session(tmp_path_factory, _no_task_file, subject="rtnwb1", session_id="2025-06-28_01",
                             trial_numbers=[1, 2, 2, 40000])

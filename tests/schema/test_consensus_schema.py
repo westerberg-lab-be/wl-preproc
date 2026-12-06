@@ -16,7 +16,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def schemas(dj_conn, prefix):
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.schema import consensus
 
     consensus.activate(prefix=prefix)
     return consensus
@@ -110,7 +110,7 @@ def test_the_pso_enum_names_exactly_the_two_stated_conventions(schemas, enum_val
     literals, so a third convention added to `PSO_AS_VALUES` fails here rather
     than being silently unstorable.
     """
-    from wl_preproc.eye.detect.consensus import PSO_AS_FIXATION, PSO_AS_SACCADE
+    from wl_xpreproc.eye.detect.consensus import PSO_AS_FIXATION, PSO_AS_SACCADE
 
     declared = enum_values(schemas.DetectorAgreement.heading["pso_as"].type)
     assert declared == set(schemas.PSO_AS_VALUES)
@@ -150,8 +150,8 @@ def test_it_is_a_daemon_stage():
     test_every_computed_table_is_a_daemon_stage` discovers this repo-wide;
     named here because this table is the first thing in this plan that could
     have shipped inert."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import consensus
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import consensus
 
     assert consensus.DetectorAgreement in daemon._computed_tables()
 
@@ -166,8 +166,8 @@ def test_it_runs_after_the_detections_it_compares():
     `test_daemon.py::test_computed_tables_are_in_dependency_order` asserts the
     orderings that predate this plan; this is this table's own.
     """
-    from wl_preproc import daemon
-    from wl_preproc.schema import consensus, detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import consensus, detect
 
     names = [table.__name__ for table in daemon._computed_tables()]
     assert names.index(detect.EyeDetection.__name__) < names.index(
@@ -190,7 +190,7 @@ def test_the_key_source_heading_is_exactly_this_table_s_own_key(schemas):
     Asserted on the heading rather than by counting rows, so it holds with no
     database content.
     """
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     source = schemas.DetectorAgreement.key_source
     assert set(source.heading.names) == {
@@ -256,7 +256,7 @@ def test_a_self_join_on_the_secondaries_is_refused_where_lineage_exists(schemas)
     import datajoint as dj
     import pytest as _pytest
 
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     secondaries = ("status", "n_samples", "n_saccades", "n_microsaccades", "reason")
     computed = detect.EyeDetection & 'status = "computed"'
@@ -300,9 +300,9 @@ def test_the_vocabulary_string_is_label_declaration_order(schemas):
     shared one is `{saccade, microsaccade}` plus the implicit `fixation`, and
     it renders in that declaration order.
     """
-    from wl_preproc.eye.detect.consensus import PSO_AS_SACCADE, shared_vocabulary
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.eye.detect.consensus import PSO_AS_SACCADE, shared_vocabulary
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     shared = shared_vocabulary(
         DETECTORS["engbert_kliegl"].vocabulary,
@@ -327,7 +327,7 @@ def test_the_stored_vocabulary_fits_the_column(schemas):
     """
     import re
 
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.labels import Label
 
     widest = schemas.vocabulary_text(frozenset(Label))
     declared = int(
@@ -361,8 +361,8 @@ def test_a_finer_label_is_coarsened_before_either_metric_sees_it(schemas):
     """
     import numpy as np
 
-    from wl_preproc.eye.detect.consensus import PSO_AS_SACCADE
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.consensus import PSO_AS_SACCADE
+    from wl_xpreproc.eye.detect.labels import Label
 
     labels = np.array(
         [Label.MICROSACCADE, Label.FIXATION, Label.SACCADE], dtype=object
@@ -387,8 +387,8 @@ def test_a_masked_out_sample_keeps_its_stored_label(schemas):
     about a sample the pair already agreed to say nothing about."""
     import numpy as np
 
-    from wl_preproc.eye.detect.consensus import PSO_AS_SACCADE
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.consensus import PSO_AS_SACCADE
+    from wl_xpreproc.eye.detect.labels import Label
 
     labels = np.array([Label.BLINK, Label.MICROSACCADE], dtype=object)
     scored = schemas._scored_in(
@@ -418,8 +418,8 @@ def test_a_kept_sample_the_shared_vocabulary_cannot_express_raises(schemas):
     import numpy as np
     import pytest as _pytest
 
-    from wl_preproc.eye.detect.consensus import PSO_AS_SACCADE
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.consensus import PSO_AS_SACCADE
+    from wl_xpreproc.eye.detect.labels import Label
 
     labels = np.array([Label.BLINK], dtype=object)
     with _pytest.raises(schemas.IncomparableScoredSample):
@@ -460,12 +460,12 @@ def test_the_disjoint_pair_section_six_point_one_records_is_refused_not_mis_scor
     import numpy as np
     import pytest as _pytest
 
-    from wl_preproc.eye.detect.consensus import (
+    from wl_xpreproc.eye.detect.consensus import (
         PSO_AS_SACCADE,
         comparison_mask,
         shared_vocabulary,
     )
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.labels import Label
 
     uneye = frozenset({Label.SACCADE})
     bmd = frozenset({Label.MICROSACCADE, Label.DRIFT})

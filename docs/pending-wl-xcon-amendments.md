@@ -99,7 +99,7 @@ and its rebuild's dated snapshot, which the agent may rewrite after the close (X
 checked on arrival, so a mismatch quarantines the session, and the record is archived against the
 marker. An empty marker declares nothing and the session lands unverified, which the daemon does not
 archive; one that does not parse does not close the record. A stalled transfer, the rig's record
-included, can be landed without by a person (`wlpp land-without`).
+included, can be landed without by a person (`wlxpp land-without`).
 
 *Until part 3a's final review this said, on its branch before the merge, that `xcon/DONE`'s presence
 was the signal and its content never read; true when written, and never sent to wl-xcon.*

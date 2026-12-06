@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.velocity import velocity
+from wl_xpreproc.eye.detect.velocity import velocity
 
 
 def test_a_constant_gaze_has_zero_velocity():
@@ -111,8 +111,8 @@ def test_non_linear_input_verifies_the_formula():
 
 # -- The local-frame velocity (design spec `2026-10-30-true-angle-saccades-design.md` section 5) --
 
-from wl_preproc.eye.detect import geometry  # noqa: E402
-from wl_preproc.eye.detect.velocity import local_velocity  # noqa: E402
+from wl_xpreproc.eye.detect import geometry  # noqa: E402
+from wl_xpreproc.eye.detect.velocity import local_velocity  # noqa: E402
 
 
 def _great_circle(start_xy, toward, speed_deg_s, n, fs_hz):

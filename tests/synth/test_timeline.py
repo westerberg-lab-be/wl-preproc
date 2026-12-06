@@ -1,9 +1,9 @@
 import pytest
 
-from wl_preproc.contracts.events import DecodeError, Escape, Marker, decode_stream
-from wl_preproc.synth.recipe import SyntheticTask
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.timeline import CODE_WORD_SPACING_S, apply_drift, build_timeline
+from wl_xpreproc.contracts.events import DecodeError, Escape, Marker, decode_stream
+from wl_xpreproc.synth.recipe import SyntheticTask
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.timeline import CODE_WORD_SPACING_S, apply_drift, build_timeline
 
 
 def test_barcodes_are_emitted_once_per_second():
@@ -103,7 +103,7 @@ def test_decoded_trial_ends_match_the_planted_truth_not_none():
     timing, which is the granularity the protocol itself imposes, not slack
     added to this assertion.
     """
-    from wl_preproc.events.assemble import assemble
+    from wl_xpreproc.events.assemble import assemble
 
     truth = build_timeline(CI_RECIPE)
     assembly = assemble(decode_stream(list(truth.code_words)))
@@ -132,7 +132,7 @@ def test_code_words_never_overlap_on_the_bus():
 
 
 def _recipe(**update):
-    from wl_preproc.synth.recipe import CI_RECIPE, SessionRecipe
+    from wl_xpreproc.synth.recipe import CI_RECIPE, SessionRecipe
 
     return SessionRecipe.model_validate({**CI_RECIPE.model_dump(), **update})
 
@@ -141,7 +141,7 @@ def test_an_unclosed_block_and_a_faulted_trial_send_what_wl_xcon_would():
     """A run that faults sends no BLOCK_END; a trial that faults sends its
     TRIAL_START and number, then no outcome and no TRIAL_END (wl-xcon's
     message of 2026-10-01). The third trial is block 1's last."""
-    from wl_preproc.contracts.events import Marker
+    from wl_xpreproc.contracts.events import Marker
 
     clean, faulted = build_timeline(_recipe()), build_timeline(_recipe(unclosed_blocks=[1], faulted_trials=[3]))
     count = lambda truth, marker: sum(1 for _time, word in truth.code_words if word == marker.value)
@@ -154,7 +154,7 @@ def test_an_unclosed_block_and_a_faulted_trial_send_what_wl_xcon_would():
 def test_a_faulted_trial_has_no_line_in_the_rig_record(tmp_path):
     import json
 
-    from wl_preproc.synth.peripherals import write_rig_trials
+    from wl_xpreproc.synth.peripherals import write_rig_trials
 
     recipe = _recipe(faulted_trials=[3])
     (tmp_path / "trials.jsonl").parent.mkdir(exist_ok=True)
@@ -176,7 +176,7 @@ def test_a_fixture_can_strobe_the_numbers_it_names():
     """`trial_numbers` sets each trial's strobed TRIAL_NUMBER, so a fixture
     can repeat one or exceed what element-event can store (design spec
     `2026-10-01-runs-and-trials-design.md` section 7)."""
-    from wl_preproc.events.assemble import assemble
+    from wl_xpreproc.events.assemble import assemble
 
     truth = build_timeline(_recipe(trial_numbers=[1, 2, 2, 40000]))
     assert [trial.trial_id for trial in truth.trials] == [1, 2, 2, 40000]
@@ -193,7 +193,7 @@ def test_runs_wrap_each_block_and_a_faulted_run_sends_no_end():
     its block, and the run's end (marker 4) after the block's end. A run whose
     block is unclosed faulted, so it sends no RUN_END either (design spec
     `2026-10-01-runs-and-trials-design.md` sections 2.1 and 7)."""
-    from wl_preproc.events.assemble import assemble
+    from wl_xpreproc.events.assemble import assemble
 
     runs = assemble(decode_stream(list(build_timeline(_recipe(runs=True, unclosed_blocks=[1])).code_words))).runs
     assert [(run.run_number, run.task_type, run.end_s is not None) for run in runs] == [

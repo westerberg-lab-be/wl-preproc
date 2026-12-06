@@ -1,7 +1,7 @@
 # tests/cli/test_detect_report.py
 """The Detection section of the daily report.
 
-Tasks 1-8 populate `EyeValidity`/`EyeDetection` (`wl_preproc/schema/
+Tasks 1-8 populate `EyeValidity`/`EyeDetection` (`wl_xpreproc/schema/
 detect.py`). This file is only about `build_report`'s OWN rendering of rows
 already sitting in those two tables -- never about how they got there.
 `tests/schema/test_detect_populate.py` already covers `make()` end to end,
@@ -34,7 +34,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from wl_preproc.cli.report import build_report
+from wl_xpreproc.cli.report import build_report
 
 
 def _section(body: str, heading: str) -> str:
@@ -98,7 +98,7 @@ def detect_schema(dj_conn, prefix):
     `eye_schema` fixture, extended for the one thing `EyeValidity`/
     `EyeDetection` need that `EyeQuality`/`EyeCalibration` do not: both
     tables carry a real foreign key to `paramset.ParamSet`
-    (`wl_preproc/schema/detect.py`'s own `# Key:` comments), so a direct
+    (`wl_xpreproc/schema/detect.py`'s own `# Key:` comments), so a direct
     insert into either needs an actually-registered paramset row to satisfy
     it, not just a `(subject, session_datetime)` pair.
 
@@ -120,8 +120,8 @@ def detect_schema(dj_conn, prefix):
     """
     from dataclasses import asdict
 
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
-    from wl_preproc.schema import detect, ingest, paramset, timebase
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.schema import detect, ingest, paramset, timebase
 
     detect.activate(prefix=prefix)
     ingest.activate(prefix=prefix)
@@ -168,7 +168,7 @@ def _land_session(
     Session & ingest.Ingestion)` -- confirmed the hard way in that file's own
     fix round, not re-derived here.
     """
-    from wl_preproc.schema import ingest, pipeline, timebase
+    from wl_xpreproc.schema import ingest, pipeline, timebase
 
     pipeline.lab.Lab.insert1(
         {"lab": "wl", "lab_name": "Westerberg", "address": "y", "time_zone": "UTC"},
@@ -401,7 +401,7 @@ def test_two_distinct_refusal_reasons_render_as_two_distinct_lines(
     section: a session with no detection is a first-class outcome with a
     STATED reason, and two different reasons must never collapse into one
     count. The two reasons here are copied byte-for-byte from
-    `wl_preproc/schema/detect.py`'s own source -- `EyeValidity.make()`'s one
+    `wl_xpreproc/schema/detect.py`'s own source -- `EyeValidity.make()`'s one
     refusal string, and `EyeDetection.make()`'s single-bad-eye conjunction
     string -- read directly from the file rather than trusted from the
     brief's own paraphrase, per that correction's own instruction.
@@ -540,7 +540,7 @@ def test_the_agreement_line_appears_once_a_second_detector_exists(
     `pso` convention, what an undefined score renders as. This test owns only
     the transition: the subsection is there, and a real pair reaches it.
     """
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.schema import consensus
 
     consensus.activate(prefix=prefix)
 
@@ -728,7 +728,7 @@ def test_an_empty_pipeline_reports_zero_unusable_rather_than_a_wrong_number():
     order... or a fully isolated database per test". That is not so, and the
     review round found it: the helper takes a plain `list[dict]`, touches no
     schema, and the empty case is one call. `tests/cli/test_archive_cli.py`
-    already imports `_expected_digests` from `wl_preproc.archive.verify` the
+    already imports `_expected_digests` from `wl_xpreproc.archive.verify` the
     same way, so reaching for a private helper here follows the file's own
     neighbours rather than departing from them.
 
@@ -737,7 +737,7 @@ def test_an_empty_pipeline_reports_zero_unusable_rather_than_a_wrong_number():
     `EyeValidity.Run` row written yet, a wrong fallback would render a
     confident unusable percentage out of no data whatsoever.
     """
-    from wl_preproc.cli.report import _unusable_fractions
+    from wl_xpreproc.cli.report import _unusable_fractions
 
     assert _unusable_fractions([]) == {"blink": 0.0, "invalid": 0.0, "lost": 0.0}
 
@@ -831,7 +831,7 @@ def _pre_m8_fractions(run_rows: list[dict]) -> dict[str, float]:
     equivalence assertions below compare against the code that actually
     shipped rather than a fresh guess at what it did.
 
-    Transcribed from `wl_preproc/cli/report.py` at `ba31f62`, the return
+    Transcribed from `wl_xpreproc/cli/report.py` at `ba31f62`, the return
     statement wrapped here to fit and otherwise character for character:
 
         total = sum(row["run_stop"] - row["run_start"] for row in validity_run_rows)
@@ -898,7 +898,7 @@ def test_the_database_aggregation_matches_the_full_table_scan_it_replaced(
             detect_schema.validity_idx, planted_runs,
         )
 
-    from wl_preproc.cli.report import (
+    from wl_xpreproc.cli.report import (
         _detection_rows, _unusable_fractions, _unusable_per_eye,
     )
 
@@ -952,7 +952,7 @@ def test_the_aggregation_returns_one_row_per_label_not_one_per_run(
     recording. (That figure is the review's own; design spec section 5
     measures `EyeDetection.Run` counts, not these.)
     """
-    from wl_preproc.cli.report import _detection_rows
+    from wl_xpreproc.cli.report import _detection_rows
 
     subject = "detr0050"
     dt = datetime.datetime(2027, 6, 13, 9, 0)

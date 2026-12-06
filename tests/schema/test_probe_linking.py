@@ -23,7 +23,7 @@ _AIM = {"area": "V4d", "atlas": "CHARM", "atlas_level": 6}
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -35,7 +35,7 @@ def _landed(tmp_path_factory, serial_2=None, **update):
     the serials; the event stage has read its runs, as it has before the
     census in a daemon pass (a request names measured runs, design spec
     `2026-10-01-session-listing-and-run-requests-design.md` section 3.2)."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     session = new_animal().session()
     serial = new_serial()
@@ -58,9 +58,9 @@ def _report(key, idempotency_key, probes, prefix):
     same activation, and its report is recorded all the same. Montage 0 is
     stored first with the probes' positions, as this host would list it (`tests/positions.py::seed_montage`)."""
     from tests.positions import listed_seq, seed_montage
-    from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
+    from wl_xpreproc.contracts.protocol import JobRequest, MetadataBundle
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
 
     runs = [{"run_number": row["run_number"], "start_s": row["run_start_time"], "end_s": row["run_stop_time"],
              "works_run_id": f"wr-{row['run_number']}"} for row in (core.Run & key).to_dicts(order_by="run_number")]
@@ -78,7 +78,7 @@ def _report(key, idempotency_key, probes, prefix):
 
 def _links(key):
     """`{insertion_number: (serial, trajectory, aim, {segment: config})}`."""
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.schema import ephys
 
     links = {}
     for row in (ephys.ProbeInsertion & key).to_dicts():
@@ -92,7 +92,7 @@ def _links(key):
 
 def _recorded(key, serial):
     """`{segment: config}` for what the census recorded of `serial`."""
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.schema import ephys
 
     parts = ephys.ProbeCensus.Probe & key & {"probe_serial": serial}
     return {p["segment_id"]: p["electrode_config_hash"] for p in parts.to_dicts()}
@@ -101,7 +101,7 @@ def _recorded(key, serial):
 def test_a_moved_probe_links_its_file_to_both_insertions(daemon_module, prefix, tmp_path_factory):
     """One serial moved after run 1 with no restart, so one file spans the
     move: it joins both insertions."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     key, serial = _landed(tmp_path_factory)
     daemon_module.run_once(prefix=prefix)
@@ -209,7 +209,7 @@ def test_a_probe_without_geometry_is_not_linked(daemon_module, prefix, tmp_path_
     invariant), so its position stays unlinked, and the file says why."""
     from tests.schema.test_probe_census import _unknown_type
     from tests.schema.test_spikeglx_restart import _session
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     serial = new_serial()
     session = new_animal().session()
@@ -229,7 +229,7 @@ def test_an_insertion_no_report_and_no_position_made_is_left_alone(daemon_module
     insertion a report or a position numbers; one with neither was made some
     other way -- by hand, or a synthetic one a test's sort points at -- and is
     not its to remove."""
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.schema import ephys
 
     key, serial = _landed(tmp_path_factory)
     daemon_module.run_once(prefix=prefix)
@@ -263,7 +263,7 @@ def test_a_move_across_a_restart_links_each_insertion_only_the_files_its_positio
 
 
 def test_a_position_moved_to_an_unrecorded_serial_takes_its_link_back(daemon_module, prefix, tmp_path_factory):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     key, serial = _landed(tmp_path_factory)
     daemon_module.run_once(prefix=prefix)
@@ -285,7 +285,7 @@ def test_a_report_for_another_serial_gives_the_insertion_no_trajectory_or_aim(
     """Insertion 1 is placed for `serial_1`, and the report stored under number 1 names `serial_2` (a request is
     checked against the positions when it is accepted, so the row is written as an earlier one left it): the report
     is about another probe, so the insertion takes none of its trajectory or aim."""
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.schema import ephys
 
     serial_2 = new_serial()
     key, serial_1 = _landed(tmp_path_factory, serial_2)

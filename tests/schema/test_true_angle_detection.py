@@ -10,7 +10,7 @@ import pytest
 
 from tests.identities import new_animal
 from tests.schema.test_detect_populate import _build_stepped_session, _stored_inputs
-from wl_preproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
+from wl_xpreproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
 
 _EVENTS = ("saccade", "microsaccade")
 
@@ -18,7 +18,7 @@ _EVENTS = ("saccade", "microsaccade")
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
     """Activation only: `daemon.run_once()` registers the default paramsets."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -30,7 +30,7 @@ def session(daemon_module, prefix, tmp_path_factory):
     Engbert-Kliegl paramset registered for it alone. The paramset is removed
     afterwards, with everything computed from it, so no other module's pass
     meets it."""
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.schema import detect, paramset
 
     animal = new_animal().session()
     session_key, _segment, _onsets = _build_stepped_session(
@@ -47,7 +47,7 @@ def session(daemon_module, prefix, tmp_path_factory):
 
 
 def _events(session_key, trace, idx):
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     return [row for row in (detect.EyeDetection.Run & {**session_key, "trace": trace, "paramset_type": "eye_detection",
                                                       "paramset_idx": idx}).to_dicts(order_by="run_index")
@@ -58,8 +58,8 @@ def test_the_registered_default_is_true_angle_over_a_detectors_own_per_axis():
     """Section 3: written after a detector's own defaults, so a detector
     declaring the field -- its own default per-axis, what a paramset without
     the key means (amendment 3) -- never shadows it."""
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import detect
 
     declaring = 0
     for name, detector in DETECTORS.items():
@@ -71,7 +71,7 @@ def test_the_registered_default_is_true_angle_over_a_detectors_own_per_axis():
 
 
 def test_every_default_paramset_detects_in_true_angle(session):
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.schema import detect, paramset
 
     for name, idx in detect.register_default_paramsets().items():
         params = (paramset.ParamSet & {"paramset_type": "eye_detection", "paramset_idx": idx}).fetch1("params")
@@ -80,8 +80,8 @@ def test_every_default_paramset_detects_in_true_angle(session):
 
 def test_a_per_axis_paramset_is_the_default_with_the_other_setting(session):
     """Registered on request, idempotently, for the detectors named alone."""
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema import detect, paramset
 
     _key, per_axis = session
     assert detect.register_per_axis_paramsets(["engbert_kliegl"]) == {"engbert_kliegl": per_axis}
@@ -96,10 +96,10 @@ def test_engbert_kliegl_detects_on_the_local_velocity_and_every_run_is_measured_
     its per-axis measurement."""
     import dataclasses
 
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS, detect_engbert_kliegl
-    from wl_preproc.eye.detect.measure import measure
-    from wl_preproc.eye.detect.velocity import local_velocity, velocity
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS, detect_engbert_kliegl
+    from wl_xpreproc.eye.detect.measure import measure
+    from wl_xpreproc.eye.detect.velocity import local_velocity, velocity
+    from wl_xpreproc.schema import detect
 
     session_key, _per_axis = session
     idx = detect.register_default_paramsets()["engbert_kliegl"]
@@ -132,9 +132,9 @@ def test_each_detector_is_handed_the_velocity_its_geometry_asks_for(session, mon
 
     import numpy as np
 
-    from wl_preproc.eye.detect import registry
-    from wl_preproc.eye.detect.velocity import local_velocity, velocity
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.eye.detect import registry
+    from wl_xpreproc.eye.detect.velocity import local_velocity, velocity
+    from wl_xpreproc.schema import detect, paramset
 
     session_key, _per_axis = session
     spied = ("engbert_kliegl", "otero_millan")
@@ -167,9 +167,9 @@ def test_each_detector_is_handed_the_velocity_its_geometry_asks_for(session, mon
 
 def test_a_per_axis_paramset_detects_and_measures_as_v1(session):
     """Section 3: the per-axis setting is today's behaviour exactly."""
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS, detect_engbert_kliegl
-    from wl_preproc.eye.detect.measure import measure
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS, detect_engbert_kliegl
+    from wl_xpreproc.eye.detect.measure import measure
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     session_key, per_axis = session
     for trace in ("left", "right"):
@@ -193,8 +193,8 @@ def test_a_fixation_row_carries_its_positions_and_no_size(session):
     """Decision 5: from its first sample to its last, the positions, their
     eccentricity and polar angle, and its direction under the setting; no
     size and no peak speed."""
-    from wl_preproc.eye.detect.measure import measure_positions
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.measure import measure_positions
+    from wl_xpreproc.schema import detect
 
     session_key, _per_axis = session
     idx = detect.register_default_paramsets()["engbert_kliegl"]
@@ -213,8 +213,8 @@ def test_a_fixation_row_carries_its_positions_and_no_size(session):
 
 
 def test_an_event_row_carries_its_endpoints_eccentricity_and_polar_angle(session):
-    from wl_preproc.eye.detect.geometry import eccentricity_polar_deg
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.geometry import eccentricity_polar_deg
+    from wl_xpreproc.schema import detect
 
     session_key, _per_axis = session
     rows = _events(session_key, "left", detect.register_default_paramsets()["engbert_kliegl"])
@@ -230,8 +230,8 @@ def test_an_event_row_carries_its_endpoints_eccentricity_and_polar_angle(session
 def test_the_main_sequence_takes_the_rows_it_took_before(session):
     """A fixation row now has positions but still no size, so the fit picks
     the same rows from every row as from the event rows alone."""
-    from wl_preproc.eye.detect.main_sequence import DEFAULT_MAIN_SEQUENCE_PARAMS
-    from wl_preproc.schema import detect, main_sequence
+    from wl_xpreproc.eye.detect.main_sequence import DEFAULT_MAIN_SEQUENCE_PARAMS
+    from wl_xpreproc.schema import detect, main_sequence
 
     session_key, _per_axis = session
     idx = detect.register_default_paramsets()["engbert_kliegl"]
@@ -247,7 +247,7 @@ def test_a_database_without_the_new_columns_detects_nothing_and_names_the_statem
     no column to an existing table and reads a table's columns once per
     process, so the stage refuses before any job is reserved and says how to
     fix it."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     assert not detect._lacks_polar_columns()
     monkeypatch.setattr(detect, "_lacks_polar_columns", lambda: True)
@@ -263,7 +263,7 @@ def test_the_refusal_names_the_old_defaults_to_delete_after_the_statement(sessio
     until deleted; an operator who does only what the refusal says gets
     seven more detections on every session (the final review's first
     finding)."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     monkeypatch.setattr(detect, "_lacks_polar_columns", lambda: True)
     with pytest.raises(RuntimeError) as raised:
@@ -275,7 +275,7 @@ def test_the_refusal_names_the_old_defaults_to_delete_after_the_statement(sessio
 def test_a_part_table_read_without_the_columns_is_refused(session, monkeypatch):
     from types import SimpleNamespace
 
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     names = [name for name in detect.EyeDetection.Run.heading.names if name != "end_polar_deg"]
     monkeypatch.setattr(detect.EyeDetection.Run, "_heading", SimpleNamespace(names=names))
@@ -290,7 +290,7 @@ def test_the_statement_restores_the_columns_as_datajoint_declares_them(session):
     declaring it wrote, and no row of the table itself is touched."""
     import datajoint as dj
 
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     table = detect.EyeDetection.Run.full_table_name
     copy = table[:-1] + '_restore_check`'

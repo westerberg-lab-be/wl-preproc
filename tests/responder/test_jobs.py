@@ -10,7 +10,7 @@ import re
 import pytest
 
 from tests.positions import listed_seq, put, seed_group, seed_montage
-from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
+from wl_xpreproc.contracts.protocol import JobRequest, MetadataBundle
 
 # The runs the event stage measured for every landed session here (design
 # spec `2026-10-01-session-listing-and-run-requests-design.md` section 3):
@@ -47,8 +47,8 @@ def landed_session(dj_conn, prefix):
     `tests/schema/test_request.py`'s own `selection` fixture for the identical
     reason, stated there.
     """
-    from wl_preproc.schema import core, pipeline
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.schema import core, pipeline
+    from wl_xpreproc.schema import request as schema_request
 
     schema_request.activate(prefix=prefix)
 
@@ -145,9 +145,9 @@ def test_accept_is_idempotent_on_the_same_key(landed_session, prefix):
     test fails loudly (a `DataJointError` mentioning "payload") if that
     normalisation is ever removed.
     """
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     subject = "jbidm01"
     naive_dt = datetime.datetime(2027, 5, 2, 9, 0)
@@ -170,8 +170,8 @@ def test_accept_is_idempotent_on_the_same_key(landed_session, prefix):
 
 
 def test_no_run_numbers_is_canonical_and_some_run_numbers_is_derivative(landed_session, prefix):
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     subject = "jbcd001"
     naive_dt = datetime.datetime(2027, 5, 5, 9, 0)
@@ -206,8 +206,8 @@ def test_accept_treats_the_montage_window_as_half_open(landed_session, prefix):
     even when it ends exactly at the montage's end; a run starting exactly
     where the montage ends is not the file's at all. Boundary conditions are
     exactly where an off-by-one in the comparison would hide."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     subject = "jbedg01"
     naive_dt = datetime.datetime(2027, 5, 10, 9, 0)
@@ -246,7 +246,7 @@ def test_accept_rejects_a_selection_missing_a_required_key(landed_session, prefi
         ),
     )
 
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     with pytest.raises(ValueError, match="session_datetime"):
         accept(job, prefix=prefix)
@@ -255,8 +255,8 @@ def test_accept_rejects_a_selection_missing_a_required_key(landed_session, prefi
 def test_accept_rejects_when_no_montage_is_on_record(landed_session, prefix):
     """A montage this host has not listed is refused, never created from the
     request (design spec `2026-11-24-montages-design.md` section 4.6)."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     subject = "jbnomt1"
     naive_dt = datetime.datetime(2027, 5, 12, 9, 0)
@@ -275,8 +275,8 @@ def test_accept_rejects_when_no_montage_is_on_record(landed_session, prefix):
 
 
 def test_accept_rejects_an_oversized_subject(dj_conn, prefix):
-    from wl_preproc.ingest import landing
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.ingest import landing
+    from wl_xpreproc.responder.jobs import accept
 
     long_subject = "s" * (landing.SUBJECT_MAX_LEN + 1)
     job = _request(
@@ -308,9 +308,9 @@ def test_accept_refuses_to_run_inside_a_transaction(landed_session, prefix):
     """
     import datajoint as dj
 
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     subject = "jbtxn01"
     naive_dt = datetime.datetime(2027, 5, 6, 9, 0)
@@ -338,8 +338,8 @@ def test_session_datetime_is_normalised_through_to_naive_utc(landed_session, pre
     wall-clock conversion rather than merely a value that was already UTC
     and would pass even with tzinfo dropped naively.
     """
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     subject = "jbtz001"
     naive_dt = datetime.datetime(2027, 5, 7, 14, 0)  # what must actually get stored
@@ -374,8 +374,8 @@ def test_accept_coerces_an_iso8601_string_session_datetime(landed_session, prefi
     `accept()` a live `datetime.datetime` directly; this is the one that
     proves the actual wire shape works too.
     """
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     subject = "jbstr01"
     naive_dt = datetime.datetime(2027, 5, 15, 9, 0)
@@ -400,7 +400,7 @@ def test_accept_rejects_a_session_datetime_that_is_neither_a_datetime_nor_a_stri
     `AttributeError` -- outside `accept()`'s documented `ValueError`
     contract, and something Task 8's handler never expected from a request
     that validated cleanly against `JobRequest`'s own schema."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     subject = "jbbad01"
     naive_dt = datetime.datetime(2027, 5, 16, 9, 0)
@@ -426,8 +426,8 @@ def test_accept_normalises_an_aware_datetime_anywhere_in_the_stored_payload(
     `parameters` instead, a field `accept()` never reads for its own logic
     but still stores verbatim as evidence.
     """
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     subject = "jbpar01"
     naive_dt = datetime.datetime(2027, 5, 23, 9, 0)
@@ -462,7 +462,7 @@ def test_an_out_of_range_montage_id_is_refused_with_the_field_named(landed_sessi
     `metadata.montage_boundaries` (design spec `2026-11-24-montages-design.md`
     section 4.6): a request no longer sends a montage's bounds.*
     """
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     subject = "jbrng01"
     naive_dt = datetime.datetime(2027, 5, 17, 9, 0)
@@ -508,9 +508,9 @@ def test_accept_rejects_a_session_this_host_has_never_ingested(
     datetime name WHICH session, and "not yet on record" is what lets them
     render "that session has not arrived yet" instead of "invalid request".
     """
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core, pipeline
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core, pipeline
+    from wl_xpreproc.schema import request as schema_request
 
     schema_request.activate(prefix=prefix)
 
@@ -559,10 +559,10 @@ def test_accept_rejects_a_session_this_host_has_never_ingested(
 def test_the_subjects_details_fill_its_own_record(landed_session, prefix):
     """Design spec `2026-09-28-nwb-builder-design.md` section 9, the
     requester's decision: wl.works sends the animal's species, sex and date
-    of birth with the job request, and they replace what wl-preproc knew --
+    of birth with the job request, and they replace what wl-xpreproc knew --
     `ingest/landing.py` lands only a stub."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import pipeline
 
     subject = "jbsubj01"
     naive_dt = datetime.datetime(2027, 5, 9, 9, 0)
@@ -586,8 +586,8 @@ def test_a_nickname_is_stored_and_kept_when_absent(landed_session, prefix):
     """wl.works' nickname for the animal lands in `Subject.subject_nickname`;
     a later request without one leaves it (the latest request that carries it
     wins)."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import pipeline
 
     subject = "jbnick01"
     naive_dt = datetime.datetime(2027, 5, 11, 9, 0)
@@ -607,8 +607,8 @@ def test_a_known_sex_is_kept_when_a_later_request_does_not_state_one(landed_sess
     """The older minors' b43: `sex` defaults to 'U' in the request, so a
     request carrying other details but no sex used to write 'U' over a known
     one. Only a sex the request states is written; an explicit 'U' still is."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import pipeline
 
     subject = "jbsex01"
     naive_dt = datetime.datetime(2027, 5, 12, 9, 0)
@@ -627,8 +627,8 @@ def test_a_known_sex_is_kept_when_a_later_request_does_not_state_one(landed_sess
 def test_a_request_without_details_leaves_the_subject_alone(landed_session, prefix):
     """They are optional: a request that does not carry them changes nothing
     about the subject."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import pipeline
 
     subject = "jbsubj02"
     naive_dt = datetime.datetime(2027, 5, 10, 9, 0)
@@ -657,8 +657,8 @@ def test_every_insertion_wl_works_reports_is_recorded(landed_session, prefix):
     """The aim, the trajectory and the latest assignment, per insertion, as
     wl.works sent them. The serial is plain text: the probe may not have
     been recorded yet."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import ephys
 
     naive_dt = datetime.datetime(2027, 5, 11, 9, 0)
     key = landed_session("jbprob01", naive_dt, montages=[_M0])
@@ -688,8 +688,8 @@ def test_a_later_request_corrects_the_report_and_adds_the_assignment(landed_sess
     assignments are append-only, as wl.works' own table is. An insertion a
     later request does not mention is left alone: a request may name only
     its own montage's insertions."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import ephys
 
     naive_dt = datetime.datetime(2027, 5, 12, 9, 0)
     runs = [*_RUNS, (4, 25.0, 30.0)]  # one run in each of the three montages
@@ -726,8 +726,8 @@ def test_a_later_request_corrects_the_report_and_adds_the_assignment(landed_sess
 def test_a_refused_request_records_no_report(landed_session, prefix):
     """Every check runs before anything is written (review C1): a request
     refused for its montage leaves no report behind."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import ephys
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import ephys
 
     naive_dt = datetime.datetime(2027, 5, 13, 9, 0)
     key = landed_session("jbprob03", naive_dt)
@@ -754,8 +754,8 @@ def _lifecycle_job(subject, session_datetime, key, **selection) -> JobRequest:
 
 
 def test_a_replacement_request_supersedes_the_named_canonical(landed_session, prefix):
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     when = datetime.datetime(2027, 5, 20, 10, 0)
     landed_session("jblc002", when, montages=[_M0])
@@ -771,8 +771,8 @@ def test_a_replacement_request_supersedes_the_named_canonical(landed_session, pr
 
 
 def test_a_replacement_of_a_superseded_canonical_is_a_conflict(landed_session, prefix):
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema.request import SupersedeConflict
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema.request import SupersedeConflict
 
     when = datetime.datetime(2027, 5, 20, 11, 0)
     landed_session("jblc003", when, montages=[_M0])
@@ -798,8 +798,8 @@ def test_a_selection_the_lifecycle_refuses_is_a_value_error(landed_session, pref
     """Section 3's refusals, each a `422` over HTTP: only a canonical
     supersedes, a derivative names its runs, and an activation id is one
     non-negative integer."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     when = datetime.datetime(2027, 5, 20, 12, 0)
     landed_session("jblc004", when, montages=[_M0])
@@ -813,8 +813,8 @@ def test_a_canonical_role_with_no_runs_named_takes_every_run_of_the_montage(land
     """`role: canonical` with an empty `run_numbers` is the plain canonical:
     the file holds every measured run of its montage (the requester's
     decision 1 of 2026-10-01)."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     when = datetime.datetime(2027, 5, 20, 13, 0)
     landed_session("jblc005", when, montages=[_M0])
@@ -829,8 +829,8 @@ def test_a_null_supersedes_is_absent(landed_session, prefix, selection):
     """The 2b final review's M10: a client that serialises an optional
     field as null asks for a plain canonical, as a null `role` already
     does."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     when = datetime.datetime(2027, 5, 20, 14, 0)
     landed_session("jblc006", when, montages=[_M0])
@@ -872,9 +872,9 @@ def _run_rows(table, key) -> list:
 def test_a_canonical_naming_runs_records_them_and_holds_its_montages_runs(landed_session, prefix):
     """The requester's decision 1: the file holds every measured run whose
     start lies in the montage's window; each probe's list is its sort's."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "runjob1", 1)
     activation = accept(_runs_job(key, "runjob1-k1", probe_runs={_SERIAL: [1]}), prefix=prefix)
@@ -893,9 +893,9 @@ def test_a_canonical_naming_runs_records_them_and_holds_its_montages_runs(landed
 def test_a_request_from_a_stale_listing_is_a_run_mismatch_and_writes_nothing(landed_session, prefix, runs, expect):
     """Checked as the request arrives, against `core.Run`, within about 2 ms
     (design spec section 3.2): the reason names the run and says to rebuild."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "runjob2", 2)
     with pytest.raises(ValueError, match=re.escape(expect)) as refused:
@@ -924,9 +924,9 @@ def test_runs_that_cannot_be_held_as_asserted_are_refused_and_write_nothing(land
     """Design spec section 3.2's refusals the stale-listing cases above do not
     reach (Plan B's final review, I2): each is a 422 before anything is
     written."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, subject, 10, runs=measured)
     with pytest.raises(ValueError, match=re.escape(expect)):
@@ -937,9 +937,9 @@ def test_runs_that_cannot_be_held_as_asserted_are_refused_and_write_nothing(land
 def test_a_run_asserted_again_under_another_id_is_a_conflict(landed_session, prefix):
     """A 409, which wl.works stops on: the two disagree about which run this
     is. Through the server's translation, as wl.works meets it."""
-    from wl_preproc.responder.handler import ConflictError
-    from wl_preproc.responder.jobs import RunIdConflict, accept
-    from wl_preproc.responder.server import _translate_accept_errors
+    from wl_xpreproc.responder.handler import ConflictError
+    from wl_xpreproc.responder.jobs import RunIdConflict, accept
+    from wl_xpreproc.responder.server import _translate_accept_errors
 
     key = _landed_with_runs(landed_session, "runjob3", 3)
     accept(_runs_job(key, "runjob3-k1", probe_runs={_SERIAL: [1, 2]}), prefix=prefix)
@@ -956,9 +956,9 @@ def test_one_works_run_id_for_two_runs_is_refused(landed_session, prefix):
     wl.works (Plan B's final review, M2). In one request it is a 422; against
     an id already recorded for another run of the session, a 409, as for a
     run named under a second id. Neither writes anything."""
-    from wl_preproc.responder.jobs import RunIdConflict, accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import RunIdConflict, accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "runjob14", 14)
     with pytest.raises(ValueError, match=re.escape("metadata.runs names works_run_id 'wr-x' for runs 1 and 2")):
@@ -982,9 +982,9 @@ def test_a_request_refused_with_a_409_records_none_of_its_runs(landed_session, p
     409 from `submit*()` rolls it back with them. *It held for the request's
     `Montage` rows too, until a request stopped sending them (design spec
     `2026-11-24-montages-design.md` section 4.6).*"""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema.request import KeyReuseError, SupersedeConflict
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema.request import KeyReuseError, SupersedeConflict
 
     subject = {"key_reuse": "runjob15", "supersede": "runjob16"}[refusal]
     key = _landed_with_runs(landed_session, subject, 15)
@@ -1007,8 +1007,8 @@ def test_every_accepted_path_records_a_run_first_asserted_on_it(landed_session, 
     new key, and a repeated derivative, each the first request to assert run
     3. A path that skipped it would refuse a later derivative of run 3 as
     "asserted neither in metadata.runs nor before" (the leftovers' review)."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
 
     subject = {"replacement": "runjob17", "canonical_dedupe": "runjob18", "derivative_dedupe": "runjob19"}[path]
     key = _landed_with_runs(landed_session, subject, 17)
@@ -1027,7 +1027,7 @@ def test_every_accepted_path_records_a_run_first_asserted_on_it(landed_session, 
 
 def test_runs_not_yet_measured_are_not_yet_ingested(landed_session, prefix):
     """wl.works retries this one: the event stage has not read the session."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     key = landed_session("runjob4", datetime.datetime(2027, 9, 4, 9, 0), runs=(), montages=[_M0])
     with pytest.raises(ValueError, match="has no measured run on this host yet"):
@@ -1047,7 +1047,7 @@ def test_runs_not_yet_measured_are_not_yet_ingested(landed_session, prefix):
 def test_each_probes_runs_are_stated_in_full_and_within_the_file(landed_session, prefix, probe_runs, expect):
     """wl.works' Plan 20 rule: the record is the run set each probe resolved
     to, so every probe's list is stated, and only the file's runs."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     key = _landed_with_runs(landed_session, "runjob5", 5)
     selection = {} if probe_runs is None else {"probe_runs": probe_runs}
@@ -1060,8 +1060,8 @@ def test_a_derivative_names_its_runs(landed_session, prefix):
     a sort runs over, so each probe the request names covers them all. With
     no row, the sorter and the description would read that probe as sorting
     nothing (Plan B's final review, I1)."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "runjob6", 6)
     activation = accept(_runs_job(key, "runjob6-k1", run_numbers=[2], serials=(_SERIAL, "19011110002")),
@@ -1078,7 +1078,7 @@ def test_a_derivative_names_its_runs(landed_session, prefix):
     ({"run_numbers": [3]}, "selection names run(s) [3] outside montage 0's window"),
 ])
 def test_a_selection_that_misplaces_runs_is_refused(landed_session, prefix, selection, expect):
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     key = _landed_with_runs(landed_session, "runjob7", 7)
     with pytest.raises(ValueError, match=re.escape(expect)):
@@ -1095,8 +1095,8 @@ def test_the_retired_block_selection_is_refused_naming_its_replacement(landed_se
     """Design spec `2026-10-01-session-listing-and-run-requests-design.md`
     section 3.1: nothing but this repository's tests sent blocks, and a
     request that still does is a 422 that says what replaced them."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "runjob8", 8)
     idempotency_key = f"runjob8-{sorted(selection)!r}"
@@ -1118,8 +1118,8 @@ def _post_job(body: dict, *, prefix) -> tuple[int, dict]:
     import urllib.request
     from http.server import ThreadingHTTPServer
 
-    from wl_preproc.responder.handler import make_handler
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.handler import make_handler
+    from wl_xpreproc.responder.jobs import accept
 
     token = "test-bearer-token-1"
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(token, lambda: None,
@@ -1159,9 +1159,9 @@ def test_a_marked_run_without_a_reason_is_a_422(landed_session, prefix):
 
 
 def test_a_replacement_of_a_refused_canonical_is_accepted(landed_session, prefix):
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import request as schema_request
 
     when = datetime.datetime(2027, 6, 1, 10, 0)
     session_key = landed_session("jbbad02", when, montages=[_M0])
@@ -1191,8 +1191,8 @@ _RUN_2_LEFT_OUT = ("run 2 ends at 5.000 s, before its start at 11.000 s: left ou
 def test_a_canonical_need_not_assert_a_reversed_run(landed_session, prefix):
     """A canonical asserting the window's other runs is accepted, and its
     file's runs leave run 2 out."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "jbrev01", 1, runs=_REVERSED)
     activation = accept(_runs_job(key, "jbrev01-k1", runs=[_REVERSED[0], _REVERSED[2]], probe_runs={_SERIAL: [1]}),
@@ -1208,8 +1208,8 @@ def test_a_canonical_need_not_assert_a_reversed_run(landed_session, prefix):
 ])
 def test_naming_a_reversed_run_is_a_422(landed_session, prefix, subject, runs, selection):
     """The 422 names the run and both its times, and nothing is written."""
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, subject, 2, runs=_REVERSED)
     body = _job_body(subject, key["session_datetime"], f"{subject}-k1", runs=runs, **selection)
@@ -1223,8 +1223,8 @@ def test_naming_a_reversed_run_is_a_422(landed_session, prefix, subject, runs, s
 def test_a_window_of_only_reversed_runs_is_a_422(landed_session, prefix):
     """Review focus 5: a canonical whose window holds only runs that end
     before they start is refused, naming them; it is not an empty file."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     measured = [(1, 4.0, 0.0), (2, 11.0, 5.0), (3, 13.0, 16.0)]
     key = _landed_with_runs(landed_session, "jbrev04", 4, runs=measured)
@@ -1238,7 +1238,7 @@ def test_a_window_of_only_reversed_runs_is_a_422(landed_session, prefix):
 
 def _stored_before_the_fields_were_added(key: str) -> None:
     """Rewrite a stored request's payload as it was before `marked_bad`, `bad_reason` and `nickname` existed."""
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.schema import request as schema_request
 
     stored = (schema_request.Request & {"idempotency_key": key}).fetch1("payload")
     for run in stored["metadata"]["runs"]:
@@ -1271,8 +1271,8 @@ def test_a_retry_that_changes_a_field_is_still_key_reuse(landed_session, prefix)
     runs[0] = {**runs[0], "marked_bad": True, "bad_reason": "x"}
     changed = _job_body("jbver02", when, "jbver02-k1", runs=runs)
     changed["metadata"]["subject_details"] = body["metadata"]["subject_details"]
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema.request import KeyReuseError
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema.request import KeyReuseError
 
     # `accept` raises the module's own KeyReuseError; `server.py`'s seam is what turns it into the 409.
     with pytest.raises(KeyReuseError, match="payload differs"):
@@ -1290,16 +1290,16 @@ def _session_of(key: dict) -> str:
 
 
 def _nothing_written(key: dict, idempotency_key: str) -> bool:
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     return not (core.RunAssertion & key or schema_request.Activation & key or schema_request.SharedActivation & key
                 or schema_request.Request & {"idempotency_key": idempotency_key})
 
 
 def test_a_canonical_names_a_listed_montage(landed_session, prefix):
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "jblist01", 21, montages=())
     seed_montage(key, {"montage_id": 1, "start_s": 0.0, "end_s": 12.0})
@@ -1311,8 +1311,8 @@ def test_a_canonical_names_a_listed_montage(landed_session, prefix):
 def test_a_montage_not_listed_is_a_422_naming_the_status(landed_session, prefix):
     """Review Focus 3: a request built from an older listing names a montage that is no longer there, and is told
     why, never given a file over the wrong runs. With no derivation stored the session is `waiting` (D13)."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
 
     ambiguous = _landed_with_runs(landed_session, "jblist02", 22, montages=())
     core.MontageDerivation.insert1({**ambiguous, "positions_status": "ambiguous", "positions_seq": 2,
@@ -1332,8 +1332,8 @@ def test_a_montage_not_listed_is_a_422_naming_the_status(landed_session, prefix)
 
 def test_probe_runs_must_be_sortable(landed_session, prefix):
     """Section 4.4: a probe's runs are among the ones its montage lists as sortable for it."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "jbsort01", 25, montages=())
     seed_montage(key, _M1, probes=[{"serial": "S1", "insertion_number": 1, "sortable_runs": [1]}])
@@ -1356,7 +1356,7 @@ def _positions(key: dict, *probes: tuple[str, int], prefix, seq: int = 1) -> Non
 
 def test_a_probe_must_name_its_position(landed_session, prefix):
     """D14: with positions stored, each of `metadata.probes` is one of them, by serial and insertion number."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     key = _landed_with_runs(landed_session, "jbpos01", 26, montages=())
     _positions(key, ("S1", 1), prefix=prefix)
@@ -1375,8 +1375,8 @@ def test_a_probe_must_name_its_position(landed_session, prefix):
 
 def test_a_probe_with_no_position_in_the_montage_sorts_nothing(landed_session, prefix):
     """D14: S2's position covers no run of montage 1, so the montage does not list it, and it sorts no run there."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "jbpos02", 27, montages=())
     _positions(key, ("S1", 1), ("S2", 2), prefix=prefix)
@@ -1396,8 +1396,8 @@ def test_a_probe_with_no_position_in_the_montage_sorts_nothing(landed_session, p
 def test_a_derivative_over_a_run_not_sortable_for_its_probe_is_a_422(landed_session, prefix):
     """D14: a derivative's runs are every named probe's, so a run one of them cannot be sorted on is refused,
     never quietly narrowed for that probe."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "jbsort02", 28, montages=())
     seed_montage(key, _M1, probes=[{"serial": "S1", "insertion_number": 1, "sortable_runs": [1]}])
@@ -1414,8 +1414,8 @@ def test_a_derivation_rewritten_while_a_request_is_checked_is_a_422(landed_sessi
     """The race the stage could win: it re-derives the session after `accept()` has checked the montage and before
     the activation is written. The insert's transaction takes the derivation's lock and finds it changed, so the
     request is refused whole rather than landing on a montage it was never checked against."""
-    from wl_preproc.montage import stored
-    from wl_preproc.responder import jobs
+    from wl_xpreproc.montage import stored
+    from wl_xpreproc.responder import jobs
 
     key = _landed_with_runs(landed_session, "jbrace01", 29, montages=())
     seed_montage(key, _M1)
@@ -1440,7 +1440,7 @@ def test_a_derivation_rewritten_while_a_request_is_checked_is_a_422(landed_sessi
 def test_a_montage_under_a_derivation_that_lists_none_is_a_422(landed_session, prefix, status):
     """D13: montages are listed only at `placed` and `not_needed`, so one stored under any other status is not a
     listed montage, and a request naming it is refused with the status named."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     key = _landed_with_runs(landed_session, {"waiting": "jbstw01", "ambiguous": "jbsta01"}[status], 3, montages=())
     seed_montage(key, _M1, status=status)
@@ -1462,7 +1462,7 @@ def test_positions_sent_since_the_montages_were_derived_are_a_422(landed_session
     """D17: a `PUT /positions` stores only, and the next pass derives and lists. A request arriving between them
     names montages of the earlier seq; accepted, it would fix them under the new positions (D8). It is told so,
     not that its probe names no position: seq 2 renumbered S1's insertion."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     key = _landed_with_runs(landed_session, "jbseq01", 30, montages=())
     _positions(key, ("S1", 1), prefix=prefix)
@@ -1478,7 +1478,7 @@ def test_positions_sent_since_the_montages_were_derived_are_a_422(landed_session
 def test_positions_sent_while_a_request_is_checked_are_a_422(landed_session, prefix, monkeypatch):
     """The same refusal when the `PUT` lands after the checks and before the activation is written: the insert's
     transaction reads the stored seq under a lock, never from the snapshot it began with."""
-    from wl_preproc.responder import jobs
+    from wl_xpreproc.responder import jobs
 
     key = _landed_with_runs(landed_session, "jbseq02", 30, montages=())
     _positions(key, ("S1", 1), prefix=prefix)
@@ -1499,7 +1499,7 @@ def test_positions_sent_while_a_request_is_checked_are_a_422(landed_session, pre
 
 def test_positions_sent_to_a_session_derived_with_none_are_a_422_saying_so(landed_session, prefix):
     """A session derived before any positions were stored has no seq to name: the 422 says so."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     key = _landed_with_runs(landed_session, "jbseq03", 30, montages=())
     seed_montage(key, _M1, status="not_needed")
@@ -1547,9 +1547,9 @@ def _shared_job(key: dict, idempotency_key: str, *, runs=_RUNS, probes=None, **s
 def test_a_shared_request_is_stored_and_waits(landed_session, prefix):
     """Section 4.6: accepted and stored, its build waiting on sorting. Its one probe's report is written as a
     canonical's is, and the NWB stage has nothing to build for it."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core, ephys
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core, ephys
+    from wl_xpreproc.schema import request as schema_request
 
     key = _shared_session(landed_session, "jbshr01", prefix=prefix)
     activation = accept(_shared_job(key, "jbshr01-k1"), prefix=prefix)
@@ -1566,9 +1566,9 @@ def test_a_shared_request_is_stored_and_waits(landed_session, prefix):
 def test_a_shared_request_answers_as_a_canonical(landed_session, prefix):
     """Q4: the same key again is a retry, another key for the group returns its activation, and the first key
     with another payload is key reuse. Over HTTP the answer is a canonical's 200."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
-    from wl_preproc.schema.request import KeyReuseError
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
+    from wl_xpreproc.schema.request import KeyReuseError
 
     key = _shared_session(landed_session, "jbshr02", prefix=prefix)
     first = accept(_shared_job(key, "jbshr02-k1"), prefix=prefix)
@@ -1612,7 +1612,7 @@ _TWO_PROBES = [{"serial": "S1", "insertion_number": 1}, {"serial": "S2", "insert
 def test_a_shared_request_names_only_its_group(landed_session, prefix, subject, change, expect):
     """D11, D12: a shared request names its listed group, that group's one probe, and runs among the group's
     sortable runs, each asserted now or before. Anything else is a 422 naming the field, and writes nothing."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     key = _shared_session(landed_session, subject, prefix=prefix)
     change = dict(change)
@@ -1625,8 +1625,8 @@ def test_a_shared_request_names_only_its_group(landed_session, prefix, subject, 
 def test_a_shared_request_on_a_group_derived_again_while_checked_is_a_422(landed_session, prefix, monkeypatch):
     """The race `_hold_derivation` closes for a canonical, for a shared request: the stage re-derives the session
     after the group was checked and before the activation is written, and the request is refused whole."""
-    from wl_preproc.montage import stored
-    from wl_preproc.responder import jobs
+    from wl_xpreproc.montage import stored
+    from wl_xpreproc.responder import jobs
 
     key = _shared_session(landed_session, "jbshrace", prefix=prefix)
     checked = jobs._check_probes
@@ -1650,7 +1650,7 @@ def test_a_shared_request_on_a_group_derived_again_while_checked_is_a_422(landed
 def test_a_shared_request_names_at_least_one_run(landed_session, prefix, subject, probe_runs):
     """D11: a group has one shared activation, never superseded, so one with no run would hold the group's sort for
     good with nothing to sort. A missing or empty list for its probe is a 422, and writes nothing."""
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     key = _shared_session(landed_session, subject, prefix=prefix)
     job = _shared_job(key, f"{subject}-k1", probe_runs=probe_runs)
@@ -1669,7 +1669,7 @@ def test_a_shared_request_names_at_least_one_run(landed_session, prefix, subject
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -1677,7 +1677,7 @@ def daemon_module(dj_conn, prefix):
 
 def _coded(refused, code: str) -> str:
     """The refusal's message, once it is a `CodedRefusal` carrying `code`."""
-    from wl_preproc.responder.handler import CodedRefusal
+    from wl_xpreproc.responder.handler import CodedRefusal
 
     assert isinstance(refused.value, CodedRefusal), refused.value
     assert refused.value.code == code, refused.value.code
@@ -1687,7 +1687,7 @@ def _coded(refused, code: str) -> str:
 def _group_request(key: dict, idempotency_key: str, group_id: int = 1, **selection) -> JobRequest:
     """wl.works' request for the stored shared group `group_id` of a daemon-derived session, its probe sorted on
     every run the group lists, naming the seq the session lists now."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     where = {**key, "group_id": group_id}
     serial, number = (core.SharedGroup & where).fetch1("probe_serial", "insertion_number")
@@ -1706,9 +1706,9 @@ def _group_request(key: dict, idempotency_key: str, group_id: int = 1, **selecti
 def test_a_request_names_a_seq_between_the_derived_and_the_listed(landed_session, prefix):
     """Section 4.5, D10: the montages were derived from seq 1 and same-set sends recorded 2 and 3, so a request
     built from any of those listings is accepted, and one naming a seq outside them, or none, is refused."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "jbsq01", 11, montages=())
     _positions(key, ("S1", 1), prefix=prefix)
@@ -1737,8 +1737,8 @@ def test_a_request_names_a_seq_between_the_derived_and_the_listed(landed_session
 def test_a_session_without_positions_sends_null(landed_session, prefix):
     """Section 4.5: a session with no stored positions (no ephys) lists no seq, so a request names none: an absent
     seq and a null are accepted, and a number is out of range."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "jbsq02", 12, montages=())
     seed_montage(key, _M1, status="not_needed")
@@ -1758,8 +1758,8 @@ def test_a_session_without_positions_sends_null(landed_session, prefix):
 def test_a_malformed_positions_seq_is_a_422(landed_session, prefix, value):
     """Review Focus 4, D10: a seq is one integer `request.PositionSet.positions_seq` can hold, or a 422 naming the
     field, with no code: never a 500, and never a silent pass."""
-    from wl_preproc.responder.handler import CodedRefusal
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.handler import CodedRefusal
+    from wl_xpreproc.responder.jobs import accept
 
     key = _landed_with_runs(landed_session, "jbsq03", 13)
     idempotency_key = f"jbsq03-{value!r}"
@@ -1776,9 +1776,9 @@ def test_a_pending_reopen_refuses_every_request(daemon_module, prefix, tmp_path_
     is not listed (D15), and a request naming it is refused the same way, never accepted."""
     from tests.positions import fired_moved_probe, job, passed
     from tests.schema.test_montage_stage import _ambiguous_positions
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
     key, subject = fired["key"], fired["key"]["subject"]
@@ -1815,8 +1815,8 @@ def test_a_retired_montage_is_refused_for_good(daemon_module, prefix, tmp_path_f
     `SupersedeConflict` that tells wl.works a person must look) and a shared request on the group are each
     `montage_retired`, naming the seq, and write nothing."""
     from tests.positions import job, reopen_moved_probe
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     fired = reopen_moved_probe(daemon_module, prefix, tmp_path_factory)
     key, subject = fired["key"], fired["key"]["subject"]
@@ -1843,8 +1843,8 @@ def test_a_retry_is_answered_before_the_checks(daemon_module, prefix, tmp_path_f
     range. The same key from another requester is not that request, and is never given its answer: it is checked
     as a new request, and refused for the retired montage (D11's order)."""
     from tests.positions import job, reopen_moved_probe
-    from wl_preproc.responder.handler import CodedRefusal
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.handler import CodedRefusal
+    from wl_xpreproc.responder.jobs import accept
 
     fired = reopen_moved_probe(daemon_module, prefix, tmp_path_factory)
     key, subject = fired["key"], fired["key"]["subject"]
@@ -1871,9 +1871,9 @@ def test_a_shared_request_retried_after_its_group_is_retired_gets_its_stored_ans
     again under its key with the payload it was accepted with (seq 1) gets its stored answer, as a retried
     montage request does, though its group is retired and its seq is out of range."""
     from tests.positions import fired_moved_probe, reopen_serial_moved
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     fired = fired_moved_probe(daemon_module, prefix, tmp_path_factory)
     key, subject = fired["key"], fired["key"]["subject"]
@@ -1893,8 +1893,8 @@ def test_a_retry_answer_never_changes_across_a_replacement(landed_session, prefi
     """The 2b final review's M2, kept through `answered`: once a replacement exists, the first canonical's key
     answers with the montage's current canonical, and the replacement's key with the replacement, before
     `submit*()` is reached."""
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request as schema_request
 
     when = datetime.datetime(2027, 5, 20, 15, 0)
     landed_session("jblc007", when, montages=[_M0])
@@ -1943,10 +1943,10 @@ def test_a_reopen_stored_while_a_request_is_checked_is_positions_reopening(lande
     shows it. The request is refused with the passing `positions_reopening`, the code wl.works retries a frozen
     request on, never the uncoded "derived again" 422, and nothing of it is written."""
     from tests.schema.test_request import _raw_connection
-    from wl_preproc.montage import stored as stored_montages
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.montage import stored as stored_montages
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import request as schema_request
 
     key = _landed_with_runs(landed_session, "jbsq04", 14, montages=())
     _positions(key, ("S1", 1), prefix=prefix)

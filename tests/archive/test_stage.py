@@ -5,12 +5,12 @@ from unittest.mock import patch
 
 import pytest
 
-from wl_preproc.archive.stage import SENTINEL_NAME, ArchiveOutcome, archive_session, record_archive_outcome
-from wl_preproc.archive.store import StoreResult
-from wl_preproc.archive.verify import FileVerdict
-from wl_preproc.contracts.paths import DONE_MARKER_FILENAME
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.archive.stage import SENTINEL_NAME, ArchiveOutcome, archive_session, record_archive_outcome
+from wl_xpreproc.archive.store import StoreResult
+from wl_xpreproc.archive.verify import FileVerdict
+from wl_xpreproc.contracts.paths import DONE_MARKER_FILENAME
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 def test_a_verified_session_gets_a_sentinel(tmp_path, dj_conn, prefix):
@@ -87,7 +87,7 @@ def test_a_failing_verification_insert_rolls_back_the_artifact_row(tmp_path, dj_
     claim, isolated from compression, using a hand-built `ArchiveOutcome`
     the way `daemon.py`'s own docstring already describes it as taking one.
     """
-    from wl_preproc.schema import archive, pipeline
+    from wl_xpreproc.schema import archive, pipeline
 
     key = {"subject": "txnprb1", "session_datetime": datetime.datetime(2027, 3, 14, 9, 0)}
     # `ArchiveArtifact -> pipeline.Session` is a real foreign key, so the
@@ -126,7 +126,7 @@ def test_a_failing_verification_insert_rolls_back_the_artifact_row(tmp_path, dj_
     )
 
     with patch(
-        "wl_preproc.schema.archive.ArchiveVerification.insert",
+        "wl_xpreproc.schema.archive.ArchiveVerification.insert",
         side_effect=RuntimeError("simulated insert failure"),
     ):
         with pytest.raises(RuntimeError):
@@ -142,9 +142,9 @@ def test_the_archive_share_is_reachable_only_with_its_marker(tmp_path):
     """An unmounted NAS mount point is an empty directory, or none. The
     archive writes only where the marker a person placed once at the share's
     root is there, and never creates the root or the marker."""
-    from wl_preproc.archive.stage import SHARE_MARKER, share_unreachable
+    from wl_xpreproc.archive.stage import SHARE_MARKER, share_unreachable
 
-    assert SHARE_MARKER == ".wlpp-archive-share"
+    assert SHARE_MARKER == ".wlxpp-archive-share"
     mounted = tmp_path / "mounted"
     mounted.mkdir()
     (mounted / SHARE_MARKER).touch()

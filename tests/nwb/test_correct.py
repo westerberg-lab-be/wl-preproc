@@ -37,7 +37,7 @@ def _details(species="Macaca mulatta", sex="F", date_of_birth=datetime.date(2016
 
 
 def test_the_note_names_each_detail_that_changed():
-    from wl_preproc.nwb.correct import correction_note
+    from wl_xpreproc.nwb.correct import correction_note
 
     assert correction_note(_details(), _details(), _DAY) is None
     assert correction_note(_details(), _details(date_of_birth=datetime.date(2016, 3, 1)), _DAY) == (
@@ -49,8 +49,8 @@ def test_the_note_names_each_detail_that_changed():
 def test_the_patch_changes_only_the_subjects_datasets_and_pynwb_reads_them(tmp_path):
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.checksums import dataset_checksums
-    from wl_preproc.nwb.correct import file_subject, patch_subject
+    from wl_xpreproc.nwb.checksums import dataset_checksums
+    from wl_xpreproc.nwb.correct import file_subject, patch_subject
 
     path = _file(tmp_path / "a.nwb")
     before = {row["dataset_path"]: row["sha256"] for row in dataset_checksums(path)}
@@ -69,7 +69,7 @@ def test_the_patch_changes_only_the_subjects_datasets_and_pynwb_reads_them(tmp_p
 
 
 def test_a_second_correction_adds_a_second_line(tmp_path):
-    from wl_preproc.nwb.correct import patch_subject
+    from wl_xpreproc.nwb.correct import patch_subject
 
     path = _file(tmp_path / "a.nwb")
     first = patch_subject(path, _details(date_of_birth=datetime.date(2016, 3, 1)), _DAY)
@@ -82,7 +82,7 @@ def test_a_second_correction_adds_a_second_line(tmp_path):
 def test_a_file_that_already_holds_the_details_is_not_opened_for_writing(tmp_path):
     """What a pass finds after a crash that followed the swap (spec
     section 5): nothing to patch, and no empty note."""
-    from wl_preproc.nwb.correct import patch_subject
+    from wl_xpreproc.nwb.correct import patch_subject
 
     path = _file(tmp_path / "a.nwb")
     stamp = path.stat().st_mtime_ns
@@ -94,7 +94,7 @@ def test_a_file_that_already_holds_the_details_is_not_opened_for_writing(tmp_pat
 def test_a_species_is_written_or_removed_where_the_file_had_none_or_one(tmp_path, before, after):
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.nwb.correct import file_subject, patch_subject
+    from wl_xpreproc.nwb.correct import file_subject, patch_subject
 
     path = _file(tmp_path / "a.nwb", species=before)
     patch_subject(path, _details(species=after), _DAY)

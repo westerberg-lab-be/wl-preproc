@@ -13,7 +13,7 @@ from tests.schema.test_spikeglx_restart import _session as _restart_session
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -23,7 +23,7 @@ def daemon_module(dj_conn, prefix):
 def built(daemon_module, prefix, tmp_path_factory):
     """A canonical whose request sends both fields, and a derivative over run
     1 whose request sends neither."""
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     _recipe, key = _restart_session(tmp_path_factory, None, runs=True, subject="ethnwb1", session_id="2025-07-09_01")
     daemon_module.run_once(prefix=prefix)

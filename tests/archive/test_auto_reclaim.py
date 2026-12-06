@@ -18,9 +18,9 @@ def ready(dj_conn, prefix):
     """Factory: a session every reclamation condition passes for, its
     canonical published `days_ago`, and anything `extra` names (a tier, a
     hold, a force, a re-publication). Deleted afterwards."""
-    from wl_preproc.nwb.publish import record_change
-    from wl_preproc.schema import archive, core, pipeline, request, timebase
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.publish import record_change
+    from wl_xpreproc.schema import archive, core, pipeline, request, timebase
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     keys = []
 
@@ -66,7 +66,7 @@ def ready(dj_conn, prefix):
 
 
 def _eligible(prefix, **kwargs):
-    from wl_preproc.archive.auto_reclaim import eligible
+    from wl_xpreproc.archive.auto_reclaim import eligible
 
     return [key["subject"] for key in eligible(NOW, prefix=prefix, **kwargs)]
 
@@ -90,7 +90,7 @@ def test_a_re_publication_inside_the_grace_restarts_it(ready, prefix):
                                                  ("ar3forca", {"hold": "force"})])
 def test_tier_d_held_and_forced_stay_manual(ready, prefix, subject, extra):
     """The requester's ruling of 2026-11-21; Review Focus 1: a force clears
-    tier D for a person's `wlpp reclaim`, never for the daemon."""
+    tier D for a person's `wlxpp reclaim`, never for the daemon."""
     ready(subject, 8, **extra)
     assert subject not in _eligible(prefix)
 
@@ -106,8 +106,8 @@ def test_free_session_records_who_freed():
     """`ScratchReclamation.freed_by`, `person` unless the daemon frees."""
     import inspect
 
-    from wl_preproc.archive.scratch import free_session
-    from wl_preproc.schema import archive
+    from wl_xpreproc.archive.scratch import free_session
+    from wl_xpreproc.schema import archive
 
     assert inspect.signature(free_session).parameters["freed_by"].default == "person"
     assert "freed_by" in archive.ScratchReclamation.heading.secondary_attributes
@@ -116,7 +116,7 @@ def test_free_session_records_who_freed():
 def test_auto_reclaim_frees_through_free_session_and_leaves_a_refusal(monkeypatch, tmp_path):
     """Review Focus 3: a session `free_session` refuses is a line and is left;
     the others are still freed, recorded as the daemon's."""
-    from wl_preproc.archive import auto_reclaim, scratch
+    from wl_xpreproc.archive import auto_reclaim, scratch
 
     first = {"subject": "ar6a", "session_datetime": NOW}
     second = {"subject": "ar6b", "session_datetime": NOW}
@@ -129,7 +129,7 @@ def test_auto_reclaim_frees_through_free_session_and_leaves_a_refusal(monkeypatc
         return 1234
 
     monkeypatch.setattr(auto_reclaim, "eligible", lambda now, prefix, limit: [first, second])
-    monkeypatch.setattr("wl_preproc.archive.stage.share_unreachable", lambda root: None)
+    monkeypatch.setattr("wl_xpreproc.archive.stage.share_unreachable", lambda root: None)
     recorded = []
     monkeypatch.setattr(auto_reclaim, "_record_refusal", lambda key, now, reason: recorded.append(key["subject"]))
     monkeypatch.setattr(scratch, "free_session", free)
@@ -142,7 +142,7 @@ def test_auto_reclaim_frees_through_free_session_and_leaves_a_refusal(monkeypatc
 
 
 def test_a_session_inside_its_grace_is_waiting_with_the_day_it_becomes_free(ready, prefix):
-    from wl_preproc.archive.auto_reclaim import waiting
+    from wl_xpreproc.archive.auto_reclaim import waiting
 
     ready("ar7wait", 3)
     found = {key["subject"]: free_on for key, free_on in waiting(NOW, prefix=prefix)}
@@ -150,7 +150,7 @@ def test_a_session_inside_its_grace_is_waiting_with_the_day_it_becomes_free(read
 
 
 def test_the_report_lines_say_what_was_freed_and_what_waits():
-    from wl_preproc.archive.auto_reclaim import report_lines
+    from wl_xpreproc.archive.auto_reclaim import report_lines
 
     freed = [{"subject": "pico", "session_datetime": datetime.datetime(2027, 5, 1, 9, 0),
               "reclaimed_at": datetime.datetime(2027, 6, 1, 3, 0), "bytes_freed": 3 * 1024**3}]
@@ -170,8 +170,8 @@ def test_a_refused_session_is_recorded_skipped_for_its_grace_and_others_freed(mo
     """The final review's I1: a session `free_session` refuses is recorded
     and skipped for a grace, so it never holds the queue, and the pass walks
     on until five are freed."""
-    from wl_preproc.archive import auto_reclaim, scratch
-    from wl_preproc.schema import archive
+    from wl_xpreproc.archive import auto_reclaim, scratch
+    from wl_xpreproc.schema import archive
 
     for n, days in enumerate((30, 20, 10)):
         ready(f"ar8s{n}", days)
@@ -185,7 +185,7 @@ def test_a_refused_session_is_recorded_skipped_for_its_grace_and_others_freed(mo
 
     monkeypatch.setattr(scratch, "free_session", free)
     monkeypatch.setattr(scratch, "recorded_session_dir", lambda key, prefix: tmp_path / key["subject"])
-    monkeypatch.setattr("wl_preproc.archive.stage.share_unreachable", lambda root: None)
+    monkeypatch.setattr("wl_xpreproc.archive.stage.share_unreachable", lambda root: None)
     freed, errors = auto_reclaim.auto_reclaim(tmp_path, prefix=prefix, now=NOW, limit=1)
     assert [c for c in calls if c.startswith("ar8s")] == ["ar8s0", "ar8s1"]
     assert [row["subject"] for row in freed] == ["ar8s1"] and len(errors) == 1
@@ -195,9 +195,9 @@ def test_a_refused_session_is_recorded_skipped_for_its_grace_and_others_freed(mo
 
 def test_an_unreachable_share_frees_nothing_and_says_so(monkeypatch, tmp_path):
     """The final review's M5: as `_archive_stage` does."""
-    from wl_preproc.archive import auto_reclaim
+    from wl_xpreproc.archive import auto_reclaim
 
-    monkeypatch.setattr("wl_preproc.archive.stage.share_unreachable", lambda root: "the share is not mounted")
+    monkeypatch.setattr("wl_xpreproc.archive.stage.share_unreachable", lambda root: "the share is not mounted")
     monkeypatch.setattr(auto_reclaim, "eligible", lambda *a, **k: pytest.fail("nothing is read"))
     assert auto_reclaim.auto_reclaim(tmp_path, prefix="x", now=NOW) == (
         [], ["auto-reclaim: the share is not mounted; nothing freed"])
@@ -207,8 +207,8 @@ def test_the_daemons_stage_is_off_unless_asked_and_never_sinks_the_pass(monkeypa
     """The final review's I4 and M3: off, or without a NAS root, nothing runs
     and the count is None; on, it frees; a failure is an error line, never an
     exception out of the pass."""
-    from wl_preproc import daemon
-    from wl_preproc.archive import auto_reclaim
+    from wl_xpreproc import daemon
+    from wl_xpreproc.archive import auto_reclaim
 
     monkeypatch.setattr(auto_reclaim, "auto_reclaim", lambda root, *, prefix: ([{"subject": "a"}], ["one refused"]))
     assert daemon._auto_reclaim_stage(tmp_path, enabled=False, prefix="x") == (None, [])

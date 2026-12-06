@@ -2,9 +2,9 @@ import pytest
 from wl_sync.log import BarcodeEmitted, CodeWord, Edge, read_log
 from wl_sync.pins import BARCODE_PIN, GPIO_MAP
 
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.syncbox import SYNCBOX_PRE_ROLL_S, write_syncbox_log
-from wl_preproc.synth.timeline import build_timeline
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.syncbox import SYNCBOX_PRE_ROLL_S, write_syncbox_log
+from wl_xpreproc.synth.timeline import build_timeline
 
 
 def emit(tmp_path, drift_ppm=0.0, name="seg-000.log"):
@@ -78,7 +78,7 @@ def test_emission_is_deterministic(tmp_path):
 
 
 def test_a_session_names_its_log_as_the_box_names_its_first_segment(tmp_path):
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.session import generate_session
 
     generate_session(tmp_path, CI_RECIPE)
     assert sorted(p.name for p in (tmp_path / CI_RECIPE.session_id / "syncbox").glob("*.log")) == ["seg-000.log"]
@@ -90,7 +90,7 @@ def test_a_session_names_its_log_as_the_box_names_its_first_segment(tmp_path):
 
 
 def _session(tmp_path, **update):
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = CI_RECIPE.model_copy(update=update)
     truth = generate_session(tmp_path, recipe)
@@ -98,7 +98,7 @@ def _session(tmp_path, **update):
 
 
 def test_the_header_names_the_process_its_clocks_and_its_delay(tmp_path):
-    from wl_preproc.synth.syncbox import process_uuid
+    from wl_xpreproc.synth.syncbox import process_uuid
 
     _, (header, _) = emit(tmp_path)
     assert (header.process_uuid, header.timebase, header.barcode_delay_us) == (
@@ -124,7 +124,7 @@ def test_the_process_starts_with_its_late_first_frame_which_no_device_records(tm
 def test_a_roll_in_place_writes_a_second_segment_of_the_same_process_on_the_same_clock(tmp_path):
     """The barcode steps by two across it, the skipped value emitted by
     nobody, and the ticks run on."""
-    from wl_preproc.synth.recipe import SyncBoxRollSpec
+    from wl_xpreproc.synth.recipe import SyncBoxRollSpec
 
     _, truth, [(first, before), (second, after)] = _session(tmp_path, syncbox_roll=SyncBoxRollSpec(at_s=7.5))
     assert (first.segment_index, second.segment_index) == (0, 1)
@@ -135,7 +135,7 @@ def test_a_roll_in_place_writes_a_second_segment_of_the_same_process_on_the_same
 
 
 def test_a_gap_leaves_its_records_out_of_the_folder_but_not_out_of_the_devices(tmp_path):
-    from wl_preproc.synth.recipe import SyncBoxRollSpec
+    from wl_xpreproc.synth.recipe import SyncBoxRollSpec
 
     _, truth, [(_, before), (_, after)] = _session(tmp_path, syncbox_roll=SyncBoxRollSpec(at_s=5.5, gap_s=3.0))
     logged = {r.value for r in emitted(before) + emitted(after)}
@@ -145,7 +145,7 @@ def test_a_gap_leaves_its_records_out_of_the_folder_but_not_out_of_the_devices(t
 
 
 def test_a_restart_is_a_new_process(tmp_path):
-    from wl_preproc.synth.recipe import SyncBoxRestartSpec
+    from wl_xpreproc.synth.recipe import SyncBoxRestartSpec
 
     _, _, [(first, _), (second, _)] = _session(tmp_path, syncbox_restart=SyncBoxRestartSpec(at_s=7.5))
     assert first.process_uuid != second.process_uuid
@@ -154,7 +154,7 @@ def test_a_restart_is_a_new_process(tmp_path):
 def test_losses_are_written_as_the_box_writes_them(tmp_path):
     from wl_sync.log import Loss
 
-    from wl_preproc.synth.recipe import SyncBoxLossSpec
+    from wl_xpreproc.synth.recipe import SyncBoxLossSpec
 
     _, _, [(_, records)] = _session(tmp_path, syncbox_losses=(
         SyncBoxLossSpec(cause="desync", count=3, from_s=4.0),
@@ -186,7 +186,7 @@ def test_a_sync_box_change_the_session_cannot_hold_is_refused(update, match):
     session, and the roll and the losses are checked the same way."""
     from pydantic import ValidationError
 
-    from wl_preproc.synth.recipe import SessionRecipe
+    from wl_xpreproc.synth.recipe import SessionRecipe
 
     with pytest.raises(ValidationError, match=match):
         SessionRecipe.model_validate({**CI_RECIPE.model_dump(), **update})
@@ -195,7 +195,7 @@ def test_a_sync_box_change_the_session_cannot_hold_is_refused(update, match):
 def test_a_session_generated_again_over_its_folder_writes_its_log_again(tmp_path):
     """wl-sync's writer refuses a file that exists, as the box must; a
     fixture regenerated over its own folder is not the box."""
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.session import generate_session
 
     generate_session(tmp_path, CI_RECIPE)
     generate_session(tmp_path, CI_RECIPE)
@@ -207,8 +207,8 @@ def test_a_session_generated_again_over_its_folder_writes_its_log_again(tmp_path
 
 
 def test_a_box_that_restarted_twice_writes_three_segments_of_three_processes(tmp_path):
-    from wl_preproc.synth.recipe import SyncBoxRestartSpec
-    from wl_preproc.synth.syncbox import SYNCBOX_RESTART_PRE_ROLL_S, process_uuid
+    from wl_xpreproc.synth.recipe import SyncBoxRestartSpec
+    from wl_xpreproc.synth.syncbox import SYNCBOX_RESTART_PRE_ROLL_S, process_uuid
 
     recipe, truth, logs = _session(
         tmp_path, syncbox_restart=SyncBoxRestartSpec(at_s=4.0, gap_s=1.2),
@@ -252,7 +252,7 @@ def test_a_box_that_restarted_twice_writes_three_segments_of_three_processes(tmp
 def test_later_restarts_need_a_first_and_must_follow_it(update, match):
     from pydantic import ValidationError
 
-    from wl_preproc.synth.recipe import SessionRecipe
+    from wl_xpreproc.synth.recipe import SessionRecipe
 
     with pytest.raises(ValidationError, match=match):
         SessionRecipe.model_validate({**CI_RECIPE.model_dump(), **update})

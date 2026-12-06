@@ -7,9 +7,9 @@ import pytest
 
 
 def _ni_clock(tmp_path, **update):
-    from wl_preproc.synth.recipe import NI_CLOCK_RECIPE
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase.clock import Clock
+    from wl_xpreproc.synth.recipe import NI_CLOCK_RECIPE
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase.clock import Clock
 
     recipe = NI_CLOCK_RECIPE.model_copy(update=update)
     truth = generate_session(tmp_path, recipe)
@@ -23,8 +23,8 @@ def partial(tmp_path_factory):
 
 
 def test_the_ni_reference_is_the_nis_own_barcodes(partial):
-    from wl_preproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.synth.timeline import apply_drift
+    from wl_xpreproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.timeline import apply_drift
 
     recipe, truth, clock = partial
     drift = dict(recipe.system_drift_ppm).get("spikeglx", recipe.drift_ppm)
@@ -50,9 +50,9 @@ def test_with_no_barcode_on_the_ni_the_reference_is_empty(tmp_path):
 
 
 def test_under_the_sync_box_the_span_is_none(tmp_path):
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase.clock import Clock
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase.clock import Clock
 
     recipe = RECIPES["ci"]
     generate_session(tmp_path, recipe)

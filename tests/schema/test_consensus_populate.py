@@ -77,7 +77,7 @@ def _inject_blink(session_dir) -> None:
     real blink is, and because it leaves all three traces saying the same
     thing about the same frames.
     """
-    from wl_preproc.synth.ohdpi import HEADER
+    from wl_xpreproc.synth.ohdpi import HEADER
 
     (ohdpi_txt,) = (session_dir / "ohdpi").glob("*.txt")
     lines = ohdpi_txt.read_text(encoding="utf-8").splitlines()
@@ -114,7 +114,7 @@ def daemon_module(dj_conn, prefix):
     `test_a_real_wlpp_daemon_pass_writes_agreement_rows_registering_nothing_itself`
     below, in a virgin prefix in a virgin process.
     """
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -158,7 +158,7 @@ def half_refused_session(daemon_module, prefix, tmp_path_factory):
 
     Returns `(session_key, refused_detector_idx, n_right_rows_before, report)`.
     """
-    from wl_preproc.schema import consensus, detect
+    from wl_xpreproc.schema import consensus, detect
 
     session_key, _report, _onsets = _build_mixed_eye_session(
         daemon_module, prefix, tmp_path_factory,
@@ -215,7 +215,7 @@ def _index_to_name() -> dict:
     """`{paramset_idx: detector name}` for every registered detector --
     the reverse of what `_detector` looks up, needed wherever a test reads a
     STORED row's `paramset_a`/`paramset_b` and has to say which pair it is."""
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     return {_detector(name)["paramset_idx"]: name for name in DETECTORS}
 
@@ -228,9 +228,9 @@ def _label_arrays(session_key, trace):
     trace's runs rather than the table (design spec section 5: "`WHERE`
     clauses instead of a full-table scan").
     """
-    from wl_preproc.eye.detect.labels import Label, Run, labels_from_runs
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect.labels import Label, Run, labels_from_runs
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import detect
 
     arrays = {}
     for name in sorted(DETECTORS):
@@ -256,9 +256,9 @@ def test_every_trace_gets_a_row_for_both_metrics_under_both_conventions(agreemen
     metric three extend this test instead of breaking it. Today that is
     3 traces x 1 pair x 2 metrics x 2 conventions = 12.
     """
-    from wl_preproc.eye.detect.consensus import CONSENSUS_METRICS
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.consensus import CONSENSUS_METRICS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import consensus
 
     session_key, report = agreement_session
     # Scoped to this table's own name rather than `errors == []`, the form
@@ -304,8 +304,8 @@ def test_the_pair_is_stored_in_the_canonical_order(agreement_session):
     from `DETECTORS` so a fourth, and design spec section 3.1's planned
     seventh, extend this test instead of breaking it.
     """
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import consensus
 
     session_key, _report = agreement_session
     rows = (consensus.DetectorAgreement & session_key).to_dicts()
@@ -330,9 +330,9 @@ def test_the_vocabulary_is_the_one_both_detectors_declare(agreement_session):
     implementation of it; and, for the specific pair whose vocabulary is
     pinnable as a literal, against that literal too -- see below.
     """
-    from wl_preproc.eye.detect.consensus import shared_vocabulary
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.consensus import shared_vocabulary
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import consensus
 
     session_key, _report = agreement_session
     rows = (consensus.DetectorAgreement & session_key).to_dicts()
@@ -392,9 +392,9 @@ def test_n_samples_compared_counts_what_neither_side_called_blink_or_invalid(
     silently asks a different, three-way question `n_samples_compared` was
     never defined to answer.
     """
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema import consensus, detect
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema import consensus, detect
 
     session_key, _report = agreement_session
     excluded = {Label.BLINK, Label.INVALID}
@@ -473,8 +473,8 @@ def test_both_stated_conventions_are_scored_and_this_pair_agrees_under_each(
     below is the other half: the day this docstring predicted, checked
     directly on Nystrom-Holmqvist's own pairs rather than left as prose.
     """
-    from wl_preproc.eye.detect.consensus import PSO_AS_FIXATION, PSO_AS_SACCADE
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.consensus import PSO_AS_FIXATION, PSO_AS_SACCADE
+    from wl_xpreproc.schema import consensus
 
     session_key, _report = agreement_session
     pair = _pair("engbert_kliegl", "otero_millan")
@@ -507,10 +507,10 @@ def test_a_pso_capable_pair_is_where_the_two_conventions_finally_diverge(
     pso-emitting detector is registered" a measured fact about this table
     rather than a sentence nobody checked.
     """
-    from wl_preproc.eye.detect.consensus import PSO_AS_FIXATION, PSO_AS_SACCADE
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.consensus import PSO_AS_FIXATION, PSO_AS_SACCADE
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import consensus
 
     session_key, _report = agreement_session
     names = sorted(DETECTORS)
@@ -570,7 +570,7 @@ def test_the_two_metrics_disagree_about_the_same_pair(agreement_session):
     pso-capable pair; here it is applied once, to the one pair this specific
     claim is about.
     """
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.schema import consensus
 
     session_key, _report = agreement_session
     pair = _pair("engbert_kliegl", "otero_millan")
@@ -632,9 +632,9 @@ def coarsened_rows(agreement_session, prefix):
     import dataclasses
     from unittest.mock import patch
 
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import consensus
 
     session_key, _report = agreement_session
     before = (consensus.DetectorAgreement & session_key).to_dicts()
@@ -686,10 +686,10 @@ def test_the_shared_vocabulary_follows_the_declaration_not_the_stored_labels(
     this way; "which pairs actually changed" is derived from the DATA below,
     not asserted by name.
     """
-    from wl_preproc.eye.detect.consensus import shared_vocabulary
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.consensus import shared_vocabulary
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import consensus
 
     before, after = coarsened_rows
     index_to_name = _index_to_name()
@@ -817,7 +817,7 @@ def test_a_refused_detection_yields_no_row_rather_than_a_zero(half_refused_sessi
     detector-independent, so one refused eye refuses that eye's trace for
     every detector, and the conjunction needs both eyes).
     """
-    from wl_preproc.schema import consensus, detect
+    from wl_xpreproc.schema import consensus, detect
 
     session_key, _refused_idx, n_before, report = half_refused_session
     # This session's OWN surviving trace really did get rows before the
@@ -867,9 +867,9 @@ def test_one_refused_side_is_enough_to_withhold_the_row(half_refused_session):
     detector made that pair exist, passing only because it happened to
     refuse the SAME detector every surviving pair also depended on.
     """
-    from wl_preproc.eye.detect.consensus import CONSENSUS_METRICS
-    from wl_preproc.eye.detect.registry import DETECTORS
-    from wl_preproc.schema import consensus, detect
+    from wl_xpreproc.eye.detect.consensus import CONSENSUS_METRICS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.schema import consensus, detect
 
     session_key, refused_idx, n_before, _report = half_refused_session
     right_key = {**session_key, "trace": "right"}
@@ -912,7 +912,7 @@ def test_the_stage_converges_rather_than_retrying_forever(half_refused_session):
     Asserted on the session that has refusals in it, which is the only place
     the distinction is visible.
     """
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.schema import consensus
 
     session_key, _refused_idx, _n_before, _report = half_refused_session
     outstanding = (consensus.DetectorAgreement.key_source & session_key) - (
@@ -938,21 +938,21 @@ import datajoint as dj
 
 sys.path.insert(0, os.getcwd())
 
-from wl_preproc.schema._compat import apply_datajoint_compat
+from wl_xpreproc.schema._compat import apply_datajoint_compat
 
 apply_datajoint_compat()
-dj.config["database.host"] = os.environ["WLPP_PROBE_HOST"]
-dj.config["database.port"] = int(os.environ["WLPP_PROBE_PORT"])
-dj.config["database.user"] = os.environ["WLPP_PROBE_USER"]
-dj.config["database.password"] = os.environ["WLPP_PROBE_PASSWORD"]
+dj.config["database.host"] = os.environ["WLXPP_PROBE_HOST"]
+dj.config["database.port"] = int(os.environ["WLXPP_PROBE_PORT"])
+dj.config["database.user"] = os.environ["WLXPP_PROBE_USER"]
+dj.config["database.password"] = os.environ["WLXPP_PROBE_PASSWORD"]
 dj.config["safemode"] = False
 dj.logger.setLevel("ERROR")
 
 import datetime
 
-from wl_preproc import daemon
-from wl_preproc.cli.main import main
-from wl_preproc.schema import consensus
+from wl_xpreproc import daemon
+from wl_xpreproc.cli.main import main
+from wl_xpreproc.schema import consensus
 
 from tests.schema.test_detect_populate import _build_stepped_session
 
@@ -969,12 +969,12 @@ class _Factory:
         return made
 
 
-prefix = os.environ["WLPP_PROBE_PREFIX"]
+prefix = os.environ["WLXPP_PROBE_PREFIX"]
 # Activation only. NOTHING here registers a paramset: that is the whole
 # question this probe asks.
 daemon.activate_all(prefix=prefix)
 _build_stepped_session(
-    _Factory(os.environ["WLPP_PROBE_ROOT"]),
+    _Factory(os.environ["WLXPP_PROBE_ROOT"]),
     dirname="probe", session_id="2027-07-06_01", subject="probe005",
     session_datetime=datetime.datetime(2027, 7, 6, 9, 0), seed=706,
 )
@@ -990,7 +990,7 @@ print("PROBE " + json.dumps({
 def test_a_real_wlpp_daemon_pass_writes_agreement_rows_registering_nothing_itself(
     dj_conn, tmp_path
 ):
-    """Finding H1's shape, asked of this table specifically: does `wlpp
+    """Finding H1's shape, asked of this table specifically: does `wlxpp
     daemon` -- the real CLI entry point -- write an agreement row against a
     database where nothing has ever registered a paramset?
 
@@ -1041,13 +1041,13 @@ def test_a_real_wlpp_daemon_pass_writes_agreement_rows_registering_nothing_itsel
         text=True,
         env={
             **os.environ,
-            "WLPP_PROBE_HOST": str(dj.config["database.host"]),
-            "WLPP_PROBE_PORT": str(dj.config["database.port"]),
-            "WLPP_PROBE_USER": str(dj.config["database.user"]),
-            "WLPP_PROBE_PASSWORD": str(dj.config["database.password"]),
+            "WLXPP_PROBE_HOST": str(dj.config["database.host"]),
+            "WLXPP_PROBE_PORT": str(dj.config["database.port"]),
+            "WLXPP_PROBE_USER": str(dj.config["database.user"]),
+            "WLXPP_PROBE_PASSWORD": str(dj.config["database.password"]),
             # Its own prefix, never the suite's `t_`.
-            "WLPP_PROBE_PREFIX": "c5_",
-            "WLPP_PROBE_ROOT": str(tmp_path),
+            "WLXPP_PROBE_PREFIX": "c5_",
+            "WLXPP_PROBE_ROOT": str(tmp_path),
             "PYTHONDONTWRITEBYTECODE": "1",
         },
     )
@@ -1058,11 +1058,11 @@ def test_a_real_wlpp_daemon_pass_writes_agreement_rows_registering_nothing_itsel
     assert marker is not None, f"probe printed no result:\n{result.stdout}\n{result.stderr}"
     observed = json.loads(marker[len("PROBE ") :])
 
-    from wl_preproc.eye.detect.consensus import CONSENSUS_METRICS
-    from wl_preproc.eye.detect.registry import DETECTORS, OPT_IN
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.consensus import CONSENSUS_METRICS
+    from wl_xpreproc.eye.detect.registry import DETECTORS, OPT_IN
+    from wl_xpreproc.schema import consensus
 
-    # A bare `wlpp daemon` subprocess runs the default set, BMD left out (scaling design spec section 5): the
+    # A bare `wlxpp daemon` subprocess runs the default set, BMD left out (scaling design spec section 5): the
     # suite's own request for BMD (`tests/conftest.py`) does not reach it.
     n_default = len(DETECTORS) - len(OPT_IN)
     n_pairs = n_default * (n_default - 1) // 2
@@ -1073,7 +1073,7 @@ def test_a_real_wlpp_daemon_pass_writes_agreement_rows_registering_nothing_itsel
         * len(consensus.PSO_AS_VALUES),
         "traces": ["conjunction", "left", "right"],
     }, (
-        "one wlpp daemon pass over one landed session wrote no agreement row: "
+        "one wlxpp daemon pass over one landed session wrote no agreement row: "
         "either production registers fewer than two detector paramsets, or "
         "DetectorAgreement is not a daemon stage, or it runs before the "
         "detections it compares"
@@ -1088,8 +1088,8 @@ def test_the_pair_whose_saccades_are_copied_is_scored_without_them(agreement_ses
     Engbert-Kliegl stored `saccade`, on every trace, and score the pair on
     what BMD finds itself. Non-vacuous: Engbert-Kliegl stores saccades on
     each trace here, so the count must drop."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.schema import consensus
 
     session_key, _report = agreement_session
     excluded = {Label.BLINK, Label.INVALID}

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import numpy as np
 
-from wl_preproc.events.extract import RHS_STROBE_DIGITAL_BIT
-from wl_preproc.timebase.extract import RHS_DIGITAL_IN_FILENAME
+from wl_xpreproc.events.extract import RHS_STROBE_DIGITAL_BIT
+from wl_xpreproc.timebase.extract import RHS_DIGITAL_IN_FILENAME
 
 
 def _clear_intan_strobes(recording_dir: Path) -> None:

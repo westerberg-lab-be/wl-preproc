@@ -2,7 +2,7 @@ import json
 import subprocess
 import sys
 
-from wl_preproc.cli.main import EXPORTED_MODELS, export_schemas, main
+from wl_xpreproc.cli.main import EXPORTED_MODELS, export_schemas, main
 
 
 def test_exports_one_file_per_model(tmp_path):
@@ -88,7 +88,7 @@ def test_module_is_runnable_with_dash_m(tmp_path):
     __main__ guard, `python -m` imports the module and exits silently having
     done nothing."""
     result = subprocess.run(
-        [sys.executable, "-m", "wl_preproc.cli.main", "schemas", "export", "--out", str(tmp_path)],
+        [sys.executable, "-m", "wl_xpreproc.cli.main", "schemas", "export", "--out", str(tmp_path)],
         capture_output=True,
         text=True,
     )

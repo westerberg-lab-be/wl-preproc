@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.eye.calibration import (
+from wl_xpreproc.eye.calibration import (
     Calibration,
     CalibrationMap,
     CalibrationModel,
@@ -176,7 +176,7 @@ def test_calibration_map_equality_is_unusable_by_design():
     about whether two maps are the same calibration. This test therefore pins
     only what is true on both, which is enough to make the point.
 
-    Nothing in `wl_preproc/` compares maps with `==` -- verified by sweep --
+    Nothing in `wl_xpreproc/` compares maps with `==` -- verified by sweep --
     so the 3.13 change alters no production behaviour. `resolve_calibration`
     does it on identity, as the ruling requires, and the chain tests above
     assert `result.map_ is GOOD` rather than `==`.
@@ -394,7 +394,7 @@ def test_read_online_map_dispatches_a_yaml_path_to_the_xcon_reader(tmp_path):
     """`read_online_map` gains a branch, not a second entry point
     (HANDOVER-wl-expcontroller.md Ask 1): `.bhv2` still reaches `bhv2.py`
     (every test above this one proves that path untouched), and `.yaml` now
-    reaches `wl_preproc.eye.xcon.read_xcon_map` --
+    reaches `wl_xpreproc.eye.xcon.read_xcon_map` --
     `tests/eye/test_xcon.py` covers that reader's own contract in
     full, per-eye reading included; this only proves the dispatch itself
     picks it for a `.yaml` path and returns the `OnlineCalibration` that
@@ -575,7 +575,7 @@ def test_no_monkeylogic_role_name_survives_in_the_package():
     survived in its sibling four separate times, so grep the mechanism, not
     the file.
     """
-    package = Path(__file__).resolve().parent.parent.parent / "wl_preproc"
+    package = Path(__file__).resolve().parent.parent.parent / "wl_xpreproc"
     role_spellings = ("read_monkeylogic_map", "MONKEYLOGIC", "'monkeylogic'", '"monkeylogic"')
 
     offenders = {}

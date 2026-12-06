@@ -15,16 +15,16 @@ from unittest.mock import patch
 
 import pytest
 
-from wl_preproc.cli import doctor
-from wl_preproc.contracts.paths import MANIFEST_FILENAME
-from wl_preproc.ingest import watcher
+from wl_xpreproc.cli import doctor
+from wl_xpreproc.contracts.paths import MANIFEST_FILENAME
+from wl_xpreproc.ingest import watcher
 
 
 def test_new_sessions_are_refused_when_headroom_is_low(tmp_path):
     """Design spec section 8.4: refuse rather than fill scratch and stall
     mid-sort."""
     with patch(
-        "wl_preproc.ingest.watcher.scratch_headroom", return_value=(3, False)
+        "wl_xpreproc.ingest.watcher.scratch_headroom", return_value=(3, False)
     ) as mock_headroom:
         assert watcher.refuses_new_sessions(tmp_path) is True
     # Ruling A: the root must actually reach `scratch_headroom`, not be
@@ -36,7 +36,7 @@ def test_new_sessions_are_refused_when_headroom_is_low(tmp_path):
 
 def test_new_sessions_are_accepted_when_headroom_is_fine(tmp_path):
     with patch(
-        "wl_preproc.ingest.watcher.scratch_headroom", return_value=(4000, True)
+        "wl_xpreproc.ingest.watcher.scratch_headroom", return_value=(4000, True)
     ) as mock_headroom:
         assert watcher.refuses_new_sessions(tmp_path) is False
     mock_headroom.assert_called_once_with(str(tmp_path))
@@ -65,7 +65,7 @@ def test_a_second_threshold_would_be_caught_even_if_differently_named(tmp_path):
     `watcher.py`, say) is invisible to this test and to the source scan
     alike -- neither one inspects, or can inspect, what a function body
     reads outside its own mocked return value."""
-    with patch("wl_preproc.ingest.watcher.scratch_headroom", return_value=(1, True)):
+    with patch("wl_xpreproc.ingest.watcher.scratch_headroom", return_value=(1, True)):
         assert watcher.refuses_new_sessions(tmp_path) is False
 
 
@@ -77,7 +77,7 @@ def test_an_unmeasurable_disk_refuses_rather_than_raising(tmp_path):
     boundary does not cover. Fail closed instead: an unmeasurable scratch is
     no evidence of headroom."""
     with patch(
-        "wl_preproc.ingest.watcher.scratch_headroom",
+        "wl_xpreproc.ingest.watcher.scratch_headroom",
         side_effect=OSError("simulated statvfs failure"),
     ):
         assert watcher.refuses_new_sessions(tmp_path) is True
@@ -103,7 +103,7 @@ def test_scan_once_refuses_every_candidate_without_evaluating_it(tmp_path, monke
 
     monkeypatch.setattr(watcher, "_scan_one", _must_not_run)
 
-    with patch("wl_preproc.ingest.watcher.scratch_headroom", return_value=(3, False)):
+    with patch("wl_xpreproc.ingest.watcher.scratch_headroom", return_value=(3, False)):
         result = watcher.scan_once(tmp_path)
 
     resolved_candidate = tmp_path.resolve() / candidate.name
@@ -134,7 +134,7 @@ def test_root_error_still_surfaces_when_refusing(tmp_path, monkeypatch):
 
     monkeypatch.setattr(watcher, "_candidate_dirs", fake_candidate_dirs)
 
-    with patch("wl_preproc.ingest.watcher.scratch_headroom", return_value=(3, False)):
+    with patch("wl_xpreproc.ingest.watcher.scratch_headroom", return_value=(3, False)):
         result = watcher.scan_once(tmp_path)
 
     assert result.outcomes == {str(candidate): watcher.Outcome.REFUSED}
@@ -146,13 +146,13 @@ def test_cli_ingest_exits_non_zero_when_refused(monkeypatch, capsys):
     cleanly. `main.py`'s exit-code logic previously looked only at
     `root_error`, so a scan that refused every candidate but hit no walk
     fault used to exit 0, identically to a genuinely clean scan. Patches
-    `wl_preproc.ingest.watcher.scan_once` specifically, matching
+    `wl_xpreproc.ingest.watcher.scan_once` specifically, matching
     `tests/ingest/test_watcher.py::
     test_cli_ingest_still_prints_outcomes_found_before_a_root_fault`'s own
-    documented reason: `main()`'s `from wl_preproc.ingest.watcher import ...`
+    documented reason: `main()`'s `from wl_xpreproc.ingest.watcher import ...`
     is a local import inside the `ingest` branch, re-resolved from the
     module's own namespace every time that branch runs."""
-    from wl_preproc.cli.main import main
+    from wl_xpreproc.cli.main import main
 
     def fake_scan_once(root, prefix, verify):
         return watcher.ScanResult(
@@ -178,9 +178,9 @@ def test_cli_ingest_exits_non_zero_when_refused(monkeypatch, capsys):
 @pytest.mark.real_scratch
 def test_the_real_scratch_headroom_is_never_shadowed():
     """Review found the hole this closes: every other test in this file
-    mocks `wl_preproc.ingest.watcher.scratch_headroom` by string target, and
+    mocks `wl_xpreproc.ingest.watcher.scratch_headroom` by string target, and
     the source scan above checks source text for only two literal names --
-    neither can tell a genuine `from wl_preproc.cli.doctor import
+    neither can tell a genuine `from wl_xpreproc.cli.doctor import
     scratch_headroom` apart from a same-named local `def
     scratch_headroom(path): return (0, True)` sitting in its place instead.
     A mock patches whatever object currently holds that name either way; a

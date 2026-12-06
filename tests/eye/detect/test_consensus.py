@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.consensus import (
+from wl_xpreproc.eye.detect.consensus import (
     PSO_AS_FIXATION,
     PSO_AS_SACCADE,
     coarsen,
@@ -9,7 +9,7 @@ from wl_preproc.eye.detect.consensus import (
     comparison_mask,
     shared_vocabulary,
 )
-from wl_preproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.labels import Label
 
 _EK = frozenset({Label.SACCADE, Label.MICROSACCADE})
 _UNEYE = frozenset({Label.SACCADE})
@@ -183,7 +183,7 @@ def test_disjoint_vocabularies_should_meet_at_their_common_coarsening():
 def test_identical_traces_score_one_on_both_metrics():
     """The trivial anchor. Without it a metric that always returned 0.0 would
     pass every disagreement test below."""
-    from wl_preproc.eye.detect.consensus import cohen_kappa, event_f1
+    from wl_xpreproc.eye.detect.consensus import cohen_kappa, event_f1
 
     labels = np.array(
         [Label.FIXATION] * 20 + [Label.SACCADE] * 10 + [Label.FIXATION] * 20
@@ -199,7 +199,7 @@ def test_cohen_kappa_is_zero_for_chance_agreement_not_for_disagreement():
     two traces that agree only as often as their base rates predict score ~0
     even though raw agreement is high. A raw-agreement metric would read that
     as success."""
-    from wl_preproc.eye.detect.consensus import cohen_kappa
+    from wl_xpreproc.eye.detect.consensus import cohen_kappa
 
     rng = np.random.default_rng(0)
     a = np.where(rng.random(4000) < 0.1, Label.SACCADE, Label.FIXATION)
@@ -215,7 +215,7 @@ def test_event_f1_forgives_a_boundary_shift_that_kappa_punishes():
     `event_f1`'s tolerance window says so. Per-sample kappa cannot -- which is
     why a pair scoring high on one and low on the other is informative rather
     than contradictory."""
-    from wl_preproc.eye.detect.consensus import cohen_kappa, event_f1
+    from wl_xpreproc.eye.detect.consensus import cohen_kappa, event_f1
 
     a = np.array([Label.FIXATION] * 20 + [Label.SACCADE] * 10 + [Label.FIXATION] * 20)
     b = np.array([Label.FIXATION] * 23 + [Label.SACCADE] * 10 + [Label.FIXATION] * 17)
@@ -228,7 +228,7 @@ def test_event_f1_forgives_a_boundary_shift_that_kappa_punishes():
 def test_event_f1_does_not_match_beyond_its_tolerance():
     """The tolerance is a real window, not a licence to match anything. Same
     two traces as above, scored with a tolerance narrower than the shift."""
-    from wl_preproc.eye.detect.consensus import event_f1
+    from wl_xpreproc.eye.detect.consensus import event_f1
 
     a = np.array([Label.FIXATION] * 20 + [Label.SACCADE] * 10 + [Label.FIXATION] * 20)
     b = np.array([Label.FIXATION] * 23 + [Label.SACCADE] * 10 + [Label.FIXATION] * 17)
@@ -240,7 +240,7 @@ def test_event_f1_does_not_match_beyond_its_tolerance():
 def test_an_event_only_one_detector_found_lowers_event_f1():
     """A false positive and a false negative are both real disagreement, and
     F1 counts both -- which precision or recall alone would not."""
-    from wl_preproc.eye.detect.consensus import event_f1
+    from wl_xpreproc.eye.detect.consensus import event_f1
 
     a = np.array([Label.FIXATION] * 10 + [Label.SACCADE] * 5 + [Label.FIXATION] * 35)
     b = np.array(
@@ -261,7 +261,7 @@ def test_masked_out_samples_change_neither_metric():
     computed over exactly those samples. If an excluded sample could move a
     score, the stored `n_samples_compared` would describe a different
     computation from the one that produced the number beside it."""
-    from wl_preproc.eye.detect.consensus import cohen_kappa, event_f1
+    from wl_xpreproc.eye.detect.consensus import cohen_kappa, event_f1
 
     a = np.array([Label.SACCADE] * 5 + [Label.FIXATION] * 20)
     b = np.array([Label.SACCADE] * 5 + [Label.FIXATION] * 20)
@@ -285,7 +285,7 @@ def test_both_metrics_are_symmetric():
     that cannot exercise contention between events cannot stand as this
     property's test. This fixture can: under the matching algorithm this
     module shipped with first, it scored 1.0 one way and 0.667 the other."""
-    from wl_preproc.eye.detect.consensus import cohen_kappa, event_f1
+    from wl_xpreproc.eye.detect.consensus import cohen_kappa, event_f1
 
     a = np.array(
         [Label.FIXATION] * 5 + [Label.SACCADE] * 1 + [Label.FIXATION] * 12
@@ -324,7 +324,7 @@ def test_event_f1_does_not_depend_on_which_trace_is_named_a():
     who grabs 24 first. The fix scores every `(a_start, b_start)` pair up
     front instead of deciding one event's match before its alternatives are
     known, which is what makes the outcome independent of argument order."""
-    from wl_preproc.eye.detect.consensus import event_f1
+    from wl_xpreproc.eye.detect.consensus import event_f1
 
     a = np.array(
         [Label.FIXATION] * 18 + [Label.SACCADE] * 1 + [Label.FIXATION] * 5
@@ -347,7 +347,7 @@ def test_event_f1_symmetry_holds_across_randomized_multi_event_traces():
     the property itself over traces neither the author nor the reviewer
     hand-picked, which is exactly the kind of case a hand-picked fixture
     cannot be trusted to represent."""
-    from wl_preproc.eye.detect.consensus import event_f1
+    from wl_xpreproc.eye.detect.consensus import event_f1
 
     rng = np.random.default_rng(1)
     for _ in range(4000):
@@ -385,7 +385,7 @@ def test_event_f1_finds_a_match_the_distance_sorted_matching_missed():
     ahead of committing `3` to `8`. This under-counts agreement, which is
     the wrong failure direction for a suite meant to flag degraded tracking
     rather than manufacture disagreement no detector is responsible for."""
-    from wl_preproc.eye.detect.consensus import event_f1
+    from wl_xpreproc.eye.detect.consensus import event_f1
 
     a = np.array(
         [Label.FIXATION] * 1 + [Label.SACCADE] * 1 + [Label.FIXATION] * 1
@@ -415,7 +415,7 @@ def test_event_f1_matched_count_equals_a_maximum_bipartite_matching():
     Event starts are spaced at least 2 samples apart so two adjacent chosen
     samples never merge into one run and silently change the event count
     the oracle is told about."""
-    from wl_preproc.eye.detect.consensus import event_f1
+    from wl_xpreproc.eye.detect.consensus import event_f1
 
     def max_matching_size(a_starts, b_starts, tolerance_samples):
         adjacency = [
@@ -473,7 +473,7 @@ def test_an_empty_comparison_returns_nan_rather_than_a_confident_number():
     """A pair with nothing comparable has no score, and `0.0` would read as
     total disagreement while `1.0` would read as perfect agreement. Both are
     claims the data cannot support."""
-    from wl_preproc.eye.detect.consensus import cohen_kappa, event_f1
+    from wl_xpreproc.eye.detect.consensus import cohen_kappa, event_f1
 
     a = np.array([Label.SACCADE, Label.SACCADE])
     b = np.array([Label.FIXATION, Label.FIXATION])
@@ -486,7 +486,7 @@ def test_an_empty_comparison_returns_nan_rather_than_a_confident_number():
 def test_the_metric_registry_names_exactly_what_ships():
     """The same completeness shape `DETECTORS` uses. A metric with no registry
     entry never runs; an entry naming no function fails on the first pair."""
-    from wl_preproc.eye.detect.consensus import CONSENSUS_METRICS
+    from wl_xpreproc.eye.detect.consensus import CONSENSUS_METRICS
 
     assert set(CONSENSUS_METRICS) == {"event_f1", "cohen_kappa"}
     for name, metric in CONSENSUS_METRICS.items():
@@ -511,7 +511,7 @@ def test_a_multi_sample_run_counts_as_one_event_not_one_per_sample():
     collapsing, a single long saccade would count as dozens and every score
     built on it would be wrong while the suite stayed green.
     """
-    from wl_preproc.eye.detect.consensus import _event_starts
+    from wl_xpreproc.eye.detect.consensus import _event_starts
 
     labels = np.array([Label.FIXATION] * 10 + [Label.SACCADE] * 5 + [Label.FIXATION] * 10)
     mask = np.ones(len(labels), dtype=bool)
@@ -524,7 +524,7 @@ def test_two_runs_separated_by_one_fixation_sample_are_two_events():
     gap. One `fixation` sample is the least separation that can exist, so it is
     the case worth pinning -- a fixture author who plants two events one sample
     apart gets two, and one who plants them adjacent gets one."""
-    from wl_preproc.eye.detect.consensus import _event_starts
+    from wl_xpreproc.eye.detect.consensus import _event_starts
 
     labels = np.array(
         [Label.FIXATION] * 5
@@ -546,7 +546,7 @@ def test_adjacent_runs_of_different_event_labels_are_one_event():
     and design spec section 6.1 ships both precisely so each answers the
     question the other cannot.
     """
-    from wl_preproc.eye.detect.consensus import _event_starts
+    from wl_xpreproc.eye.detect.consensus import _event_starts
 
     labels = np.array(
         [Label.FIXATION] * 5 + [Label.SACCADE] * 3 + [Label.MICROSACCADE] * 3 + [Label.FIXATION] * 5

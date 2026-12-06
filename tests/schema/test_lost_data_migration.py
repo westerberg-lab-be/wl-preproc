@@ -12,7 +12,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def detect_schema(dj_conn, prefix):
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     detect.activate(prefix=prefix)
     return detect

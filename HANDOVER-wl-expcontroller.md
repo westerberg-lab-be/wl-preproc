@@ -1,4 +1,4 @@
-# What wl-expcontroller needs from wl-preproc
+# What wl-expcontroller needs from wl-xpreproc
 
 **From:** `wl-expcontroller`, the behavioural task controller replacing NIMH MonkeyLogic.
 **Date:** 2026-08-31. **Read against** `f7fb10a` on `main` and `abecf3e` on
@@ -62,7 +62,7 @@ reuses the shape `TRIAL_NUMBER` and `CONDITION` already have.
 ## Ask 3 — record the ownership split, because two manifests contradict
 
 `wl-exptasks/wl.yaml` published `task-event-vocabulary` and said *"Nothing is allocated yet"* and
-that *"wl-preproc reads event handling from here rather than defining it."* Both false.
+that *"wl-xpreproc reads event handling from here rather than defining it."* Both false.
 `wlo validate` cannot catch it: it checks that a published name resolves to one publisher, never
 that a description is true.
 
@@ -71,8 +71,8 @@ getting it wrong makes a recording *undecodable* it is yours; if *uninterpretabl
 
 | Range | Owner |
 |---|---|
-| Framing, escapes, checksum, payload counts, DVA encoding | **wl-preproc** |
-| `Marker` 1–255 | **wl-preproc** |
+| Framing, escapes, checksum, payload counts, DVA encoding | **wl-xpreproc** |
+| `Marker` 1–255 | **wl-xpreproc** |
 | `TaskEvent` 256–4095 | **wl-exptasks** |
 | `TaskTypeCode` 100+, and 4096–32767 | **wl-exptasks** |
 
@@ -94,7 +94,7 @@ load-bearing cross-repo contract in the recording path cannot be asked about thr
 not appear in `wlo dependents`, and a change to it notifies nobody.
 
 One entry — `name: event-code-protocol`, `kind: python-model`,
-`at: wl_preproc/contracts/events.py`, `stability: stable` — makes the edge visible. We have
+`at: wl_xpreproc/contracts/events.py`, `stability: stable` — makes the edge visible. We have
 deliberately **not** added a matching `consumes` on our side, because consuming an unpublished
 artifact is a `V014` warning rather than a recorded dependency. Ours lands when yours does.
 
@@ -231,13 +231,13 @@ read them.
   presence. (I found no code here that lists unknown files in `xcon/`; `ingest/verify.py` works from the
   manifest's declared files. Please confirm rather than take that as checked.)
 - *Why:* the training records are how a later reader sees what the animal experienced and why it changed.
-  They are in every session; nothing reads them today (no match for these file names in `wl_preproc/`).
+  They are in every session; nothing reads them today (no match for these file names in `wl_xpreproc/`).
 - *From:* [XC-288 spec §6 and §7](https://github.com/westerberg-lab-be/wl-xcon/blob/main/docs/superpowers/specs/2026-10-10-xc288-training-records-design.md#7-which-build-carries-what)
   and [the pending file's section](https://github.com/westerberg-lab-be/wl-xcon/blob/main/docs/pending-wl-preproc-amendments.md).
 - *Not asked:* publishing or reading the agent's file; any new escape or code; any timing claim (the rig's
   event-log instants are wall-clock bookkeeping, the sync box stays the timing ground truth, spec §3.11).
 
-- *wl-preproc's answer, 2026-10-11, on the file left unread: confirmed, with three things to know.*
+- *wl-xpreproc's answer, 2026-10-11, on the file left unread: confirmed, with three things to know.*
   - **Ingest never reads `xcon/`.** It is deliberately not one of `SYSTEMS` (`contracts/paths.py`), so it
     has no DONE marker; discovery iterates `SYSTEMS` only, and transfer verification (`ingest/verify.py`)
     re-hashes only the files a system's DONE marker declares. A SQLite file there cannot fail ingest.
@@ -248,12 +248,12 @@ read them.
     before the map would be read in its place, and the session's map lost.
   - **A rebuild after archiving is not in the archive.** Archival stores every file in the session folder
     as it is at that moment (`archive/store.py`). Freeing the scratch copy afterwards refuses, naming the
-    changed files, until a person re-archives with `wlpp archive` (`archive/scratch.py`), so nothing is
+    changed files, until a person re-archives with `wlxpp archive` (`archive/scratch.py`), so nothing is
     lost; but a format change that rebuilds every past session means a re-archive for each one still on
     scratch. A session whose scratch copy is already freed has no folder there until it is rehydrated.
 - *Reading the records into the published dataset* is open here: it needs its own design, not yet
   scheduled (2026-10-11).
-- *wl-preproc's answer, 2026-10-18: designed, and one thing asked back.* The requester chose it on
+- *wl-xpreproc's answer, 2026-10-18: designed, and one thing asked back.* The requester chose it on
   2026-10-18, as one design with a clock for a session without the sync box (the requester: the sync
   box "should always run, but there should be a backup protocol so that information in a session
   without a sync box is okay"): `docs/superpowers/specs/2026-10-18-training-records-and-backup-clock-design.md`.
@@ -278,7 +278,7 @@ blocks engine build F; numbering waits on wl-xcon's XC-207 (block plans and cond
 - *From:* [engine spec §14.7 and §21](https://github.com/westerberg-lab-be/wl-xcon/blob/main/docs/superpowers/specs/2026-10-07-engine-design.md#21-asks-of-other-repositories-sent-once-this-spec-is-approved).
 - *Not asked:* any change to `CONDITION`'s payload shape.
 
-- *wl-preproc's answer, 2026-10-11, the requester's decision: (a) the task assigns the numbers.* Each task
+- *wl-xpreproc's answer, 2026-10-11, the requester's decision: (a) the task assigns the numbers.* Each task
   declares its conditions with fixed numbers from 1, unchanged while the task's version is; 0 means no
   condition. Under ADR-0007 what a code means is the task side's (wl-xtasks). This repository needs only
   that one number names one condition within a session, sent in `CONDITION` inside every trial and recorded
@@ -310,13 +310,13 @@ build B writes, sent so you can read it.
   `cones`, or `null` when the rig's record would not load); each run's start row's `calibration` (the id);
   and **`warnings.jsonl`**, one row per warning a session accepted (`code`, `detail`, `accepted_in`,
   `session_kind`, `by`, `at`, `at_local`, `how`, `run`). No match for `session_kind` or `warnings.jsonl`
-  in `wl_preproc/` today.
+  in `wl_xpreproc/` today.
 - *Why:* a session run with an accepted warning or in a non-experimental kind should be marked so in the
   published dataset.
 - *From:* [engine spec §19 and §21](https://github.com/westerberg-lab-be/wl-xcon/blob/main/docs/superpowers/specs/2026-10-07-engine-design.md#21-asks-of-other-repositories-sent-once-this-spec-is-approved).
 - *Not asked:* acting on the warnings; only carrying them.
 
-- *wl-preproc's answer, 2026-10-14: read and carried, never acted on* (the requester's choice; its
+- *wl-xpreproc's answer, 2026-10-14: read and carried, never acted on* (the requester's choice; its
   design `docs/superpowers/specs/2026-10-14-session-kind-and-warnings-design.md`, merged as
   `9e13ba5` on 2026-10-18). The event stage reads `config.json`'s `session_kind` and `calibration`, each
   start row's `calibration` and every `warnings.jsonl` row, by the run record's rules: a line it
@@ -342,7 +342,7 @@ system); not C.
 - *From:* [P9 spec §7](https://github.com/westerberg-lab-be/wl-xcon/blob/main/docs/superpowers/specs/2026-09-27-P9-camera-system-design.md#7-outside-this-repository-asks-not-assumptions).
 - *Not asked:* the camera library or encoder choice (a wl-xcon ADR).
 
-- *wl-preproc's answer, 2026-10-11, the requester's decision: accepted, as the sidecar's version 2.* A
+- *wl-xpreproc's answer, 2026-10-11, the requester's decision: accepted, as the sidecar's version 2.* A
   version-2 sidecar may name the primary camera as what triggered the group, and must carry
   `digital_line` and `frame_rate_hz`; a version-1 sidecar reads as today. Frame times then come from the
   barcode on the frame line rather than by construction, so the build must place a dropped frame by the
@@ -357,7 +357,7 @@ fallback's design); not C.
 - *From:* [S5 §1](https://github.com/westerberg-lab-be/wl-xcon/blob/main/docs/superpowers/specs/2026-08-31-S5-eye-tracking-design.md#1-most-of-the-calibration-is-already-decided-and-not-by-us).
 - *Not asked:* any change to `purkinje_vector`.
 
-- *wl-preproc's answer, 2026-10-11, the requester's decision: carry it, designed once XC-006 settles the
+- *wl-xpreproc's answer, 2026-10-11, the requester's decision: carry it, designed once XC-006 settles the
   switching rule and the second map.* P4 reaches about 10° of gaze and the lab's stimuli about 15° (S5
   §1), so without it this repository's gaze beyond P4's reach rests on `CR1 - CR4` where that is not
   reliable. One input to XC-006's switching rule: `DataQuality` cannot be it, since it stays 100 through
@@ -376,7 +376,7 @@ fallback's design); not C.
 - *From:* [CHECKPOINT, 2026-09-27 afternoon](https://github.com/westerberg-lab-be/wl-xcon/blob/main/docs/CHECKPOINT.md).
 - *Not asked:* a new validity rule.
 
-- *wl-preproc's answer, 2026-10-11: corrected.* The eye spec's §1.1 and §6 now say `DataQuality` is
+- *wl-xpreproc's answer, 2026-10-11: corrected.* The eye spec's §1.1 and §6 now say `DataQuality` is
   necessary, not sufficient (its §12, corrected 2026-10-11). Measured here on the OpenIris recording this
   repository tests against (`OpenIris-2024Jul31-114628.txt`): 100 on all 1,177,799 frames of each eye.
   One consequence the ask did not name: `EyeQuality` counts both tracking loss and blinks from
@@ -391,7 +391,7 @@ fallback's design); not C.
 wl-xcon's XC-007. Your answer is wanted only as "yes, in `EyeQuality`" or "no, leave it in the behavioral
 table"; the full text is Offer 1 above. From [S5 §10 item 3](https://github.com/westerberg-lab-be/wl-xcon/blob/main/docs/superpowers/specs/2026-08-31-S5-eye-tracking-design.md#10-open-items).
 
-- *wl-preproc's answer, 2026-10-11: no, not in `EyeQuality`; keep it in your behavioural table.* The eye
+- *wl-xpreproc's answer, 2026-10-11: no, not in `EyeQuality`; keep it in your behavioural table.* The eye
   spec (§10 item 5, 2026-08-31) accepted the offer in principle but not as an `EyeQuality` column:
   `EyeQuality` holds one row per session per eye, and staleness is per trial. Whether the published
   trials table carries it is decided with item 1's records.
@@ -400,7 +400,7 @@ table"; the full text is Offer 1 above. From [S5 §10 item 3](https://github.com
 fields (`started_at_source`, `stimulus_calibration_id`) by whichever route you choose. Still a question,
 unanswered here (the section above); the contract is yours. From
 [S10 §6 item 1](https://github.com/westerberg-lab-be/wl-xcon/blob/main/docs/superpowers/specs/2026-08-31-S10-data-and-lab-integration-design.md#6-open-items).
-- *wl-preproc's answer, 2026-10-11, the requester's decision: wl-xcon writes it,* at the session folder's
+- *wl-xpreproc's answer, 2026-10-11, the requester's decision: wl-xcon writes it,* at the session folder's
   root, in every session it runs. Two things the contract needs of the writer: the watcher takes a folder
   as a session only once its manifest is there (`ingest/watcher.py`), and the session is complete only
   when every system in `expected_systems` has landed (`ingest/sentinel.py`), so the list must name the
@@ -418,7 +418,7 @@ unanswered here (the section above); the contract is yours. From
   accepted 2026-10-01 per `docs/pending-wl-xcon-amendments.md`; `TRIAL_NUMBER` and `CONDITION` decode.
 - **Offer 2 (the online detector as an eighth registry entry):** no reply found; it stays an offer, not a
   task. Say "no" here and wl-xcon drops it.
-  - *wl-preproc's answer, 2026-10-11, the requester's decision: yes, later, and separately.* A per-session
+  - *wl-xpreproc's answer, 2026-10-11, the requester's decision: yes, later, and separately.* A per-session
     measure of how often the detector that ran the experiment agreed with the offline consensus, from your
     `SACCADE_ONSET` and `SACCADE_END` on the shared clock. Not an eighth detector in the seven-way score,
     which would then mean something different in sessions without wl-xcon. After January; keep sending both
@@ -437,7 +437,7 @@ publishes; wl-xcon then matches. Its four proposals: size as the angle between t
 samples' directions; velocity in the local frame at the window's centre sample, keeping the elliptic test's
 two thresholds; the 1° microsaccade cut read in true angle; the shared fixtures updated in one exchange.
 
-- *wl-preproc's answer, 2026-10-19: accepted, as a design to write first.* `np.hypot` is in seven detector
+- *wl-xpreproc's answer, 2026-10-19: accepted, as a design to write first.* `np.hypot` is in seven detector
   modules here (`measure`, `nslr`, `remodnav`, `otero_millan`, `nystrom_holmqvist`, `validity`, `glitch`),
   and the seven-way agreement, the main sequence and the stored detections all read the same coordinates,
   so the move goes through a written spec covering all seven, which answers the four proposals. The
@@ -450,7 +450,7 @@ two thresholds; the 1° microsaccade cut read in true angle; the shared fixtures
   `median_scale` cases (`values` → `scale`, including wl-xcon's five and a near-tie that rounds negative),
   and eight `traces` (`gaze_deg`, `available`, `velocity_deg_s`, and the `runs` detected, each with
   `start`, `stop`, `label` and `amplitude_deg`), three of them off centre and one across the 1° cut in
-  true angle. Made by `python -m wl_preproc.eye.detect.contract_fixtures`, held to the code by
+  true angle. Made by `python -m wl_xpreproc.eye.detect.contract_fixtures`, held to the code by
   `tests/eye/detect/test_contract_fixtures.py`, and declared in `wl.yaml` as `saccade-detector-fixtures`.
   **A published version is never edited:** true angle arrives as v2 beside v1, from the same inputs, and
   wl-xcon switches to v2 in the commit that changes its `saccade.py`. Nothing here changes `engbert_kliegl`,
@@ -471,13 +471,13 @@ two thresholds; the 1° microsaccade cut read in true angle; the shared fixtures
   six movements at 0.95 to 1.6 times the speed that crosses the ellipse in its direction, with their
   velocity, thresholds, runs and sizes. λ 5% either way, or a limit of 1.1 or 1.5, changes their runs.
   Thresholds are held exactly; sizes are `np.hypot`, which C libraries round differently in the last place
-  (Linux CI against macOS on v1, 2026-10-20), so wl-preproc and wl-xcon both hold them to a tolerance.
+  (Linux CI against macOS on v1, 2026-10-20), so wl-xpreproc and wl-xcon both hold them to a tolerance.
 - *For the spec, from wl-xcon's review:* `_median_scale` here runs over the velocity at every usable sample,
   the two zero-filled samples at each edge and any window touching a masked sample included; wl-xcon's
   online detector leaves out every sample whose five-sample window is incomplete. On v1's and the
   companion's traces the thresholds differ by about 0.1-0.2% and no interval changes; on a very short trace
   they could. The XC-398 spec says which is meant, and v2 pins it with a short trace.
-- *wl-preproc's answer, 2026-10-30: the spec* (`docs/superpowers/specs/2026-10-30-true-angle-saccades-design.md`,
+- *wl-xpreproc's answer, 2026-10-30: the spec* (`docs/superpowers/specs/2026-10-30-true-angle-saccades-design.md`,
   the requester's decisions of 2026-10-30), *sent to wl-xcon the same day.* Yes to all four proposals. Every
   detector's sizes, peak speeds and directions, and its endpoints' eccentricity and polar angle, are in true
   angle, and the 1-degree cut is read in true angle; Engbert-Kliegl (and BMD's gate, which is Engbert-Kliegl)
@@ -488,7 +488,7 @@ two thresholds; the 1° microsaccade cut read in true angle; the shared fixtures
   displacement (amendment 1, the PI's "0 to 360 in both repos" and "Empty at center"). Fixations carry their
   positions, eccentricity, polar angle and direction, and no size. Each NWB file gains each eye's true
   eccentricity and polar angle, `gaze_polar_{eye}`.
-- *v2:* `docs/fixtures/saccade/v2.json`, made by `python -m wl_preproc.eye.detect.contract_fixtures v2` from
+- *v2:* `docs/fixtures/saccade/v2.json`, made by `python -m wl_xpreproc.eye.detect.contract_fixtures v2` from
   v1's and the companion's inputs and one short trace. Intervals and labels exact; every other number to
   `|got - want| <= 1e-9 + 1e-12 * |want|`, since it passes through `sin`, `cos` or `atan2` and a velocity
   component near zero loses relative digits (amendment 4). Built on `feat/true-angle-saccades`, not merged; its
@@ -496,8 +496,8 @@ two thresholds; the 1° microsaccade cut read in true angle; the shared fixtures
 
 # 2026-11-06: lost data and the screen region (the requester's joint answer)
 
-Asked jointly by both sessions on 2026-11-06, and answered in wl-preproc's question interface: **the two detectors
-agree, and wl-preproc changes.** A saccade is carried across a short loss of data, counted and flagged; a sample
+Asked jointly by both sessions on 2026-11-06, and answered in wl-xpreproc's question interface: **the two detectors
+agree, and wl-xpreproc changes.** A saccade is carried across a short loss of data, counted and flagged; a sample
 present but invalid ends it; the mask's screen region is each session's recorded visible field (`setup.half_field_deg`)
 plus 2 degrees. Designed in `docs/superpowers/specs/2026-11-06-eye-lost-data-and-region-design.md` (its §12 answers
 wl-xcon's six questions; its amendments 2, 6, 7 and 10 record wl-xcon's check of 2026-11-06), built on
@@ -509,7 +509,7 @@ wl-xcon's six questions; its amendments 2, 6, 7 and 10 record wl-xcon's check of
   unchanged (its version 11, `991191c`, 2026-11-07); the flag is judged on the run as stored, `[start - 2, stop)`; a
   repaired glitch is lost on its own sample alone, with no margin (its R5); a non-finite position is lost. Its
   invalid input, and the region, it builds to these definitions.
-- *v3:* `docs/fixtures/saccade/v3.json`, made by `python -m wl_preproc.eye.detect.contract_fixtures v3` from v2's
+- *v3:* `docs/fixtures/saccade/v3.json`, made by `python -m wl_xpreproc.eye.detect.contract_fixtures v3` from v2's
   traces and six of its own (the sixth, a short loss at a saccade's take-off, added in the final review); its
   `about` is the reading rule. Published with the merge, SHA-256
   `9b3f16d2a573c1178d0f57e94ef3551994e10f32693d8332da7f216250f4c915`, sent to wl-xcon on 2026-11-07.

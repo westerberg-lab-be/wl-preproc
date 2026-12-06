@@ -4,7 +4,7 @@
 `github.com/basvanopheusden/BMD` has no licence file. The requester stated on
 2026-09-27 that its authors permit its use for testing. So:
 - the checkout sits outside this repository;
-- `WLPP_BMD_REFERENCE` names it;
+- `WLXPP_BMD_REFERENCE` names it;
 - nothing from it is committed or installed.
 
 The build copies `bmd.cpp`/`bmd.h` into a build directory inside the checkout
@@ -43,13 +43,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.bmd_table import LogATable
+from wl_xpreproc.eye.detect.bmd_table import LogATable
 
 
 def checkout() -> Path:
-    root = os.environ.get("WLPP_BMD_REFERENCE")
+    root = os.environ.get("WLXPP_BMD_REFERENCE")
     if not root:
-        pytest.skip("WLPP_BMD_REFERENCE is not set (see design spec 2026-09-27-bmd-design.md section 2)")
+        pytest.skip("WLXPP_BMD_REFERENCE is not set (see design spec 2026-09-27-bmd-design.md section 2)")
     return Path(root)
 
 
@@ -118,7 +118,7 @@ def binary(*, lambda0: float, lambda1: float, sigma0_cap: float = float("inf"),
     header = _patched((root / "bmd.h").read_text(), _PATCHES_H)
     cpp = "#include <cstdlib>\n#include <cmath>\n" + _patched((root / "bmd.cpp").read_text(), _PATCHES_CPP)
     flags = [f"-D{k}={v}" for k, v in defines.items()]
-    include = os.environ.get("WLPP_BMD_BOOST_INCLUDE")
+    include = os.environ.get("WLXPP_BMD_BOOST_INCLUDE")
     if include:
         flags.append(f"-I{include}")
     key = hashlib.sha1(repr((header, cpp, flags)).encode()).hexdigest()[:12]

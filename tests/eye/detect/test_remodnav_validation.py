@@ -7,15 +7,15 @@ worthless until a null has been run against it." Every null below runs
 without a recording, and in CI.
 
 **Gated.**
-- Section 5.2 is gated on `WLPP_OHDPI_REFERENCE` (the OpenIris reference
+- Section 5.2 is gated on `WLXPP_OHDPI_REFERENCE` (the OpenIris reference
   recording; never commit it).
-- Section 5.3 is gated on `WLPP_ANDERSSON_DATA`: a local clone of
+- Section 5.3 is gated on `WLXPP_ANDERSSON_DATA`: a local clone of
   github.com/richardandersson/EyeMovementDetectorEvaluation, GPL-3.0. Never
   commit or vendor any of it.
 
 **Human data.** Nothing here speaks to macaques (spec section 8).
 
-Imports nothing from `wl_preproc.schema` (this file lives in `tests/eye/`).
+Imports nothing from `wl_xpreproc.schema` (this file lives in `tests/eye/`).
 """
 
 from __future__ import annotations
@@ -36,9 +36,9 @@ from tests.eye.detect._remodnav_traces import (
     oracle_run,
     our_labels,
 )
-from wl_preproc.eye.detect.consensus import cohen_kappa
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, detect_remodnav
+from wl_xpreproc.eye.detect.consensus import cohen_kappa
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, detect_remodnav
 
 #: The leading slice both sides classify -- Nystrom-Holmqvist's oracle
 #: check's own, for its stated reason (the oracle's pure-Python loops).
@@ -89,7 +89,7 @@ def test_the_null_random_spans_score_near_zero_kappa():
 
 def _scaled_affine_map(scale: float):
     """Restated from `test_nystrom_holmqvist_validation.py`, not imported."""
-    from wl_preproc.eye.calibration import CalibrationMap, CalibrationModel
+    from wl_xpreproc.eye.calibration import CalibrationMap, CalibrationModel
 
     return CalibrationMap(model=CalibrationModel.AFFINE, x=(0.0, scale, 0.0), y=(0.0, 0.0, scale))
 
@@ -98,13 +98,13 @@ def _scaled_affine_map(scale: float):
 def reference():
     """Both eyes, the leading slice, classified by both sides. Also each
     eye's full-recording runtime (spec 8 item 5)."""
-    sample = os.environ.get("WLPP_OHDPI_REFERENCE")
+    sample = os.environ.get("WLXPP_OHDPI_REFERENCE")
     if not sample:
-        pytest.skip("WLPP_OHDPI_REFERENCE is not set -- see test_nystrom_holmqvist_validation.py")
+        pytest.skip("WLXPP_OHDPI_REFERENCE is not set -- see test_nystrom_holmqvist_validation.py")
     remodnav = pytest.importorskip("remodnav")
-    from wl_preproc.eye.calibration import apply_map
-    from wl_preproc.eye.gaze import purkinje_vector
-    from wl_preproc.eye.ohdpi import read_ohdpi, read_tracker_loss
+    from wl_xpreproc.eye.calibration import apply_map
+    from wl_xpreproc.eye.gaze import purkinje_vector
+    from wl_xpreproc.eye.ohdpi import read_ohdpi, read_tracker_loss
 
     recording = read_ohdpi(sample)
     raw = {"left": purkinje_vector(sample, "Left"), "right": purkinje_vector(sample, "Right")}
@@ -217,9 +217,9 @@ def _ours(xy_px, px2deg, fs):
     """Ours on the coder's positions, in degrees. Missing samples, dilated as
     the validity mask dilates (`DEFAULT_VALIDITY_PARAMS.dilate_samples`, 10 ms
     at 500 Hz -- the paper's own `dilate_nan`), are withheld."""
-    from wl_preproc.eye.detect.remodnav import _dilate
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.remodnav import _dilate
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze = np.nan_to_num(xy_px * px2deg)
     unusable = _dilate(np.isnan(xy_px[:, 0]), DEFAULT_VALIDITY_PARAMS.dilate_samples)
@@ -373,9 +373,9 @@ def andersson():
     with it. This keeps MN-RA on its own full corpus and unifies only the
     pairs finding #2 was actually about: ours against the oracle.
     """
-    root = os.environ.get("WLPP_ANDERSSON_DATA")
+    root = os.environ.get("WLXPP_ANDERSSON_DATA")
     if not root:
-        pytest.skip("WLPP_ANDERSSON_DATA is not set -- a local clone of "
+        pytest.skip("WLXPP_ANDERSSON_DATA is not set -- a local clone of "
                     "github.com/richardandersson/EyeMovementDetectorEvaluation (GPL-3.0; never commit it)")
     remodnav = pytest.importorskip("remodnav")
     root = Path(root)

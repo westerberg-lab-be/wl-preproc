@@ -17,8 +17,8 @@ _BIRTH = datetime.date(2016, 3, 2)
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
-    from wl_preproc.schema import detect
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import detect
 
     daemon.activate_all(prefix=prefix)
     detect.register_default_paramsets()
@@ -29,7 +29,7 @@ def daemon_module(dj_conn, prefix):
 def shares(tmp_path_factory):
     """A slow and a fast share for the module, each with its `nwb/` folder
     made once, as a person sets a share up."""
-    from wl_preproc.nwb.publish import NWB_DIR, Share
+    from wl_xpreproc.nwb.publish import NWB_DIR, Share
 
     made = {}
     for tier, name in (("slow", "hdd"), ("fast", "nvme")):
@@ -49,9 +49,9 @@ def published(daemon_module, prefix, shares, tmp_path_factory):
     module's publishing pass, which looks on its own shares."""
     from tests.schema.test_detect_populate import TRIAL_DURATION_S, _build_stepped_session
     from tests.schema.test_nwb_build import _montage, _request
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
 
     split = [{"task_type": SyntheticTask.RF_MAP, "n_trials": n, "trial_duration_s": TRIAL_DURATION_S} for n in (3, 2)]
     session_key, _segment, _onsets = _build_stepped_session(
@@ -68,26 +68,26 @@ def published(daemon_module, prefix, shares, tmp_path_factory):
                                     nwb_fast=shares["fast"])
     assert report["nwb_published"] >= 1, report["errors"]
     yield session_key, key, runs, nwb_root
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     (nwb_schema.NwbFile & {"subject": _SUBJECT}).delete(prompt=False)
 
 
 def _set_birth(date_of_birth):
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     pipeline.subject.Subject.update1({"subject": _SUBJECT, "subject_birth_date": date_of_birth})
 
 
 def _is_stale(key) -> bool:
-    from wl_preproc.nwb.correct import stale_files
-    from wl_preproc.nwb.publish import activation_tuple
+    from wl_xpreproc.nwb.correct import stale_files
+    from wl_xpreproc.nwb.publish import activation_tuple
 
     return activation_tuple(key) in {activation_tuple(stale) for stale in stale_files()}
 
 
 def test_corrected_is_a_kind_of_change(dj_conn, prefix):
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     nwb_schema.activate(prefix=prefix)
     assert "'corrected'" in nwb_schema.NwbChange.heading.attributes["kind"].type
@@ -107,8 +107,8 @@ def test_a_written_file_is_stale_once_its_subjects_details_change(published):
 
 def test_a_changed_nickname_marks_no_file_stale(published):
     """Spec section 4.2: a nickname corrects no built file."""
-    from wl_preproc.nwb.correct import stale_files
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.nwb.correct import stale_files
+    from wl_xpreproc.schema import pipeline
 
     _session_key, _key, _runs, _root = published
     before = (pipeline.subject.Subject & {"subject": _SUBJECT}).fetch1("subject_nickname")
@@ -123,7 +123,7 @@ def test_a_derivative_and_a_superseded_file_are_stale_too(published, daemon_modu
     """Spec section 2: every written file of the animal, whatever its role
     or whether a replacement superseded it."""
     from tests.schema.test_nwb_build import _montage, _request
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.responder.jobs import accept
 
     session_key, key, runs, root = published
     derivative = accept(_request(session_key, "nwbfix1-derivative", _montage(runs), runs,
@@ -150,7 +150,7 @@ _ANNOTATION = "analysis/nwbfix_note/text"
 
 
 def _live(key, shares):
-    from wl_preproc.nwb.publish import current_placement
+    from wl_xpreproc.nwb.publish import current_placement
 
     placement = current_placement(key)
     return shares[placement["tier"]].local(placement["path"])
@@ -166,7 +166,7 @@ def _annotate(path):
 
 def _restore(key, shares):
     """The fixture's details back, and the file corrected back to them."""
-    from wl_preproc.nwb.correct import correct
+    from wl_xpreproc.nwb.correct import correct
 
     _set_birth(_BIRTH)
     correct(key, shares, _DAY)
@@ -180,10 +180,10 @@ def test_a_published_file_is_corrected_where_it_is_with_its_annotations(publishe
 
     import h5py
 
-    from wl_preproc.nwb.correct import correct, file_subject, stale_files
-    from wl_preproc.nwb.publish import current_placement, description_path, mismatches
-    from wl_preproc.responder.nwb import list_files
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import correct, file_subject, stale_files
+    from wl_xpreproc.nwb.publish import current_placement, description_path, mismatches
+    from wl_xpreproc.responder.nwb import list_files
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -227,8 +227,8 @@ def test_a_corrected_files_description_keeps_the_nickname_its_subject_states(pub
     rebuilt from the file must still carry it. The fixture's file was built
     without one, so its record is given the nickname a build would have
     stated."""
-    from wl_preproc.nwb.correct import correct
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import correct
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     row = (nwb_schema.NwbFile & key).fetch1()
@@ -247,10 +247,10 @@ def test_a_file_not_yet_published_is_corrected_in_scratch(published, daemon_modu
     """Spec section 2: a written file waiting to publish is corrected where
     it is, and its recorded size follows."""
     from tests.schema.test_nwb_build import _montage, _request
-    from wl_preproc.nwb.correct import correct, file_subject
-    from wl_preproc.nwb.publish import current_placement
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import correct, file_subject
+    from wl_xpreproc.nwb.publish import current_placement
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs, root = published
     waiting = accept(_request(session_key, "nwbfix1-waiting", _montage(runs), runs,
@@ -278,8 +278,8 @@ def test_a_file_already_holding_the_details_gets_only_its_records(published, sha
     every one, not matched by text (spec amendments 3 and 16)."""
     import h5py
 
-    from wl_preproc.nwb.correct import correct, patch_subject
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import correct, patch_subject
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -308,8 +308,8 @@ def test_a_file_already_holding_the_details_gets_only_its_records(published, sha
 def test_a_file_written_to_during_the_copy_is_left_and_tried_again(published, shares, monkeypatch):
     """Spec section 5: someone wrote to the file while it was copied, so the
     copy is dropped and nothing recorded."""
-    from wl_preproc.nwb import correct as correct_module
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import correct as correct_module
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -340,8 +340,8 @@ def test_changed_written_once_data_stops_the_correction(published, shares):
     """Spec section 5: data that must never change did; a person looks."""
     import h5py
 
-    from wl_preproc.nwb.correct import correct, file_subject
-    from wl_preproc.nwb.publish import ChangedData
+    from wl_xpreproc.nwb.correct import correct, file_subject
+    from wl_xpreproc.nwb.publish import ChangedData
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -362,8 +362,8 @@ def test_changed_written_once_data_stops_the_correction(published, shares):
 def test_a_date_of_birth_now_unknown_is_not_written(published, shares):
     """Spec section 5: a file without a date of birth fails validation, so
     no copy is made and the file keeps the details it has."""
-    from wl_preproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
-    from wl_preproc.nwb.correct import CorrectionRefused, correct
+    from wl_xpreproc.ingest.landing import SUBJECT_BIRTH_DATE_UNKNOWN
+    from wl_xpreproc.nwb.correct import CorrectionRefused, correct
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -377,7 +377,7 @@ def test_a_date_of_birth_now_unknown_is_not_written(published, shares):
 
 
 def test_a_critical_finding_in_the_corrected_copy_keeps_the_old_file(published, shares, monkeypatch):
-    from wl_preproc.nwb import correct as correct_module
+    from wl_xpreproc.nwb import correct as correct_module
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -392,8 +392,8 @@ def test_a_critical_finding_in_the_corrected_copy_keeps_the_old_file(published, 
 
 
 def test_an_unreachable_share_fails_the_file(published, tmp_path_factory):
-    from wl_preproc.nwb.correct import CorrectionRefused, correct
-    from wl_preproc.nwb.publish import Share
+    from wl_xpreproc.nwb.correct import CorrectionRefused, correct
+    from wl_xpreproc.nwb.publish import Share
 
     _session_key, key, _runs, _root = published
     gone = Share(tier="slow", mount=tmp_path_factory.mktemp("nwbfix-gone") / "gone", host="wl-serv-nas0", name="hdd")
@@ -409,13 +409,13 @@ def test_an_unreachable_share_fails_the_file(published, tmp_path_factory):
 # for its leftovers once a file is corrected.
 
 def _written_of_subject() -> int:
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     return len(nwb_schema.NwbFile & {"subject": _SUBJECT, "status": "written"})
 
 
 def test_a_daemon_pass_corrects_every_stale_file_and_says_how_many(published, daemon_module, prefix, shares):
-    from wl_preproc.nwb.correct import file_subject, stale_files
+    from wl_xpreproc.nwb.correct import file_subject, stale_files
 
     _session_key, key, _runs, root = published
     passes = {"nwb_root": root, "nwb_slow": shares["slow"], "nwb_fast": shares["fast"]}
@@ -435,7 +435,7 @@ def test_a_daemon_pass_corrects_every_stale_file_and_says_how_many(published, da
 
 
 def test_one_failing_file_does_not_stop_the_others(published, shares, monkeypatch):
-    from wl_preproc.nwb import correct as correct_module
+    from wl_xpreproc.nwb import correct as correct_module
 
     _session_key, key, _runs, _root = published
     real = correct_module.correct
@@ -465,10 +465,10 @@ def test_a_file_not_yet_published_in_a_freed_session_waits(published, daemon_mod
     from pathlib import Path
 
     from tests.schema.test_nwb_build import _montage, _request
-    from wl_preproc.nwb.correct import file_subject, run_corrections
-    from wl_preproc.nwb.publish import current_placement
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import file_subject, run_corrections
+    from wl_xpreproc.nwb.publish import current_placement
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     session_key, _key, runs, root = published
     waiting = accept(_request(session_key, "nwbfix1-freed", _montage(runs), runs,
@@ -498,9 +498,9 @@ def test_a_leftover_written_after_its_move_is_kept_though_the_file_was_corrected
     import os
 
     from tests.schema.test_nwb_build import _set_active
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import CorrectionRefused, correct
-    from wl_preproc.nwb.publish import Share
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import CorrectionRefused, correct
+    from wl_xpreproc.nwb.publish import Share
 
     _session_key, key, _runs, _root = published
     old = _live(key, shares)
@@ -546,9 +546,9 @@ def test_only_the_four_subject_datasets_are_spared_or_taken_into_the_records(pub
     may change it again without a move refusing the file."""
     import h5py
 
-    from wl_preproc.nwb.correct import correct
-    from wl_preproc.nwb.publish import ChangedData, mismatches
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import correct
+    from wl_xpreproc.nwb.publish import ChangedData, mismatches
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -589,8 +589,8 @@ def test_a_description_file_that_could_not_be_written_is_written_next_pass(publi
     marker in that pass, not the pass after (the marker minors' minor 1)."""
     import json
 
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import run_corrections
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import run_corrections
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -623,7 +623,7 @@ def test_a_write_while_the_copy_is_flushed_stops_the_swap(published, shares, mon
     dropped, rather than swapped over what was written."""
     import os
 
-    from wl_preproc.nwb import correct as correct_module
+    from wl_xpreproc.nwb import correct as correct_module
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -652,7 +652,7 @@ def test_a_database_without_the_corrected_kind_corrects_nothing_and_says_how_to_
     """Final review M5: a development database declared before `corrected`
     would fail each correction's records after its swap, every pass. The
     stage checks the column first, swaps nothing, and names the statement."""
-    from wl_preproc.nwb import correct as correct_module
+    from wl_xpreproc.nwb import correct as correct_module
 
     _session_key, key, _runs, _root = published
     assert "'corrected'" in correct_module._change_kinds()
@@ -670,7 +670,7 @@ def test_a_database_without_the_corrected_kind_corrects_nothing_and_says_how_to_
     # database that already has it, running it changes nothing.
     import datajoint as dj
 
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     show = f"SHOW FULL COLUMNS FROM {nwb_schema.NwbChange.full_table_name} LIKE 'kind'"
     before = dj.conn().query(show).fetchone()
@@ -679,7 +679,7 @@ def test_a_database_without_the_corrected_kind_corrects_nothing_and_says_how_to_
 
 
 def test_a_rebuilt_row_takes_over_its_corrected_published_file(published, shares, daemon_module, prefix):
-    """Final review I1(a): `wlpp nwb build`'s remedy -- delete the row and
+    """Final review I1(a): `wlxpp nwb build`'s remedy -- delete the row and
     rebuild -- after a correction. The rebuild carries no correction note, so
     the published file's subject differs from it; the file is still this
     activation's, annotations and all, and is adopted, its subject records
@@ -688,10 +688,10 @@ def test_a_rebuilt_row_takes_over_its_corrected_published_file(published, shares
     test here replaced the fixture's."""
     import h5py
 
-    from wl_preproc.nwb.correct import correct, run_corrections
-    from wl_preproc.nwb.publish import current_placement
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema.request import current_canonical
+    from wl_xpreproc.nwb.correct import correct, run_corrections
+    from wl_xpreproc.nwb.publish import current_placement
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema.request import current_canonical
 
     session_key, _key, _runs, root = published
     montage = {"subject": session_key["subject"], "session_datetime": session_key["session_datetime"], "montage_id": 0}
@@ -725,9 +725,9 @@ def test_a_file_left_by_a_failed_publish_is_adopted_after_its_scratch_copy_was_c
     import shutil
     from pathlib import Path
 
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import file_subject, run_corrections
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import file_subject, run_corrections
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -758,7 +758,7 @@ def test_a_file_left_by_a_failed_publish_is_adopted_after_its_scratch_copy_was_c
 def test_a_corrected_file_keeps_its_permissions(published, shares):
     """M1: the lab may have opened a published file to its group; the copy
     swapped in keeps the live file's mode, not the copy's default."""
-    from wl_preproc.nwb.correct import correct
+    from wl_xpreproc.nwb.correct import correct
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -776,8 +776,8 @@ def test_a_corrected_file_keeps_its_permissions(published, shares):
 def test_an_unreachable_share_is_reported_once_not_per_file(published, shares, tmp_path_factory):
     """M11: as publishing and placement say it, once per pass, with the
     number of files it holds back."""
-    from wl_preproc.nwb.correct import run_corrections
-    from wl_preproc.nwb.publish import Share
+    from wl_xpreproc.nwb.correct import run_corrections
+    from wl_xpreproc.nwb.publish import Share
 
     gone = Share(tier="slow", mount=tmp_path_factory.mktemp("nwbfix-gone-slow") / "gone", host="wl-serv-nas0", name="hdd")
     _set_birth(datetime.date(2016, 3, 1))
@@ -796,7 +796,7 @@ def test_a_file_already_holding_the_details_is_not_copied(published, shares, mon
     bring up; it does not copy a file that may be gigabytes."""
     import shutil
 
-    from wl_preproc.nwb import correct as correct_module
+    from wl_xpreproc.nwb import correct as correct_module
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -820,8 +820,8 @@ def test_leftover_copies_are_cleared_wherever_a_file_has_been(published, shares)
     """M6: a `.partial` a crash left -- beside a file, beside where it was
     before a move, or beside its description -- is cleared by the next pass,
     under the NWB lock, where no copy is in progress."""
-    from wl_preproc.nwb.correct import run_corrections
-    from wl_preproc.nwb.publish import current_placement, description_path
+    from wl_xpreproc.nwb.correct import run_corrections
+    from wl_xpreproc.nwb.publish import current_placement, description_path
 
     _session_key, key, _runs, _root = published
     placement = current_placement(key)
@@ -841,8 +841,8 @@ def test_a_correction_a_crash_left_unrecorded_does_not_stop_a_move(published, sh
     placement, so the records are brought up first and a move due that pass
     goes ahead, rather than being reported as changed data."""
     from tests.schema.test_nwb_build import _set_active
-    from wl_preproc.nwb.correct import patch_subject
-    from wl_preproc.nwb.publish import current_placement
+    from wl_xpreproc.nwb.correct import patch_subject
+    from wl_xpreproc.nwb.publish import current_placement
 
     _session_key, key, _runs, root = published
     passes = {"nwb_root": root, "nwb_slow": shares["slow"], "nwb_fast": shares["fast"]}
@@ -869,9 +869,9 @@ def test_a_full_fast_share_does_not_hold_back_records_only_catch_up(published, s
     needs no copy, so no headroom; its records are brought up even when the
     fast share is at its headroom, and the move off it is not blocked."""
     from tests.schema.test_nwb_build import _set_active
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import correct, patch_subject
-    from wl_preproc.nwb.publish import Share
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import correct, patch_subject
+    from wl_xpreproc.nwb.publish import Share
 
     _session_key, key, _runs, _root = published
     _set_active(key)
@@ -896,7 +896,7 @@ def test_a_read_only_file_is_corrected_and_stays_read_only(published, shares):
     """Review M-a: the copy is patched with its own default mode, and takes
     the live file's only as it is swapped in, so a file a person made read
     only is corrected, and stays read only."""
-    from wl_preproc.nwb.correct import correct, file_subject
+    from wl_xpreproc.nwb.correct import correct, file_subject
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -917,7 +917,7 @@ def test_a_corrected_file_keeps_its_group(published, shares):
     """Review M-a: a file opened to the lab's group keeps that group."""
     import os
 
-    from wl_preproc.nwb.correct import correct
+    from wl_xpreproc.nwb.correct import correct
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -940,9 +940,9 @@ def test_one_leftover_that_will_not_go_does_not_keep_the_others(published, share
     which, and clears beside scratch copies too."""
     from pathlib import Path
 
-    from wl_preproc.nwb.correct import run_corrections
-    from wl_preproc.nwb.publish import current_placement
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import run_corrections
+    from wl_xpreproc.nwb.publish import current_placement
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     path = current_placement(key)["path"]
@@ -963,7 +963,7 @@ def test_one_leftover_that_will_not_go_does_not_keep_the_others(published, share
 
 def test_a_share_not_configured_is_reported_once_not_per_file(published, shares):
     """Review M-c: as for a share that is not reachable (M11)."""
-    from wl_preproc.nwb.correct import run_corrections
+    from wl_xpreproc.nwb.correct import run_corrections
 
     _set_birth(datetime.date(2016, 3, 1))
     try:
@@ -982,9 +982,9 @@ def test_the_stages_that_visit_every_published_file_read_its_placements_once(pub
     every published file every pass, so their reads must not grow with the
     files: each reads where every file is in one query, not one per file."""
     from tests.schema.test_nwb_build import _montage, _request
-    from wl_preproc.nwb import publish
-    from wl_preproc.nwb.correct import _clear_partials
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.nwb import publish
+    from wl_xpreproc.nwb.correct import _clear_partials
+    from wl_xpreproc.responder.jobs import accept
 
     # A second published file, whatever ran first: `accept` returns the
     # derivative it already holds for this run set.
@@ -1015,15 +1015,15 @@ def test_the_stages_that_visit_every_published_file_read_its_placements_once(pub
 # `2026-10-11-correction-marker-design.md`, M4).
 
 def _marked(key) -> bool:
-    from wl_preproc.nwb.publish import key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.publish import key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     return len(nwb_schema.NwbCorrecting & key_of(key)) > 0
 
 
 def test_the_marker_is_keyed_by_the_file(dj_conn, prefix):
     """Section 2: at most one marker per file."""
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     nwb_schema.activate(prefix=prefix)
     assert nwb_schema.NwbCorrecting.primary_key == nwb_schema.NwbFile.primary_key
@@ -1032,9 +1032,9 @@ def test_the_marker_is_keyed_by_the_file(dj_conn, prefix):
 def test_a_marked_file_is_stale_though_its_records_match_its_details(published):
     """Section 4: stale by its marker, as by value, and listed once when it
     is both."""
-    from wl_preproc.nwb.correct import stale_files
-    from wl_preproc.nwb.publish import _now, activation_tuple, key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import stale_files
+    from wl_xpreproc.nwb.publish import _now, activation_tuple, key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     assert not _is_stale(key)
@@ -1052,9 +1052,9 @@ def test_a_marked_file_on_an_unreachable_share_keeps_its_marker(published, share
     """Held back with the rest of its share's files and reported once, as a
     stale file is (amendment 13), and still marked for the pass that reaches
     the share."""
-    from wl_preproc.nwb.correct import run_corrections
-    from wl_preproc.nwb.publish import Share, _now, current_placement, key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import run_corrections
+    from wl_xpreproc.nwb.publish import Share, _now, current_placement, key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     tier = current_placement(key)["tier"]
@@ -1075,8 +1075,8 @@ def _failing(*args, **kwargs):
 
 
 def _corrected_notes(key) -> int:
-    from wl_preproc.nwb.publish import key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.publish import key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     notes = (nwb_schema.NwbFile & key_of(key)).fetch1("description")["notes"]
     return sum(1 for note in notes if note.startswith("Corrected "))
@@ -1084,8 +1084,8 @@ def _corrected_notes(key) -> int:
 
 def _recorded_corrections(key) -> list[str]:
     """The correction notes the file's records hold, in their order."""
-    from wl_preproc.nwb.publish import key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.publish import key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     notes = (nwb_schema.NwbFile & key_of(key)).fetch1("description")["notes"]
     return [note for note in notes if note.startswith("Corrected ")]
@@ -1105,8 +1105,8 @@ def _put_back(key, shares) -> None:
     """After a test that left the file's placement unrecorded: the file
     published again if a failure left it so, and every file of the animal
     back to the fixture's details, since a pass corrects them all."""
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import run_corrections
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import run_corrections
 
     if publish_module.current_placement(key) is None:
         publish_module.run_publish(shares["slow"], shares["fast"])
@@ -1115,8 +1115,8 @@ def _put_back(key, shares) -> None:
 
 
 def _changes(key) -> int:
-    from wl_preproc.nwb.publish import key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.publish import key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     return len(nwb_schema.NwbChange & key_of(key))
 
@@ -1127,9 +1127,9 @@ def _assert_settled(key, live, born: datetime.date) -> None:
     stale."""
     import json
 
-    from wl_preproc.nwb.correct import file_subject
-    from wl_preproc.nwb.publish import description_path, key_of, mismatches
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import file_subject
+    from wl_xpreproc.nwb.publish import description_path, key_of, mismatches
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     assert file_subject(live)["date_of_birth"] == born
     described = (nwb_schema.NwbFile & key_of(key)).fetch1("description")
@@ -1147,8 +1147,8 @@ def test_a_file_whose_records_failed_after_the_swap_is_put_back_when_its_details
     records' transaction -- and the animal's details are changed back before
     the next pass. The marker keeps the file stale, so that pass puts it back
     with a second note, and one more pass records nothing."""
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import file_subject, run_corrections
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import file_subject, run_corrections
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -1179,10 +1179,10 @@ def test_a_marker_whose_swap_never_happened_is_cleared_and_nothing_recorded(publ
     passes, the marker keeping its first time; the details are then changed
     back. The file and its records already hold them, so the next pass
     deletes the marker and records no change (section 3, rule 3)."""
-    from wl_preproc.nwb import correct as correct_module
-    from wl_preproc.nwb.correct import correct
-    from wl_preproc.nwb.publish import key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import correct as correct_module
+    from wl_xpreproc.nwb.correct import correct
+    from wl_xpreproc.nwb.publish import key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -1218,10 +1218,10 @@ def test_a_description_recorded_before_it_carried_the_sessions_kind_is_still_the
     those fields defaulted. It is still the file's own, so a marker whose swap
     never happened records no change for it (section 3, rule 3 of the
     correction marker's design; the session kind's final review's I3)."""
-    from wl_preproc.nwb import correct as correct_module
-    from wl_preproc.nwb.correct import correct
-    from wl_preproc.nwb.publish import key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import correct as correct_module
+    from wl_xpreproc.nwb.correct import correct
+    from wl_xpreproc.nwb.publish import key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     described = (nwb_schema.NwbFile & key_of(key)).fetch1("description")
@@ -1249,8 +1249,8 @@ def test_a_description_recorded_before_it_carried_the_sessions_kind_is_still_the
 def test_a_marker_that_cannot_be_written_stops_the_swap(published, shares, monkeypatch):
     """Section 3, rule 1: no marker, no swap. The file keeps its details, the
     failure is reported, and the file is still stale for the next pass."""
-    from wl_preproc.nwb.correct import file_subject, run_corrections
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.correct import file_subject, run_corrections
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -1282,11 +1282,11 @@ def test_records_written_for_an_adoption_clear_a_marker(published, shares, monke
     import shutil
     from pathlib import Path
 
-    from wl_preproc.nwb import correct as correct_module
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import correct, file_subject, run_corrections
-    from wl_preproc.nwb.publish import key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import correct as correct_module
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import correct, file_subject, run_corrections
+    from wl_xpreproc.nwb.publish import key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -1323,8 +1323,8 @@ def test_records_written_for_an_adoption_clear_a_marker(published, shares, monke
 def test_a_marked_file_whose_details_changed_again_is_corrected_to_them(published, shares, monkeypatch):
     """A to B with the records failing, then B to C before the next pass:
     stale by value, corrected to C with both notes, and the marker cleared."""
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import run_corrections
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import run_corrections
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)
@@ -1351,10 +1351,10 @@ def test_a_marked_row_deleted_to_rebuild_takes_its_marker_and_the_file_is_put_ri
     """Section 2: M4's file, its row then deleted to rebuild. The marker goes
     with the row; the rebuild adopts the file and takes its subject records
     from it (amendment 7), and the pass after corrects it back."""
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import correct
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema.request import current_canonical
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import correct
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema.request import current_canonical
 
     session_key, _key, _runs, root = published
     passes = {"nwb_root": root, "nwb_slow": shares["slow"], "nwb_fast": shares["fast"]}
@@ -1387,9 +1387,9 @@ def test_a_file_put_back_does_not_stop_a_move_due_that_pass(published, shares, d
     (amendment 11), so the file is put back and recorded, and the move goes
     ahead."""
     from tests.schema.test_nwb_build import _set_active
-    from wl_preproc.nwb import publish as publish_module
-    from wl_preproc.nwb.correct import correct
-    from wl_preproc.nwb.publish import current_placement
+    from wl_xpreproc.nwb import publish as publish_module
+    from wl_xpreproc.nwb.correct import correct
+    from wl_xpreproc.nwb.publish import current_placement
 
     _session_key, key, _runs, root = published
     passes = {"nwb_root": root, "nwb_slow": shares["slow"], "nwb_fast": shares["fast"]}
@@ -1421,9 +1421,9 @@ def test_a_write_while_the_marker_is_written_stops_the_swap(published, shares, m
     is checked, so a lab's write landing while it is written is seen and the
     copy dropped, rather than lost under the swap, as M2 has it for the
     flush. The marker stays, for a swap that never happened (section 5)."""
-    from wl_preproc.nwb import correct as correct_module
-    from wl_preproc.nwb.publish import key_of
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb import correct as correct_module
+    from wl_xpreproc.nwb.publish import key_of
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     _session_key, key, _runs, _root = published
     live = _live(key, shares)

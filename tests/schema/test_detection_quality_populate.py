@@ -13,7 +13,7 @@ import pytest
 
 from tests.identities import new_animal
 from tests.schema.test_detect_populate import _build_stepped_session
-from wl_preproc.eye.detect.labels import Label, Run, labels_from_runs, runs_from_labels
+from wl_xpreproc.eye.detect.labels import Label, Run, labels_from_runs, runs_from_labels
 
 TRACES = ("left", "right", "conjunction")
 S, F = Label.SACCADE, Label.FIXATION
@@ -22,7 +22,7 @@ S, F = Label.SACCADE, Label.FIXATION
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
     """Activation only: `daemon.run_once()` registers the paramsets."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -43,13 +43,13 @@ def _registered() -> dict[int, str]:
     name: the paramsets blended, one per detector (spec amendment 5). Other
     modules leave other paramsets registered, one for a detector since
     removed among them."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     return {idx: name for name, idx in detect.register_default_paramsets().items()}
 
 
 def _stored_labels(detection: dict):
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     key = {name: detection[name] for name in detect.EyeDetection.primary_key}
     runs = (detect.EyeDetection.Run & key).to_dicts(order_by="run_index")
@@ -58,8 +58,8 @@ def _stored_labels(detection: dict):
 
 
 def test_every_trace_gets_a_row_per_metric_and_convention(stepped):
-    from wl_preproc.eye.detect.consensus import BLENDED_METRICS
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.consensus import BLENDED_METRICS
+    from wl_xpreproc.schema import consensus
 
     rows = (consensus.DetectionQuality & stepped).to_dicts()
     assert sorted((row["trace"], row["metric"], row["pso_as"]) for row in rows) == sorted(
@@ -71,9 +71,9 @@ def test_every_trace_gets_a_row_per_metric_and_convention(stepped):
 def test_each_value_is_the_blend_of_the_stored_labels(stepped):
     """Every stored value is `blended_agreement` over the stored runs, BMD
     abstaining on Engbert-Kliegl's saccades."""
-    from wl_preproc.eye.detect.consensus import BLENDED_METRICS, blended_agreement
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema import consensus, detect
+    from wl_xpreproc.eye.detect.consensus import BLENDED_METRICS, blended_agreement
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema import consensus, detect
 
     registered = _registered()
     engbert_kliegl = min(idx for idx, name in registered.items() if name == "engbert_kliegl")
@@ -99,8 +99,8 @@ def planted(daemon_module):
     test planting one detection per registered detector would plant none."""
     from dataclasses import asdict
 
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
-    from wl_preproc.schema import detect, paramset, pipeline
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.schema import detect, paramset, pipeline
 
     detect.register_default_paramsets()
     session = new_animal().session()
@@ -115,7 +115,7 @@ def planted(daemon_module):
 
 def _plant(key, validity_idx, trace, paramset_idx, labels, status="computed"):
     """One detection of `trace`, its runs tiling `labels`."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     row = {**key, "trace": trace, "validity_paramset_type": "eye_validity", "validity_paramset_idx": validity_idx,
            "paramset_type": "eye_detection", "paramset_idx": paramset_idx, "status": status,
@@ -131,7 +131,7 @@ def _plant(key, validity_idx, trace, paramset_idx, labels, status="computed"):
 def test_a_trace_is_blended_only_when_every_registered_detector_computed_it(planted):
     """Left: every registered detector, identical traces, so agreement is
     perfect. Right: one detector missing. Both-eyes: every detector refused."""
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.schema import consensus
 
     key, validity_idx = planted
     registered = sorted(_registered())
@@ -149,7 +149,7 @@ def test_a_trace_is_blended_only_when_every_registered_detector_computed_it(plan
 
 
 def test_a_session_with_no_complete_trace_is_not_a_candidate(planted):
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.schema import consensus
 
     key, validity_idx = planted
     registered = sorted(_registered())
@@ -168,7 +168,7 @@ def test_a_trace_with_no_saccades_is_undefined_and_stored_as_null(planted):
     """Every detector labels the whole trace fixation, as for a session the
     animal slept through: no disagreement is expected, so the score is
     undefined. NULL, never 1.0."""
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.schema import consensus
 
     key, validity_idx = planted
     for idx in sorted(_registered()):
@@ -185,7 +185,7 @@ def test_a_paramset_for_a_detector_the_code_no_longer_has_is_not_waited_for(plan
     suite, where another module leaves such a paramset registered. A
     detection it computed before its detector was removed is not blended
     either."""
-    from wl_preproc.schema import consensus, paramset
+    from wl_xpreproc.schema import consensus, paramset
 
     key, validity_idx = planted
     registered = sorted(_registered())
@@ -209,8 +209,8 @@ def test_a_second_paramset_for_one_detector_is_neither_waited_for_nor_blended(pl
     waited for either, since an older paramset may only ever error. Left:
     the second paramset's detection disagrees with every other; right: it
     has none (the final review's I2)."""
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema import consensus, detect, paramset
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema import consensus, detect, paramset
 
     key, validity_idx = planted
     registered = sorted(_registered())
@@ -240,8 +240,8 @@ def test_nothing_is_blended_while_a_detectors_default_paramset_is_unregistered(p
     so this lasts no longer than one pass."""
     import dataclasses
 
-    from wl_preproc.eye.detect import registry
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect import registry
+    from wl_xpreproc.schema import consensus
 
     key, validity_idx = planted
     trace = [F] * 20 + [S] * 5 + [F] * 20
@@ -262,7 +262,7 @@ def test_a_blended_detection_deleted_takes_its_scores_with_it(planted):
     takes the scores too, and the next populate blends the new labels."""
     import datajoint as dj
 
-    from wl_preproc.schema import consensus, detect
+    from wl_xpreproc.schema import consensus, detect
 
     key, validity_idx = planted
     registered = sorted(_registered())
@@ -294,19 +294,19 @@ import datajoint as dj
 
 sys.path.insert(0, os.getcwd())
 
-from wl_preproc.schema._compat import apply_datajoint_compat
+from wl_xpreproc.schema._compat import apply_datajoint_compat
 
 apply_datajoint_compat()
-dj.config["database.host"] = os.environ["WLPP_PROBE_HOST"]
-dj.config["database.port"] = int(os.environ["WLPP_PROBE_PORT"])
-dj.config["database.user"] = os.environ["WLPP_PROBE_USER"]
-dj.config["database.password"] = os.environ["WLPP_PROBE_PASSWORD"]
+dj.config["database.host"] = os.environ["WLXPP_PROBE_HOST"]
+dj.config["database.port"] = int(os.environ["WLXPP_PROBE_PORT"])
+dj.config["database.user"] = os.environ["WLXPP_PROBE_USER"]
+dj.config["database.password"] = os.environ["WLXPP_PROBE_PASSWORD"]
 dj.config["safemode"] = False
 dj.logger.setLevel("ERROR")
 
-from wl_preproc import daemon
-from wl_preproc.cli.main import main
-from wl_preproc.schema import consensus
+from wl_xpreproc import daemon
+from wl_xpreproc.cli.main import main
+from wl_xpreproc.schema import consensus
 
 from tests.identities import new_animal
 from tests.schema.test_detect_populate import _build_stepped_session
@@ -322,12 +322,12 @@ class _Factory:
         return made
 
 
-prefix = os.environ["WLPP_PROBE_PREFIX"]
+prefix = os.environ["WLXPP_PROBE_PREFIX"]
 # Activation only. Nothing here registers a paramset: that is the question.
 daemon.activate_all(prefix=prefix)
 session = new_animal().session()
 _build_stepped_session(
-    _Factory(os.environ["WLPP_PROBE_ROOT"]), dirname="probe", session_id=session.session_id,
+    _Factory(os.environ["WLXPP_PROBE_ROOT"]), dirname="probe", session_id=session.session_id,
     subject=session.subject, session_datetime=session.session_datetime, seed=1102,
 )
 assert main(["daemon", "--prefix", prefix]) == 0
@@ -337,7 +337,7 @@ print("PROBE " + json.dumps({"rows": len(rows), "traces": sorted({row["trace"] f
 
 
 def test_a_real_wlpp_daemon_pass_writes_quality_rows_registering_nothing_itself(dj_conn, tmp_path):
-    """`wlpp daemon`, the real entry point, against a prefix where nothing has
+    """`wlxpp daemon`, the real entry point, against a prefix where nothing has
     ever registered a paramset: a row for each trace, metric and convention.
     It fails if the table is not a daemon stage or runs before the
     detections it blends."""
@@ -348,18 +348,18 @@ def test_a_real_wlpp_daemon_pass_writes_quality_rows_registering_nothing_itself(
 
     import datajoint as dj
 
-    from wl_preproc.eye.detect.consensus import BLENDED_METRICS
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.eye.detect.consensus import BLENDED_METRICS
+    from wl_xpreproc.schema import consensus
 
     result = subprocess.run(
         [sys.executable, "-c", _QUALITY_PROBE], capture_output=True, text=True,
         env={**os.environ,
-             "WLPP_PROBE_HOST": str(dj.config["database.host"]),
-             "WLPP_PROBE_PORT": str(dj.config["database.port"]),
-             "WLPP_PROBE_USER": str(dj.config["database.user"]),
-             "WLPP_PROBE_PASSWORD": str(dj.config["database.password"]),
-             "WLPP_PROBE_PREFIX": "dq_",
-             "WLPP_PROBE_ROOT": str(tmp_path),
+             "WLXPP_PROBE_HOST": str(dj.config["database.host"]),
+             "WLXPP_PROBE_PORT": str(dj.config["database.port"]),
+             "WLXPP_PROBE_USER": str(dj.config["database.user"]),
+             "WLXPP_PROBE_PASSWORD": str(dj.config["database.password"]),
+             "WLXPP_PROBE_PREFIX": "dq_",
+             "WLXPP_PROBE_ROOT": str(tmp_path),
              "PYTHONDONTWRITEBYTECODE": "1"},
     )
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"

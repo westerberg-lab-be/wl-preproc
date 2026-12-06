@@ -1,7 +1,7 @@
 import numpy as np
 
-from wl_preproc.ephys.geometry import electrode_rows
-from wl_preproc.synth.waveforms import correlated_noise
+from wl_xpreproc.ephys.geometry import electrode_rows
+from wl_xpreproc.synth.waveforms import correlated_noise
 
 
 def test_neighbouring_channels_share_more_noise_than_distant_ones():
@@ -33,8 +33,8 @@ def test_noise_is_reproducible_from_its_seed():
     assert np.array_equal(correlated_noise(**kwargs), correlated_noise(**kwargs))
 
 
-from wl_preproc.synth.units import place_units
-from wl_preproc.synth.waveforms import render_traces, unit_templates
+from wl_xpreproc.synth.units import place_units
+from wl_xpreproc.synth.waveforms import render_traces, unit_templates
 
 
 def test_a_unit_appears_on_several_channels_with_amplitude_falling_off():

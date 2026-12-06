@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from wl_preproc.montage.edges import Placement, RunSpan, gap_name, place, widen_for, window
+from wl_xpreproc.montage.edges import Placement, RunSpan, gap_name, place, widen_for, window
 
 T0 = datetime(2025, 6, 10, 9, 0)
 RUNS = (RunSpan(1, 0.0, 300.0), RunSpan(2, 400.0, 430.0), RunSpan(3, 500.0, 800.0))
@@ -113,7 +113,7 @@ def test_an_empty_run_list_and_a_widening_that_is_not_a_number_are_refused_plain
 
     import pytest
 
-    from wl_preproc.montage.edges import gap_name, window
+    from wl_xpreproc.montage.edges import gap_name, window
 
     with pytest.raises(ValueError, match="no runs"):
         gap_name(0, [])

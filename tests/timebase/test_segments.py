@@ -8,7 +8,7 @@ format and wrong about the thing that would read it.
 
 import pytest
 
-from wl_preproc.timebase.segments import classify_segment
+from wl_xpreproc.timebase.segments import classify_segment
 
 
 @pytest.mark.parametrize(
@@ -57,7 +57,7 @@ def test_the_bounds_are_derived_from_the_barcode_interval_not_written_down():
     """
     from wl_sync.barcode import IDLE_MIN_US, INTERVAL_US
 
-    from wl_preproc.timebase.segments import (
+    from wl_xpreproc.timebase.segments import (
         MIN_ALIGNABLE_DURATION_S,
         MIN_LOCAL_RATE_DURATION_S,
     )
@@ -76,7 +76,7 @@ def test_the_bounds_are_derived_from_the_barcode_interval_not_written_down():
 
 from wl_sync.barcode import FRAME_US, Barcode
 
-from wl_preproc.timebase.extract import barcode_clear_of_gaps
+from wl_xpreproc.timebase.extract import barcode_clear_of_gaps
 
 
 def test_a_word_overlapping_a_gap_is_not_clear():
@@ -123,8 +123,8 @@ def test_a_scan_records_what_the_gaps_cost_it(tmp_path):
     """The counts are evidence and are carried, not discarded. A gap that cost
     nothing and a gap that cost three barcodes are different facts about a
     session, and `Segment` stores both (Task 4)."""
-    from wl_preproc.timebase.segments import RecordingScan
-    from wl_preproc.timebase.extract import BitStream
+    from wl_xpreproc.timebase.segments import RecordingScan
+    from wl_xpreproc.timebase.extract import BitStream
 
     stream = BitStream(
         edges=(), fs_hz=500.0, n_samples=200,
@@ -142,7 +142,7 @@ def test_the_gap_reason_is_in_the_documented_vocabulary():
     hold. Nothing reads it today, which is exactly how it would rot: a reason
     written to the table but missing from the set is a silent lie in the one
     document a reader would trust."""
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.timebase import segments
 
     assert segments.GAP_CORRUPTED in segments.REJECTION_REASONS
 
@@ -161,9 +161,9 @@ def populated(dj_conn, prefix, tmp_path_factory):
     part, and every test below reads the same result rather than re-deriving
     it. Each test that asserts about WRITES takes its own snapshot instead.
     """
-    from wl_preproc.schema import core, ingest, pipeline, timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import core, ingest, pipeline, timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     timebase.activate(prefix=prefix)
     ingest.activate(prefix=prefix)
@@ -215,7 +215,7 @@ def populated(dj_conn, prefix, tmp_path_factory):
 def test_every_present_system_gets_a_timebase(populated):
     """One row per system that recorded. A missing row reads as "this system
     was never aligned", so the set equality is the assertion — not a count."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     session_key, recipe, _dir = populated
 
@@ -228,7 +228,7 @@ def test_each_systems_stored_drift_is_the_drift_that_was_planted(populated):
     """The populate's own end-to-end check, through the database rather than
     in memory. It is what proves `make()` reads the right files and fits the
     right reference, rather than merely that `fit_rate` works."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     session_key, recipe, _dir = populated
     planted = dict(recipe.system_drift_ppm)
@@ -257,8 +257,8 @@ def test_a_segment_records_the_native_indices_that_reverse_its_transform(populat
     agreed with its own arithmetic would pass any self-referential check while
     being anchored to the wrong instant.
     """
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.timebase.segments import scan_system, session_reference
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.timebase.segments import scan_system, session_reference
 
     session_key, _recipe, session_dir = populated
     reference = session_reference(session_dir)
@@ -291,7 +291,7 @@ def test_a_file_with_no_barcodes_cannot_be_inserted_into_segment(populated):
     placed: a Segment's extent is in session time, and a file the sync box
     cannot place has none. An implementation that wants to invent a
     placeholder has found the rule, not a limitation."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     session_key, _recipe, _dir = populated
 
@@ -311,10 +311,10 @@ def test_an_unalignable_file_lands_in_rejected_segment_with_its_reason(
     the failure this actually models, and an empty file would not exercise the
     duration rule at all.
     """
-    from wl_preproc.schema import core, ingest, pipeline, timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase.extract import find_recordings
+    from wl_xpreproc.schema import core, ingest, pipeline, timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase.extract import find_recordings
 
     timebase.activate(prefix=prefix)
     ingest.activate(prefix=prefix)
@@ -397,10 +397,10 @@ def test_an_unknown_reason_raises_rather_than_being_written(
     reason: a permanently empty `key_source` would pass while proving
     nothing).
     """
-    from wl_preproc.schema import core, ingest, pipeline, timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.schema import core, ingest, pipeline, timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase import segments
 
     timebase.activate(prefix=prefix)
     ingest.activate(prefix=prefix)
@@ -491,7 +491,7 @@ def test_populate_writes_only_the_tables_this_phase_owns(
     a deliberate cross-table write and is exactly the kind of thing this
     snapshot exists to catch, so it is named here rather than left implicit.
     """
-    from wl_preproc.schema import core, coverage, ingest, pipeline, timebase
+    from wl_xpreproc.schema import core, coverage, ingest, pipeline, timebase
 
     coverage.activate(prefix=prefix)
 
@@ -534,12 +534,12 @@ def test_a_system_with_one_barcode_rejects_its_files_by_name(dj_conn, prefix, tm
     """
     import yaml
 
-    from wl_preproc.schema import core, ingest, pipeline, timebase
-    from wl_preproc.synth.peripherals import BCAM_PRE_ROLL_S, CAMERA_FPS
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase.extract import find_recordings
-    from wl_preproc.timebase.segments import MIN_ALIGNABLE_DURATION_S
+    from wl_xpreproc.schema import core, ingest, pipeline, timebase
+    from wl_xpreproc.synth.peripherals import BCAM_PRE_ROLL_S, CAMERA_FPS
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase.extract import find_recordings
+    from wl_xpreproc.timebase.segments import MIN_ALIGNABLE_DURATION_S
 
     timebase.activate(prefix=prefix)
     ingest.activate(prefix=prefix)
@@ -604,7 +604,7 @@ def test_a_system_with_one_barcode_rejects_its_files_by_name(dj_conn, prefix, tm
     core.Segment.populate()
 
     # The premise: exactly one barcode survived, so there is no fit.
-    from wl_preproc.timebase import segments as segments_module
+    from wl_xpreproc.timebase import segments as segments_module
 
     scans = segments_module.scan_system("bcam", session_dir / "bcam")
     assert sum(len(scan.barcodes) for scan in scans) == 1, "the fixture did not bite"
@@ -630,7 +630,7 @@ def test_outside_is_decided_by_range_not_by_membership():
     outside its span only where every value lies before its first value or
     after its last. One between them is a hole or a misdecode, and fails as
     `no_shared_barcode`, as every such file does under the sync box."""
-    from wl_preproc.timebase.segments import NO_SHARED_BARCODE, OUTSIDE_COVERED_SPAN, unshared_reason
+    from wl_xpreproc.timebase.segments import NO_SHARED_BARCODE, OUTSIDE_COVERED_SPAN, unshared_reason
 
     reference = {100: 0.0, 101: 1.0, 102: 2.0, 107: 7.0, 108: 8.0}
     assert unshared_reason([97, 98, 99], reference, on_the_ni=True) == OUTSIDE_COVERED_SPAN
@@ -647,7 +647,7 @@ def test_two_files_differing_only_in_case_are_named():
     case-insensitive collation, and DataJoint's definitions cannot declare a
     binary one; so two files of one system whose paths differ only in case
     would collide on insert. They are found here, and refused by name."""
-    from wl_preproc.timebase.segments import case_collisions
+    from wl_xpreproc.timebase.segments import case_collisions
 
     assert case_collisions(["a/run.bin", "b/run.bin"]) == []
     assert case_collisions(["a/Run.bin", "a/run.bin", "b/x.bin"]) == [("a/Run.bin", "a/run.bin")]

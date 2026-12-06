@@ -13,7 +13,7 @@ import datetime
 import datajoint as dj
 import pytest
 
-from wl_preproc.schema import ingest
+from wl_xpreproc.schema import ingest
 
 
 @pytest.fixture(scope="module")
@@ -55,7 +55,7 @@ def test_integrity_states_match_the_verifier(activated, enum_values):
     """The enum and the StrEnum must not drift apart — a state the verifier can
     return but the column cannot store is an insert that fails in production
     and nowhere else."""
-    from wl_preproc.ingest.verify import Integrity
+    from wl_xpreproc.ingest.verify import Integrity
 
     declared = enum_values(activated.Ingestion.heading.attributes["integrity"].type)
 
@@ -113,8 +113,8 @@ def test_ingestion_topology_blob_round_trips_as_a_genuine_dict(activated):
     Every `SystemState` member is represented, not just one, so a codec that
     mishandles any single string value would still be caught.
     """
-    from wl_preproc.ingest.discover import SystemState
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.ingest.discover import SystemState
+    from wl_xpreproc.schema import pipeline
 
     # A subject distinct from every other schema test's ("pico", used by
     # test_core.py and test_request.py at two different session_datetimes) so

@@ -10,7 +10,7 @@ import itertools
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.consensus import (
+from wl_xpreproc.eye.detect.consensus import (
     BLENDED_METRICS,
     PSO_AS_FIXATION,
     PSO_AS_SACCADE,
@@ -18,7 +18,7 @@ from wl_preproc.eye.detect.consensus import (
     blended_vocabulary,
     krippendorff_alpha,
 )
-from wl_preproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.labels import Label
 
 S, M, F, P, B = Label.SACCADE, Label.MICROSACCADE, Label.FIXATION, Label.PSO, Label.BLINK
 _ = -1  # a rating not given
@@ -57,7 +57,7 @@ def test_alpha_is_undefined_where_every_rating_is_one_value():
 
 
 def test_the_seven_registered_detectors_share_saccade_and_fixation_whatever_the_order():
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     vocabularies = [detector.vocabulary for detector in DETECTORS.values()]
     for pso_as in (PSO_AS_SACCADE, PSO_AS_FIXATION):

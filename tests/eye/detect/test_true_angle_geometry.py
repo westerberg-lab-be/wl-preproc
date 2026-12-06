@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect import geometry
+from wl_xpreproc.eye.detect import geometry
 
 
 def _angle(a, b):

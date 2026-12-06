@@ -1,12 +1,12 @@
-"""`wlpp daemon`'s archival stage: archive exactly the sessions design spec
+"""`wlxpp daemon`'s archival stage: archive exactly the sessions design spec
 section 3.1 says to, and nothing else.
 
 Design spec section 3.1 (2026-08-27 note): "Archival is triggered as soon as
 ingest verification passes, before anything else touches the session."
-Controller ruling A settles WHERE this attaches -- `wl_preproc/daemon.py`,
-not `wl_preproc/ingest/watcher.py` -- because `archive_session` compresses a
+Controller ruling A settles WHERE this attaches -- `wl_xpreproc/daemon.py`,
+not `wl_xpreproc/ingest/watcher.py` -- because `archive_session` compresses a
 whole session (an hour, per this task's own brief) and hooking it into
-`scan_once` would hang `wlpp ingest` for that long with no output, sitting
+`scan_once` would hang `wlxpp ingest` for that long with no output, sitting
 under `_scan_one`'s exception boundary besides, which would misdiagnose a
 full NAS or a transient IO fault as a defect in the session's own files.
 
@@ -44,13 +44,13 @@ import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from wl_preproc import daemon
-from wl_preproc.contracts.manifest import SessionManifest
-from wl_preproc.contracts.paths import DONE_MARKER_FILENAME, MANIFEST_FILENAME
-from wl_preproc.ingest.landing import manifest_session_key
-from wl_preproc.ingest.watcher import scan_once
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc import daemon
+from wl_xpreproc.contracts.manifest import SessionManifest
+from wl_xpreproc.contracts.paths import DONE_MARKER_FILENAME, MANIFEST_FILENAME
+from wl_xpreproc.ingest.landing import manifest_session_key
+from wl_xpreproc.ingest.watcher import scan_once
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 def _corrupt_a_done_marker(session_dir: Path) -> None:
@@ -115,7 +115,7 @@ def _nas(tmp_path: Path) -> Path:
     says it is mounted (`archive/stage.py::SHARE_MARKER`)."""
     nas_root = tmp_path / "nas"
     nas_root.mkdir(exist_ok=True)
-    (nas_root / ".wlpp-archive-share").touch()
+    (nas_root / ".wlxpp-archive-share").touch()
     return nas_root
 
 
@@ -133,7 +133,7 @@ def test_a_verified_session_is_handed_to_archival(tmp_path, dj_conn, prefix):
     processing."""
     session_dir, _key = _land(tmp_path, prefix, "trig1", verify=True)
 
-    with patch("wl_preproc.daemon.archive_session") as archived:
+    with patch("wl_xpreproc.daemon.archive_session") as archived:
         # `all_matched = False` keeps `record_archive_outcome` on its
         # delete-only path (no insert), so this test needs no realistic
         # `StoreResult` -- it is exercising the TRIGGER, not the bookkeeping
@@ -159,7 +159,7 @@ def test_a_session_ingested_with_no_verify_is_not_archived(tmp_path, dj_conn, pr
     """
     session_dir, _key = _land(tmp_path, prefix, "trig2", verify=False)
 
-    with patch("wl_preproc.daemon.archive_session") as archived:
+    with patch("wl_xpreproc.daemon.archive_session") as archived:
         daemon.run_once(prefix=prefix, nas_root=_nas(tmp_path), host="vault", share="cold")
 
     assert session_dir not in _called_session_dirs(archived)
@@ -182,7 +182,7 @@ def test_a_declared_only_session_is_not_archived(tmp_path, dj_conn, prefix):
         tmp_path, prefix, "trig5", verify=True, mutate=_empty_a_done_marker
     )
 
-    with patch("wl_preproc.daemon.archive_session") as archived:
+    with patch("wl_xpreproc.daemon.archive_session") as archived:
         daemon.run_once(prefix=prefix, nas_root=_nas(tmp_path), host="vault", share="cold")
 
     assert session_dir not in _called_session_dirs(archived)
@@ -218,7 +218,7 @@ def test_a_quarantined_session_is_not_archived(tmp_path, dj_conn, prefix):
         tmp_path, prefix, "trig3", verify=True, mutate=_corrupt_a_done_marker
     )
 
-    with patch("wl_preproc.daemon.archive_session") as archived:
+    with patch("wl_xpreproc.daemon.archive_session") as archived:
         daemon.run_once(prefix=prefix, nas_root=_nas(tmp_path), host="vault", share="cold")
 
     assert session_dir not in _called_session_dirs(archived)
@@ -236,7 +236,7 @@ def test_an_already_archived_session_is_not_archived_again(tmp_path, dj_conn, pr
     test has no reason to fabricate) rather than assumed from the query's
     shape.
     """
-    from wl_preproc.schema import archive as archive_schema
+    from wl_xpreproc.schema import archive as archive_schema
 
     session_dir, key = _land(tmp_path, prefix, "trig4", verify=True)
 
@@ -255,7 +255,7 @@ def test_an_already_archived_session_is_not_archived_again(tmp_path, dj_conn, pr
         }
     )
 
-    with patch("wl_preproc.daemon.archive_session") as archived:
+    with patch("wl_xpreproc.daemon.archive_session") as archived:
         daemon.run_once(prefix=prefix, nas_root=_nas(tmp_path), host="vault", share="cold")
 
     assert session_dir not in _called_session_dirs(archived)
@@ -269,10 +269,10 @@ def test_an_unmounted_share_is_not_archived_to(tmp_path, dj_conn, prefix):
     unmounted = tmp_path / "nas"
     unmounted.mkdir()
 
-    with patch("wl_preproc.daemon.archive_session") as archived:
+    with patch("wl_xpreproc.daemon.archive_session") as archived:
         report = daemon.run_once(prefix=prefix, nas_root=unmounted, host="vault", share="cold")
 
     assert session_dir not in _called_session_dirs(archived)
-    assert [e for e in report["errors"] if ".wlpp-archive-share" in e and str(unmounted) in e], report["errors"]
+    assert [e for e in report["errors"] if ".wlxpp-archive-share" in e and str(unmounted) in e], report["errors"]
     assert report["archived"] == 0
     assert list(unmounted.iterdir()) == []

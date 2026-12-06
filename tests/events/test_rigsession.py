@@ -31,7 +31,7 @@ def _warning(code, run=None, **fields):
 
 
 def test_the_kind_and_the_calibration_are_read_from_config(tmp_path):
-    from wl_preproc.events.rigsession import RigCalibration, read_rig_session
+    from wl_xpreproc.events.rigsession import RigCalibration, read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "pico", "session_kind": "training",
                                                   "calibration": CALIBRATION}), "pico")
@@ -44,7 +44,7 @@ def test_the_kind_and_the_calibration_are_read_from_config(tmp_path):
 def test_a_config_written_before_build_b_has_no_kind_and_no_problem(tmp_path):
     """wl-xcon's engine build B added both fields; an older `config.json`
     has neither, which is not a problem: they were not recorded."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "pico", "session_id": "2026-09-01_01"}), "pico")
     assert (session.kind, session.calibration, session.problems) == (None, None, ())
@@ -52,7 +52,7 @@ def test_a_config_written_before_build_b_has_no_kind_and_no_problem(tmp_path):
 
 def test_a_calibration_that_would_not_load_is_null(tmp_path):
     """wl-xcon writes `null` when the rig's record would not load."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "pico", "session_kind": "piloting",
                                                   "calibration": None}), "pico")
@@ -60,7 +60,7 @@ def test_a_calibration_that_would_not_load_is_null(tmp_path):
 
 
 def test_a_kind_outside_the_three_is_a_problem_and_no_kind(tmp_path):
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "pico", "session_kind": "rehearsal"}), "pico")
     assert session.kind is None
@@ -69,7 +69,7 @@ def test_a_kind_outside_the_three_is_a_problem_and_no_kind(tmp_path):
 
 
 def test_a_calibration_that_is_not_an_object_is_a_problem(tmp_path):
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "pico", "calibration": "rig-a"}), "pico")
     assert session.calibration is None
@@ -77,7 +77,7 @@ def test_a_calibration_that_is_not_an_object_is_a_problem(tmp_path):
 
 
 def test_every_accepted_warning_is_read_as_written(tmp_path):
-    from wl_preproc.events.rigsession import RigWarning, read_rig_session
+    from wl_xpreproc.events.rigsession import RigWarning, read_rig_session
 
     member = {"kind": "member", "name": "J. W.", "account": "acct-1", "issuer": "https://wl.works",
               "token_id": "tok-1"}
@@ -101,7 +101,7 @@ def test_every_accepted_warning_is_read_as_written(tmp_path):
 
 def test_a_warning_accepted_by_nobody_has_no_one(tmp_path):
     """`by` is null for a warning `wlx run` accepted with no name given."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     (warning,) = read_rig_session(_record(tmp_path, {"subject": "pico"}, [
         _warning("head-free", by=None, how="--accept-warnings")]), "pico").warnings
@@ -109,7 +109,7 @@ def test_a_warning_accepted_by_nobody_has_no_one(tmp_path):
 
 
 def test_a_warning_line_it_cannot_read_is_reported_by_file_and_line_and_left_out(tmp_path):
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "pico"}, [
         _warning("default-calibration"), "{not json", json.dumps({"detail": "no code"}), json.dumps([1]),
@@ -121,7 +121,7 @@ def test_a_warning_line_it_cannot_read_is_reported_by_file_and_line_and_left_out
 
 
 def test_a_record_of_another_animal_is_not_read(tmp_path):
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "zorro", "session_kind": "recording"},
                                        [_warning("default-calibration")]), "pico")
@@ -136,7 +136,7 @@ def test_a_record_of_another_animal_is_not_read(tmp_path):
 def test_a_config_it_cannot_read_is_a_problem_and_its_warnings_are_still_read(tmp_path):
     """As the run record is read when `config.json` is not: nothing there
     says the record is another animal's."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, "{not json", [_warning("default-calibration")]), "pico")
     assert session.kind is None
@@ -147,7 +147,7 @@ def test_a_config_it_cannot_read_is_a_problem_and_its_warnings_are_still_read(tm
 def test_a_session_without_a_config_has_no_record(tmp_path):
     """The record is the session's `config.json`: without one, wl-xcon did
     not run the session, and its warnings, if any, are not read."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     assert read_rig_session(_record(tmp_path, warnings=[_warning("default-calibration")]), "pico") is None
     assert read_rig_session(tmp_path / "nowhere", "pico") is None
@@ -156,7 +156,7 @@ def test_a_session_without_a_config_has_no_record(tmp_path):
 def test_a_config_naming_no_subject_is_read_as_this_sessions(tmp_path):
     """As the run record is (`events/rigruns.py`): only a subject that differs
     makes the record another animal's (Review Focus 2)."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"session_kind": "recording"}, [_warning("head-free")]), "pico")
     assert (session.kind, [warning.code for warning in session.warnings], session.problems) == (
@@ -166,7 +166,7 @@ def test_a_config_naming_no_subject_is_read_as_this_sessions(tmp_path):
 def test_a_warning_whose_kinds_are_not_a_list_is_acceptable_in_none(tmp_path):
     """Read, never repaired: `accepted_in` is kept only as wl-xcon writes it,
     a list (Review Focus 5)."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     (warning,) = read_rig_session(_record(tmp_path, {"subject": "pico"}, [
         _warning("head-free", accepted_in="training")]), "pico").warnings
@@ -174,7 +174,7 @@ def test_a_warning_whose_kinds_are_not_a_list_is_acceptable_in_none(tmp_path):
 
 
 def test_a_record_of_this_animal_is_this_sessions(tmp_path):
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     assert read_rig_session(_record(tmp_path, {"subject": "pico"}), "pico").of_this_session is True
 
@@ -183,7 +183,7 @@ def test_a_time_that_is_not_finite_is_none(tmp_path):
     """A non-finite `at` would fail the session's whole event stage on every
     pass (MySQL refuses it), so it is read as none, as a value too long is
     cut (the session kind's deferred minor 2)."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     warnings = read_rig_session(_record(tmp_path, {"subject": "pico"}, [
         _warning("head-free", at=float("inf")), _warning("head-free", at=float("nan"))]), "pico").warnings
@@ -193,7 +193,7 @@ def test_a_time_that_is_not_finite_is_none(tmp_path):
 def test_each_warning_keeps_its_line_in_the_file(tmp_path):
     """So a problem about one can name its line, as every other problem
     with the file does (the minors' review, Minor 1)."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     warnings = read_rig_session(_record(tmp_path, {"subject": "pico"}, [
         _warning("default-calibration"), "{not json", _warning("head-free")]), "pico").warnings
@@ -209,7 +209,7 @@ def test_the_display_setup_is_read_from_config(tmp_path):
     """Each eye's visible field, from which the validity mask's screen region
     comes (design spec `2026-11-06-eye-lost-data-and-region-design.md`
     section 7)."""
-    from wl_preproc.events.rigsession import RigSetup, read_rig_session
+    from wl_xpreproc.events.rigsession import RigSetup, read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "pico", "setup": SETUP}), "pico")
 
@@ -219,7 +219,7 @@ def test_the_display_setup_is_read_from_config(tmp_path):
 
 def test_a_config_written_before_the_setup_has_none_and_no_problem(tmp_path):
     """wl-xcon writes it since its `c634749`, 2026-09-29."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "pico"}), "pico")
 
@@ -228,7 +228,7 @@ def test_a_config_written_before_the_setup_has_none_and_no_problem(tmp_path):
 
 @pytest.mark.parametrize("field", [None, [30.0], [30.0, "wide"], [30.0, -1.0], [30.0, float("inf")]])
 def test_a_setup_naming_no_visible_field_is_a_problem_and_none(tmp_path, field):
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "pico", "setup": {**SETUP, "half_field_deg": field}}),
                                "pico")
@@ -244,7 +244,7 @@ DEMO = {"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}
 
 
 def test_a_demo_is_read_from_config(tmp_path):
-    from wl_preproc.events.rigsession import RigDemo, read_rig_session
+    from wl_xpreproc.events.rigsession import RigDemo, read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "session_kind": "training",
                                                   "demo": DEMO}), "REFERENCE")
@@ -253,7 +253,7 @@ def test_a_demo_is_read_from_config(tmp_path):
 
 
 def test_a_session_without_demo_is_no_demo(tmp_path):
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     assert read_rig_session(_record(tmp_path, {"subject": "pico", "session_kind": "training"}), "pico").demo is None
 
@@ -261,7 +261,7 @@ def test_a_session_without_demo_is_no_demo(tmp_path):
 @pytest.mark.parametrize("value", [True, None, []])
 def test_a_demo_that_is_not_an_object_is_still_a_demo_and_said(tmp_path, value):
     """The key's presence marks a demo; what it holds cannot unmark it."""
-    from wl_preproc.events.rigsession import RigDemo, read_rig_session
+    from wl_xpreproc.events.rigsession import RigDemo, read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": value}), "REFERENCE")
     assert session.demo == RigDemo(gaze=None, noise_deg=None, stand_in_housings=None)
@@ -270,7 +270,7 @@ def test_a_demo_that_is_not_an_object_is_still_a_demo_and_said(tmp_path, value):
 
 
 def test_a_demo_part_it_cannot_read_is_null_and_said(tmp_path):
-    from wl_preproc.events.rigsession import RigDemo, read_rig_session
+    from wl_xpreproc.events.rigsession import RigDemo, read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": {
         "gaze": 3, "noise_deg": float("nan"), "stand_in_housings": "yes"}}), "REFERENCE")
@@ -282,7 +282,7 @@ def test_a_demo_part_it_cannot_read_is_null_and_said(tmp_path):
 
 
 def test_another_animals_demo_is_not_kept(tmp_path):
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": DEMO}), "pico")
     assert not session.of_this_session and session.demo is None
@@ -291,7 +291,7 @@ def test_another_animals_demo_is_not_kept(tmp_path):
 def test_an_empty_gaze_is_null_and_said(tmp_path):
     """The final review's M2: '' would disagree between the file's sentence
     and the listing; it is not recorded."""
-    from wl_preproc.events.rigsession import read_rig_session
+    from wl_xpreproc.events.rigsession import read_rig_session
 
     session = read_rig_session(_record(tmp_path, {"subject": "REFERENCE", "demo": {**DEMO, "gaze": ""}}), "REFERENCE")
     assert session.demo.gaze is None

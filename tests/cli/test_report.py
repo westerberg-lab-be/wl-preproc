@@ -19,12 +19,12 @@ from pathlib import Path
 
 import pytest
 
-from wl_preproc.cli.report import build_report, write_report
-from wl_preproc.contracts.paths import MANIFEST_FILENAME, SessionLayout
-from wl_preproc.ingest.watcher import Outcome, scan_once
-from wl_preproc.schema import ingest
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.cli.report import build_report, write_report
+from wl_xpreproc.contracts.paths import MANIFEST_FILENAME, SessionLayout
+from wl_xpreproc.ingest.watcher import Outcome, scan_once
+from wl_xpreproc.schema import ingest
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 def _section(body: str, heading: str) -> str:
@@ -294,7 +294,7 @@ def test_it_writes_a_dated_file_and_returns_its_path(scanned, tmp_path):
     path = write_report(out, root, prefix=prefix, now=datetime.datetime(2027, 3, 15, 7, 0))
 
     assert path == out / "2027-03-15.md"
-    assert path.read_text().startswith("# wl-preproc")
+    assert path.read_text().startswith("# wl-xpreproc")
 
 
 def test_the_24h_window_does_not_move_with_the_callers_utc_offset(tmp_path, dj_conn, prefix):
@@ -332,8 +332,8 @@ def test_the_24h_window_does_not_move_with_the_callers_utc_offset(tmp_path, dj_c
 def test_a_missing_root_reports_the_fault_instead_of_crashing(scanned):
     """The four filesystem faults below are the whole reason this section
     exists, and `scan_once` already survives every one of them: review
-    compared the two on identical input and found `wlpp ingest` returning 0
-    where `wlpp report` raised, which means no dated file is written and the
+    compared the two on identical input and found `wlxpp ingest` returning 0
+    where `wlxpp report` raised, which means no dated file is written and the
     stalled alarm is lost -- with a genuinely stalled session under the same
     root. `build_report` now walks through the same guarded `_candidate_dirs`
     the scan does, so the two agree by construction rather than by review.
@@ -350,7 +350,7 @@ def test_a_missing_root_reports_the_fault_instead_of_crashing(scanned):
     body = build_report(missing, prefix=prefix)
 
     assert scan_once(missing, prefix=prefix).root_error is not None, "premise: the scan sees it too"
-    assert body.startswith("# wl-preproc")
+    assert body.startswith("# wl-xpreproc")
     stalled = _section(body, "Stalled transfers")
     assert "was not fully scanned" in stalled
     assert "FileNotFoundError" in stalled
@@ -375,7 +375,7 @@ def test_an_unsearchable_root_still_produces_a_report(scanned):
         os.chmod(root, original)
 
     assert result.outcomes == {} and result.root_error is None, "premise"
-    assert body.startswith("# wl-preproc")
+    assert body.startswith("# wl-xpreproc")
     stalled = _section(body, "Stalled transfers")
     assert _declared_count(stalled) == 0
     assert "was not fully scanned" not in stalled, "a per-child fault is not a root fault"
@@ -397,7 +397,7 @@ def test_an_unreadable_root_reports_the_fault_instead_of_crashing(scanned):
         os.chmod(root, original)
 
     assert result.root_error is not None, "premise: the scan sees it too"
-    assert body.startswith("# wl-preproc")
+    assert body.startswith("# wl-xpreproc")
     stalled = _section(body, "Stalled transfers")
     assert "was not fully scanned" in stalled
     assert "PermissionError" in stalled
@@ -501,7 +501,7 @@ def test_a_relative_root_still_reports_absolute_paths_in_every_section(scanned, 
 def test_a_session_id_mismatch_is_stall_checked_against_the_directory_that_exists(scanned):
     """`SessionLayout(root, manifest.session_id)` built the layout from the
     MANIFEST's id rather than the directory's own name. Those agree for every
-    session `wlpp ingest` would land -- a mismatch is a `session_id_mismatch`
+    session `wlxpp ingest` would land -- a mismatch is a `session_id_mismatch`
     quarantine before anything else looks at it -- but this walk deliberately
     does not filter on quarantine state, so a mismatching directory was
     stall-checked against a path that does not exist. `last_change_at` falls
@@ -533,7 +533,7 @@ def test_gather_readings_returns_the_values_build_report_renders(scanned):
     numbers for the same question, which is the defect the doctor/report
     headroom extraction already caught once in this project."""
     root, prefix = scanned("rptgth1")
-    from wl_preproc.cli.report import build_report, gather_readings
+    from wl_xpreproc.cli.report import build_report, gather_readings
 
     readings = gather_readings(root, prefix=prefix)
     body = build_report(root, prefix=prefix)
@@ -565,10 +565,10 @@ def test_gather_readings_does_not_write(scanned, table_snapshot, deep_equal):
     a parameter and called by name.
     """
     root, prefix = scanned("rptgth2")
-    from wl_preproc.cli.report import gather_readings
-    from wl_preproc.schema import core, ingest, pipeline
+    from wl_xpreproc.cli.report import gather_readings
+    from wl_xpreproc.schema import core, ingest, pipeline
 
-    from wl_preproc.daemon import job_tables
+    from wl_xpreproc.daemon import job_tables
 
     # The `~jobs` tables are in the watched set from Phase 1c-4. `gather_readings`
     # calls `count_stale_jobs`, which reads them -- and the 1c-2 handoff records
@@ -591,7 +591,7 @@ def test_gather_readings_does_not_write(scanned, table_snapshot, deep_equal):
 
 
 def test_the_report_opens_no_write_transaction(scanned, table_snapshot, deep_equal):
-    """The same read-only guarantee `wlpp doctor` carries, so anyone can run it
+    """The same read-only guarantee `wlxpp doctor` carries, so anyone can run it
     at any time without considering what else is running.
 
     `in_transaction is False` alone proved nothing, and review caught it by
@@ -640,7 +640,7 @@ def test_the_report_opens_no_write_transaction(scanned, table_snapshot, deep_equ
     """
     import datajoint as dj
 
-    from wl_preproc.schema import archive, core, eye, pipeline
+    from wl_xpreproc.schema import archive, core, eye, pipeline
 
     root, prefix = scanned("rpttxn1")
     core.activate(prefix=prefix)
@@ -656,7 +656,7 @@ def test_the_report_opens_no_write_transaction(scanned, table_snapshot, deep_equ
     eye.activate(prefix=prefix)
     archive.activate(prefix=prefix)
 
-    from wl_preproc.daemon import job_tables
+    from wl_xpreproc.daemon import job_tables
 
     tables = (
         ingest.Ingestion,
@@ -715,7 +715,7 @@ def test_a_deferred_session_is_named_as_such_rather_than_invisible(
     each time, not a fabricated exception), so the loop is driven to actual
     exhaustion rather than one recovered race standing in for it.
     """
-    from wl_preproc.schema import paramset
+    from wl_xpreproc.schema import paramset
 
     ingest.activate(prefix=prefix)
     root = tmp_path / "scratch"
@@ -775,9 +775,9 @@ def test_a_stale_reservation_is_both_counted_and_visible_to_the_snapshot(
     """
     import datajoint as dj
 
-    from wl_preproc import daemon
-    from wl_preproc.cli.report import gather_readings
-    from wl_preproc.schema import timebase
+    from wl_xpreproc import daemon
+    from wl_xpreproc.cli.report import gather_readings
+    from wl_xpreproc.schema import timebase
 
     root, prefix = scanned("rptjobs")
     timebase.activate(prefix=prefix)
@@ -890,7 +890,7 @@ def test_no_orphaned_archiving_directory_is_silent_in_the_disk_section(scanned):
 
 def test_an_interrupted_staging_directory_is_named_in_the_disk_section(scanned):
     """A `.reclaiming` or `.rehydrating` directory left by an interrupted
-    `wlpp reclaim` or `wlpp rehydrate` can hold a whole session, and both
+    `wlxpp reclaim` or `wlxpp rehydrate` can hold a whole session, and both
     commands refuse while it exists; the report names each one."""
     root, prefix = scanned("stag1")
     session_id = CI_RECIPE.session_id
@@ -950,8 +950,8 @@ def test_a_session_landed_without_its_sync_box_leaves_the_stalled_list_and_says_
     a person lands the session without it; then the report gives that
     record beside the session it landed. The session is deleted afterwards:
     one with no clock would fail a later module's daemon pass."""
-    from wl_preproc.ingest.without import land_without
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.ingest.without import land_without
+    from wl_xpreproc.schema import pipeline
 
     root, prefix = scanned("rptwo1")
     generate_session(root, CI_RECIPE.model_copy(update={"session_id": "2027-03-14_06", "subject": "rptwo2"}))
@@ -974,7 +974,7 @@ def test_a_session_landed_without_its_sync_box_leaves_the_stalled_list_and_says_
 def test_the_unusable_shares_name_the_lost_samples_beside_blink_and_invalid():
     """Design spec `2026-11-06-eye-lost-data-and-region-design.md` section 10:
     a lost sample is not measured, carried by a run or not."""
-    from wl_preproc.cli.report import _unusable_fractions
+    from wl_xpreproc.cli.report import _unusable_fractions
 
     shares = _unusable_fractions([{"label": "lost", "samples": 1}, {"label": "blink", "samples": 1},
                                   {"label": "fixation", "samples": 2}])
@@ -988,8 +988,8 @@ def test_a_placed_segment_that_logged_no_barcode_says_how_its_clock_was_placed()
     timed". A segment of no placed clock that logged none still says so."""
     import datetime
 
-    from wl_preproc.cli.report import _restart_line
-    from wl_preproc.timebase.segments import SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC, SEGMENT_NO_BARCODE
+    from wl_xpreproc.cli.report import _restart_line
+    from wl_xpreproc.timebase.segments import SEGMENT_BRIDGED_DEVICE, SEGMENT_BRIDGED_TASK_PC, SEGMENT_NO_BARCODE
 
     def row(role, through):
         return {"session_dir": "/data/2024-01-01_02", "subject": "pico",
@@ -1010,8 +1010,8 @@ def test_a_placed_segment_that_logged_no_barcode_says_how_its_clock_was_placed()
 
 def test_a_later_clocks_bridge_clause_reads_as_the_brief_gives_it():
     """`_bridge_clause` on dicts, no database (Task 10)."""
-    from wl_preproc.cli.report import _bridge_clause
-    from wl_preproc.timebase.segments import (
+    from wl_xpreproc.cli.report import _bridge_clause
+    from wl_xpreproc.timebase.segments import (
         SEGMENT_AFTER_RESTART,
         SEGMENT_BRIDGED_DEVICE,
         SEGMENT_BRIDGED_TASK_PC,
@@ -1047,7 +1047,7 @@ def test_the_report_says_which_yaml_loader_parses_camera_sidecars(scanned, monke
     a slow machine is explainable."""
     import yaml
 
-    from wl_preproc.contracts import sidecar
+    from wl_xpreproc.contracts import sidecar
 
     assert sidecar.yaml_loader_line().startswith("- Camera sidecars are parsed with ")
     monkeypatch.setattr(sidecar, "_SAFE_LOADER", yaml.SafeLoader)
@@ -1062,7 +1062,7 @@ def test_the_report_names_automatic_reclamation(scanned):
     """The final review's I4 (design spec `2026-12-06-auto-reclaim-design.md`
     goal 5): the daily report carries both automatic-reclamation sections,
     with "- none" where empty, and what is due but not freed."""
-    from wl_preproc.cli.report import build_report
+    from wl_xpreproc.cli.report import build_report
 
     root, prefix = scanned("rptauto1")
     body = build_report(root, prefix=prefix)

@@ -23,10 +23,10 @@ def landed(dj_conn, prefix, tmp_path_factory):
     lands one, after one daemon pass, then deleted: `restart`, the box down
     from 7.5 s for 1.2 s; `alone`, that restart with SpikeGLX's only run
     begun after it, at 9.7 s; and `plain`, with no restart."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _land
     from tests.schema.test_syncbox_restart import _land_restarted
@@ -52,7 +52,7 @@ def test_a_filled_downtime_is_recorded_at_the_clock_after_it(landed):
     last record at 7.0 s to the later clock's first at 8.998 s, and held no
     word inside it, so the fill is recorded with no word, on the later
     clock's first segment, and the downtime is no loss."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     sessions, _ = landed
     key, _ = sessions["restart"]
@@ -66,7 +66,7 @@ def test_a_recording_placed_through_a_bridged_clock_names_it(landed):
     """Ruling R19: SpikeGLX's only run began after the restart, so every
     barcode placing it is the later clock's, and its row names that clock;
     the box's first segment is session time's own, and names none."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     sessions, _ = landed
     key, _ = sessions["alone"]
@@ -80,7 +80,7 @@ def test_a_recording_placed_through_a_bridged_clock_names_it(landed):
 
 def test_a_session_with_no_restart_writes_nothing_new(landed):
     """Spec section 4: a session with one clock changes in nothing."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     sessions, _ = landed
     key, _ = sessions["plain"]
@@ -98,11 +98,11 @@ def test_a_clock_past_255_is_recorded_without_a_number(tmp_path):
     would overflow `box_clock`, so its segments' rows hold none, and say
     why no bridge placed it. Built from a session whose later clock is
     renumbered 256, through the make's row builder: no database."""
-    from wl_preproc.schema.timebase import _bridge_rows, _segment_rows
-    from wl_preproc.synth.recipe import CI_RECIPE, SyncBoxRestartSpec
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase.bridges import BRIDGE_NONE, TOO_MANY_CLOCKS, Placement
-    from wl_preproc.timebase.segments import SEGMENT_AFTER_RESTART, read_syncbox_session
+    from wl_xpreproc.schema.timebase import _bridge_rows, _segment_rows
+    from wl_xpreproc.synth.recipe import CI_RECIPE, SyncBoxRestartSpec
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase.bridges import BRIDGE_NONE, TOO_MANY_CLOCKS, Placement
+    from wl_xpreproc.timebase.segments import SEGMENT_AFTER_RESTART, read_syncbox_session
 
     recipe = CI_RECIPE.model_copy(update={"syncbox_restart": SyncBoxRestartSpec(at_s=7.5, gap_s=1.2)})
     generate_session(tmp_path, recipe)

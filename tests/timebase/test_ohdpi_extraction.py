@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.timebase.extract import barcode_clear_of_gaps, extract_ohdpi, find_recordings
+from wl_xpreproc.timebase.extract import barcode_clear_of_gaps, extract_ohdpi, find_recordings
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "ohdpi" / "OpenIris-sample.txt"
 
@@ -15,7 +15,7 @@ def _write_ohdpi(path, frame_numbers, sync_bits, fs_hz=500.0):
     """A minimal OpenIrisDPI file. `Seconds` is derived from the frame NUMBER,
     so a dropped frame costs real time exactly as it does on the instrument --
     a fixture that timestamped by row would hide the bug under test."""
-    from wl_preproc.eye.ohdpi import SYNC_BIT_INDEX
+    from wl_xpreproc.eye.ohdpi import SYNC_BIT_INDEX
 
     lines = [_HEADER]
     first = frame_numbers[0]
@@ -158,7 +158,7 @@ def test_it_extracts_a_bitstream_from_the_real_fixture():
 
 
 @pytest.mark.skipif(
-    not os.environ.get("WLPP_OHDPI_REFERENCE"),
+    not os.environ.get("WLXPP_OHDPI_REFERENCE"),
     reason="needs the real reference recording",
 )
 def test_the_reference_recording_is_untouched_by_gap_handling(capsys):
@@ -187,7 +187,7 @@ def test_the_reference_recording_is_untouched_by_gap_handling(capsys):
     cannot be with the recording this lab currently has."""
     from wl_sync.barcode import decode_edges
 
-    stream = extract_ohdpi(Path(os.environ["WLPP_OHDPI_REFERENCE"]))
+    stream = extract_ohdpi(Path(os.environ["WLXPP_OHDPI_REFERENCE"]))
     barcodes = decode_edges(list(stream.edges))
 
     with capsys.disabled():

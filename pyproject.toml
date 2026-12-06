@@ -1,5 +1,5 @@
 [project]
-name = "wl-preproc"
+name = "wl-xpreproc"
 version = "0.1.0"
 description = "Automated post-session preprocessing pipeline for NHP systems neuroscience"
 requires-python = ">=3.11"
@@ -20,8 +20,8 @@ dependencies = [
     #
     # A COMMIT PIN, not a branch, for the reason the Elements below are pinned --
     # and here the exposure is wired directly into a CI gate rather than a test:
-    # `wlpp schemas export` re-exports SyncBoxLogHeader from wl-sync into
-    # docs/schemas (wl_preproc/cli/main.py), and CI's "Exported schemas are
+    # `wlxpp schemas export` re-exports SyncBoxLogHeader from wl-sync into
+    # docs/schemas (wl_xpreproc/cli/main.py), and CI's "Exported schemas are
     # current" step re-runs that export and `git diff --exit-code`s the
     # directory. On a moving ref, a commit to wl-sync main changes this repo's
     # published contract -- or reds CI on an unrelated PR -- with no change in
@@ -37,7 +37,7 @@ dependencies = [
     # unchanged, the reading API only added to).
     "wl-sync @ git+https://github.com/westerberg-lab-be/wl-sync.git@fc18551880de0eb8656d1de38fe77ca0b601e410",  # main
     "datajoint>=2.3,<3",
-    # `wl_preproc/eye/ohdpi.py` imports pandas directly, for `read_ohdpi`'s
+    # `wl_xpreproc/eye/ohdpi.py` imports pandas directly, for `read_ohdpi`'s
     # column-selective CSV reads. It already arrives unconditionally with
     # `datajoint` above -- a hard, non-extra requirement, confirmed against
     # installed distribution metadata -- so a clean install already resolves
@@ -74,7 +74,7 @@ dependencies = [
     # divergence by construction; the other three already activate cleanly on
     # 2.3 in the specific sense of .activate(db_name) — that is NOT a claim
     # that they need no compatibility handling. element_session raises
-    # AttributeError on a bare import without wl_preproc.schema._compat's
+    # AttributeError on a bare import without wl_xpreproc.schema._compat's
     # shim; element_event's event and trial submodules do too once imported
     # directly (bare `import element_event` alone does not trigger it). See
     # that module's docstring. element-array-ephys is deliberately absent —
@@ -106,7 +106,7 @@ dependencies = [
     # Electrode geometry, and deliberately a PyPI version pin rather than a
     # sixth git pin -- section 11's "five git dependency pins do not move"
     # holds. This repository already treats ProbeInterface as the geometry
-    # authority: wl_preproc/synth/spikeglx.py:100 records that the SpikeGLX
+    # authority: wl_xpreproc/synth/spikeglx.py:100 records that the SpikeGLX
     # reader looks probe geometry up by part number in ProbeInterface's table
     # and raises if it is absent. It is also already installed, as a transitive
     # dependency of the spikeinterface format oracle in the dev extra.
@@ -168,12 +168,12 @@ dependencies = [
     # than what the dependencies that already require numcodecs enforce.
     "numcodecs>=0.10,<0.16",
     # NWB export (design spec 2026-09-28-nwb-builder-design.md). pynwb arrived
-    # until now only because element-animal requires it; wl_preproc/nwb/
+    # until now only because element-animal requires it; wl_xpreproc/nwb/
     # imports it directly, so it is this package's own. 4.x is the floor:
     # the builder writes NWB schema 2.10 or later (pynwb 4.2 writes 2.11), and
     # CI resolves 4.2.
     "pynwb>=4.1,<5",
-    # Imported directly by wl_preproc/nwb/ (checksums.py and correct.py read
+    # Imported directly by wl_xpreproc/nwb/ (checksums.py and correct.py read
     # and rewrite files with h5py; columns.py builds columns from hdmf), so
     # declared as this package's own rather than left to arrive through
     # pynwb. Floors: the versions the suite runs on (the older minors' b44).
@@ -249,7 +249,7 @@ dev = [
     "remodnav==1.1.2",
 ]
 # U'n'Eye's network (design spec `2026-10-06-uneye-design.md` section 4): the
-# libraries its copied code, `wl_preproc/eye/vendor/uneye/`, imports. An extra
+# libraries its copied code, `wl_xpreproc/eye/vendor/uneye/`, imports. An extra
 # rather than core dependencies because of the note on PyTorch above: a plain
 # resolve picks a build that cannot run on the preprocessing server's Pascal
 # GPU. **Install torch first, from the right index**, and this extra then finds
@@ -265,19 +265,19 @@ uneye = [
 ]
 
 [project.scripts]
-wlpp = "wl_preproc.cli.main:main"
+wlxpp = "wl_xpreproc.cli.main:main"
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["wl_preproc*"]
+include = ["wl_xpreproc*", "wl_preproc"]  # wl_preproc: the old name, kept one release
 
 # U'n'Eye's trained networks and their notes, which are not Python and so are
 # not packaged without this (design spec `2026-10-06-uneye-design.md` section 2).
 [tool.setuptools.package-data]
-"wl_preproc.eye.vendor.uneye" = ["PROVENANCE.md", "training/notes.md", "training/weights_*"]
+"wl_xpreproc.eye.vendor.uneye" = ["PROVENANCE.md", "training/notes.md", "training/weights_*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

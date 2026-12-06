@@ -15,8 +15,8 @@ _AT = datetime.datetime(2027, 6, 1, 9, 0)
 def landed_session(dj_conn, prefix):
     """A `(subject, session_datetime)` with Lab/Subject/Session on file; a copy of
     `tests/responder/test_jobs.py`'s fixture, with its runs (measured) when given."""
-    from wl_preproc.schema import core, pipeline
-    from wl_preproc.schema import request as schema_request
+    from wl_xpreproc.schema import core, pipeline
+    from wl_xpreproc.schema import request as schema_request
 
     schema_request.activate(prefix=prefix)
 
@@ -47,7 +47,7 @@ def _two() -> list[dict]:
 
 
 def _stored(key):
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     master = (request.PositionSet & key).fetch1()
     rows = (request.PositionSet.Position & key).to_dicts()
@@ -76,7 +76,7 @@ def test_a_higher_seq_replaces_the_set(landed_session, prefix):
 
 
 def test_a_stale_seq_is_a_409_carrying_the_stored_one(landed_session, prefix):
-    from wl_preproc.responder.handler import PositionsConflict
+    from wl_xpreproc.responder.handler import PositionsConflict
 
     key = landed_session("pststale", _AT)
     put(key, _two(), seq=5, prefix=prefix)
@@ -97,7 +97,7 @@ def test_an_equal_seq_with_the_same_set_is_a_no_op(landed_session, prefix):
 
 
 def test_an_equal_seq_with_another_set_is_a_409(landed_session, prefix):
-    from wl_preproc.responder.handler import PositionsConflict
+    from wl_xpreproc.responder.handler import PositionsConflict
 
     key = landed_session("pstother", _AT)
     put(key, _two(), seq=3, prefix=prefix)
@@ -124,8 +124,8 @@ def test_aware_times_are_the_same_set(landed_session, prefix):
 
 
 def test_a_session_not_landed_is_a_404(dj_conn, prefix):
-    from wl_preproc.responder.handler import NotFoundError
-    from wl_preproc.schema import request
+    from wl_xpreproc.responder.handler import NotFoundError
+    from wl_xpreproc.schema import request
 
     request.activate(prefix=prefix)
     key = {"subject": "pstnone", "session_datetime": _AT}
@@ -138,9 +138,9 @@ def test_a_session_not_landed_is_a_404(dj_conn, prefix):
 def test_after_the_first_request_the_set_is_fixed(landed_session, prefix):
     """Section 4.1 and D2: a changed set is refused, naming the canonical's key; the same set records the
     seq alone."""
-    from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
-    from wl_preproc.responder.handler import PositionsConflict
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.contracts.protocol import JobRequest, MetadataBundle
+    from wl_xpreproc.responder.handler import PositionsConflict
+    from wl_xpreproc.responder.jobs import accept
 
     key = landed_session("pstfixed", _AT)
     put(key, _two(), seq=2, prefix=prefix)
@@ -171,10 +171,10 @@ def test_after_the_first_request_the_set_is_fixed(landed_session, prefix):
 def test_a_shared_request_also_fixes_the_set(landed_session, prefix):
     """Section 4.1 for a session whose only accepted request is a shared group's (D11): a changed set is refused,
     naming its key."""
-    from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
-    from wl_preproc.responder.handler import PositionsConflict
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import request
+    from wl_xpreproc.contracts.protocol import JobRequest, MetadataBundle
+    from wl_xpreproc.responder.handler import PositionsConflict
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import request
 
     key = landed_session("pstshare", _AT)
     put(key, _two(), seq=2, prefix=prefix)
@@ -206,8 +206,8 @@ def test_before_t0_is_the_stored_reference_floored_less_minutes(dj_conn, prefix,
     from tests.identities import new_animal
     from tests.positions import before_t0
     from tests.schema.test_spikeglx_restart import _session
-    from wl_preproc import daemon
-    from wl_preproc.schema import timebase
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import timebase
 
     daemon.activate_all(prefix=prefix)
     session = new_animal().session()
@@ -225,9 +225,9 @@ def test_a_request_accepted_while_the_put_waits_for_its_lock_fixes_the_set(lande
     it held the lock, as when `accept()` held that lock first, is seen: a changed set is refused, never stored
     under the activation."""
     from tests.schema.test_request import _raw_connection
-    from wl_preproc.montage import stored as stored_montages
-    from wl_preproc.responder.handler import PositionsConflict
-    from wl_preproc.schema import request
+    from wl_xpreproc.montage import stored as stored_montages
+    from wl_xpreproc.responder.handler import PositionsConflict
+    from wl_xpreproc.schema import request
 
     key = landed_session("pstrace", _AT)
     put(key, _two(), seq=1, prefix=prefix)
@@ -263,8 +263,8 @@ _REASON = "probe 1 was never moved: the second insertion was a typing slip"
 def _fire(key, prefix, idempotency_key: str) -> None:
     """`test_after_the_first_request_the_set_is_fixed`'s request: montage 0, listed from the stored positions,
     accepted."""
-    from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
-    from wl_preproc.responder.jobs import accept
+    from wl_xpreproc.contracts.protocol import JobRequest, MetadataBundle
+    from wl_xpreproc.responder.jobs import accept
 
     seed_montage(key, {"montage_id": 0, "start_s": 0.0, "end_s": 12.0})
     accept(JobRequest(
@@ -287,7 +287,7 @@ def _fired(landed_session, prefix, subject: str) -> dict:
 
 
 def _reopens(key) -> list[tuple]:
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     return [(r["positions_seq"], r["reason"], r["placed_at"])
             for r in sorted((request.PositionSet.PositionReopen & key).to_dicts(), key=lambda r: r["positions_seq"])]
@@ -295,7 +295,7 @@ def _reopens(key) -> list[tuple]:
 
 def _seqs(key) -> dict:
     """`PositionSet`'s two seqs and the derivation's status and two."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     master = _stored(key)[0]
     derivation = (core.MontageDerivation & key).fetch1()
@@ -306,7 +306,7 @@ def _seqs(key) -> dict:
 
 def test_a_reopen_before_any_request_is_a_422(landed_session, prefix):
     """D5's first row: nothing is fixed yet, so there is nothing to reopen. Nothing is stored."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     key = landed_session("pstrearl", _AT)
     with pytest.raises(ValueError) as raised:
@@ -324,7 +324,7 @@ def test_a_reopen_before_any_request_is_a_422(landed_session, prefix):
 
 
 def test_a_change_after_firing_without_reopen_says_how_to_send_it(landed_session, prefix):
-    from wl_preproc.responder.handler import PositionsConflict
+    from wl_xpreproc.responder.handler import PositionsConflict
 
     key = _fired(landed_session, prefix, "pstrhow")
     with pytest.raises(PositionsConflict) as raised:
@@ -338,7 +338,7 @@ def test_a_change_after_firing_without_reopen_says_how_to_send_it(landed_session
 def test_a_reopen_stores_the_set_and_its_reason(landed_session, prefix):
     """D5: the set is stored, with its reopen, and the session is `reopening` at once (D3), its derivation's seqs
     as they were until a pass places it."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     key = _fired(landed_session, prefix, "pstrstor")
     assert put(key, [_position(1)], seq=9, prefix=prefix, reopen=_REASON) == {"positions_seq": 9, "changed": True}
@@ -351,7 +351,7 @@ def test_a_reopen_stores_the_set_and_its_reason(landed_session, prefix):
 
 
 def test_a_reopen_of_the_same_set_is_a_409(landed_session, prefix):
-    from wl_preproc.responder.handler import PositionsConflict
+    from wl_xpreproc.responder.handler import PositionsConflict
 
     key = _fired(landed_session, prefix, "pstrsame")
     with pytest.raises(PositionsConflict) as raised:
@@ -430,7 +430,7 @@ def test_a_changed_set_before_any_request_moves_its_set_seq(landed_session, pref
 def test_a_fired_session_with_no_derivation_is_an_internal_fault(landed_session, prefix):
     """A request is accepted only against a listed derivation, so a fired session without one is a broken
     invariant: raised, and nothing stored."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     key = _fired(landed_session, prefix, "pstrnodv")
     (core.MontageDerivation & key).delete_quick()

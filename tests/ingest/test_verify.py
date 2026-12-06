@@ -13,13 +13,13 @@ import pytest
 import yaml
 from wl_sync.session import SessionId
 
-from wl_preproc.contracts.done import blake3_file
-from wl_preproc.contracts.manifest import SessionManifest
-from wl_preproc.contracts.paths import SessionLayout
-from wl_preproc.ingest.sentinel import MarkerState, read_marker
-from wl_preproc.ingest.verify import Integrity, verify_session
-from wl_preproc.synth.recipe import CI_RECIPE, STIM_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.contracts.done import blake3_file
+from wl_xpreproc.contracts.manifest import SessionManifest
+from wl_xpreproc.contracts.paths import SessionLayout
+from wl_xpreproc.ingest.sentinel import MarkerState, read_marker
+from wl_xpreproc.ingest.verify import Integrity, verify_session
+from wl_xpreproc.synth.recipe import CI_RECIPE, STIM_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 @pytest.fixture
@@ -452,7 +452,7 @@ def _expecting_the_rigs_record(layout):
     as wl-xcon writes it (spec amendment 35)."""
     import datetime
 
-    from wl_preproc.contracts.done import blake3_file
+    from wl_xpreproc.contracts.done import blake3_file
 
     text = layout.manifest_path.read_text().replace("expects_rig_record: false", "expects_rig_record: true")
     layout.manifest_path.write_text(text)

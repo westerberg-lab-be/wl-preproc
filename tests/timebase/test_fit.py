@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 from wl_sync.barcode import Barcode, decode_edges
 
-from wl_preproc.synth.recipe import RECIPES
-from wl_preproc.synth.session import generate_session
-from wl_preproc.timebase.fit import fit_offset, fit_rate, fit_rate_across
+from wl_xpreproc.synth.recipe import RECIPES
+from wl_xpreproc.synth.session import generate_session
+from wl_xpreproc.timebase.fit import fit_offset, fit_rate, fit_rate_across
 
 
 def _clean_session_reference() -> dict[int, float]:
@@ -253,7 +253,7 @@ def _session_reference(session_dir: Path) -> dict[int, float]:
     on. A reference taken from the oracle would test the fit against a timeline
     the pipeline will never have.
     """
-    from wl_preproc.timebase.segments import session_reference
+    from wl_xpreproc.timebase.segments import session_reference
 
     return session_reference(session_dir)
 
@@ -267,8 +267,8 @@ def test_the_whole_chain_recovers_each_systems_clock(tmp_path: Path):
     only one carrying all five systems and the only one where the clocks
     actually differ — four distinct drifts, none of them the reference's.
     """
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.timebase.extract import EXTRACTORS
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.timebase.extract import EXTRACTORS
 
     recipe = RECIPES["drift"]
     planted = dict(recipe.system_drift_ppm)
@@ -305,8 +305,8 @@ def test_the_syncbox_has_no_drift_against_itself(tmp_path: Path):
     relative drift at all — the rate fit had nothing to fit and no test could
     have seen it, because every shipped recipe left the value at zero.
     """
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.timebase.segments import scan_system
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.timebase.segments import scan_system
 
     recipe = RECIPES["drift"].model_copy(update={"drift_ppm": 250.0})
     generate_session(tmp_path, recipe)
@@ -326,13 +326,13 @@ def test_a_devices_offset_places_it_at_its_own_tick_origin(tmp_path: Path):
     constants is what makes the offset a measurement rather than a number that
     merely makes the residual small.
     """
-    from wl_preproc.synth.ohdpi import OHDPI_PRE_ROLL_S
-    from wl_preproc.synth.peripherals import BCAM_PRE_ROLL_S
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.rhs import RHS_PRE_ROLL_S
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
-    from wl_preproc.timebase.extract import EXTRACTORS
+    from wl_xpreproc.synth.ohdpi import OHDPI_PRE_ROLL_S
+    from wl_xpreproc.synth.peripherals import BCAM_PRE_ROLL_S
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.rhs import RHS_PRE_ROLL_S
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
+    from wl_xpreproc.timebase.extract import EXTRACTORS
 
     # Session time is rebased to the sync box's FIRST barcode, so the sync
     # box's own pre-roll cancels and does not appear here — only the device's

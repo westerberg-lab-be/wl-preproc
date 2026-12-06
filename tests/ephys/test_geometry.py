@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from wl_preproc.ephys import geometry
+from wl_xpreproc.ephys import geometry
 
 
 def test_np1000_matches_the_published_electrode_count():
@@ -32,7 +32,7 @@ def test_np1030_nhp_long_spans_about_44_mm_in_two_occupied_columns():
 @pytest.mark.parametrize(
     "part_number, electrode_count",
     [
-        # Every NHP variant `wl_preproc/ephys/geometry.py`'s own module
+        # Every NHP variant `wl_xpreproc/ephys/geometry.py`'s own module
         # docstring names as a reason to vendor probeinterface's offline
         # table rather than port element-array-ephys's map -- until this
         # test, only NP1030 (above) was actually pinned, so the docstring's

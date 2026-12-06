@@ -18,8 +18,8 @@ def session(dj_conn, prefix):
     """Montage 0 is [0, 1000). Run 1 is [10, 50), holding block 1 and trial 1.
     Block 2 and trial 2 start at 60 s, inside the window and in no run; trial
     3 starts at 2000 s, outside the window."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import core, pipeline
 
     daemon.activate_all(prefix=prefix)
     pipeline.lab.Lab.insert1({"lab": "wl", "lab_name": "Westerberg", "address": "y", "time_zone": "UTC"},
@@ -42,7 +42,7 @@ def session(dj_conn, prefix):
 
 
 def test_a_canonical_says_what_lies_in_its_window_but_in_no_run(session):
-    from wl_preproc.nwb.gather import _outside_runs_notes
+    from wl_xpreproc.nwb.gather import _outside_runs_notes
 
     assert _outside_runs_notes(session, _SESSION, "canonical") == [
         "1 trial(s) and 1 block(s) start in montage 0's window but in no measured run, so the file leaves them "
@@ -50,7 +50,7 @@ def test_a_canonical_says_what_lies_in_its_window_but_in_no_run(session):
 
 
 def test_a_derivative_claims_only_its_runs_and_says_nothing(session):
-    from wl_preproc.nwb.gather import _outside_runs_notes
+    from wl_xpreproc.nwb.gather import _outside_runs_notes
 
     assert _outside_runs_notes(session, _SESSION, "derivative") == []
 
@@ -64,7 +64,7 @@ def hours_in(session):
     block and a trial 0.6 ms after it, which six significant digits would read
     as 18000.1, before the run (Plan B's final review, C1). A trial at 16000 s
     lies before the window."""
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc.schema import core, pipeline
 
     pipeline.subject.Subject.insert1({"subject": _HOURS_IN["subject"], "sex": "U",
                                       "subject_birth_date": datetime.date(2020, 1, 1), "subject_description": ""},
@@ -86,6 +86,6 @@ def test_hours_in_nothing_is_said_of_what_lies_in_a_run_or_before_the_window(hou
     """Read as stored, the block and trial are in their run; the trial before
     the window is another montage's to say. Neither makes a note (the
     leftovers' review)."""
-    from wl_preproc.nwb.gather import _outside_runs_notes
+    from wl_xpreproc.nwb.gather import _outside_runs_notes
 
     assert _outside_runs_notes(hours_in, _HOURS_IN, "canonical") == []

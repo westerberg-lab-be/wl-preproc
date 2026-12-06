@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 from wl_sync.session import SessionId
 
-from wl_preproc.contracts.manifest import SessionManifest
-from wl_preproc.contracts.paths import SYSTEMS, SessionLayout
-from wl_preproc.ingest.discover import SystemState, discover_topology, systems_with_data
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.contracts.manifest import SessionManifest
+from wl_xpreproc.contracts.paths import SYSTEMS, SessionLayout
+from wl_xpreproc.ingest.discover import SystemState, discover_topology, systems_with_data
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 @pytest.fixture

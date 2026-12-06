@@ -10,8 +10,8 @@ _MINUTE = datetime.timedelta(minutes=1)
 def put(key: dict, positions: list[dict], seq: int = 1, prefix: str = "t_", reopen: str | None = None) -> dict:
     """`responder.positions.put_positions` for the session `key`, sending `positions` at `seq`, with `reopen`'s
     reason when given one."""
-    from wl_preproc.contracts.protocol import PositionsRequest
-    from wl_preproc.responder.positions import put_positions
+    from wl_xpreproc.contracts.protocol import PositionsRequest
+    from wl_xpreproc.responder.positions import put_positions
 
     body = {"subject": key["subject"], "session_datetime": key["session_datetime"], "positions_seq": seq,
             "positions": positions}
@@ -32,8 +32,8 @@ def seed_montage(key: dict, montage: dict, probes: list[dict] = (), status: str 
     Call it after the session's last daemon pass and its last `PUT /positions` before `accept()`: until a request
     is accepted, a pass derives the session again and replaces whatever does not match its own result, this
     montage with it."""
-    from wl_preproc.responder.positions import stored_positions
-    from wl_preproc.schema import core
+    from wl_xpreproc.responder.positions import stored_positions
+    from wl_xpreproc.schema import core
 
     session = {"subject": key["subject"], "session_datetime": key["session_datetime"]}
     derivation = {**session, "positions_status": status,
@@ -60,8 +60,8 @@ def listed_seq(key: dict) -> int | None:
     listing names in `selection.positions_seq` (reopen-positions spec section 4.5); None with no derivation, or one
     derived with no positions. `key`'s `session_datetime` may be aware, or an ISO-8601 string, as a request carries
     it."""
-    from wl_preproc.ingest import landing
-    from wl_preproc.schema import core
+    from wl_xpreproc.ingest import landing
+    from wl_xpreproc.schema import core
 
     when = key["session_datetime"]
     if isinstance(when, str):
@@ -76,7 +76,7 @@ def seed_group(key: dict, group: dict) -> None:
     electrode_config_hash, probe_type and n_electrodes}) for the session `key` as the montage stage would list it:
     its `core.SharedGroup` row, a `Member` for each of `montage_ids` and a `SortableRun` for each of
     `sortable_runs`. Its montages are seeded first (`seed_montage`), whose derivation lists it."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     where = {"subject": key["subject"], "session_datetime": key["session_datetime"], "group_id": group["group_id"]}
     core.SharedGroup.insert1({**where, "probe_serial": group["serial"], "insertion_number": group["insertion_number"],
@@ -88,7 +88,7 @@ def seed_group(key: dict, group: dict) -> None:
 
 def before_t0(key: dict, minutes: int = 10) -> datetime.datetime:
     """The session's stored `ClockReference.reference_time`, floored to its minute, less `minutes` (naive UTC)."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     reference = (timebase.ClockReference & key).fetch1("reference_time")
     return reference.replace(second=0, microsecond=0) - minutes * _MINUTE
@@ -99,8 +99,8 @@ def land(tmp_path_factory, *, systems: tuple[str, ...], **update) -> dict:
     (`("syncbox",)` for a session without ephys). `update` edits the CI recipe, and may name the
     `session_datetime` to land at (else 09:00 on the `session_id`'s date). Returns the session key."""
     from tests.schema.test_eye_populate import _land
-    from wl_preproc.synth.recipe import CI_RECIPE, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import CI_RECIPE, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     when = update.pop("session_datetime", None)
     recipe = SessionRecipe.model_validate(
@@ -123,8 +123,8 @@ def job(key: dict, idempotency_key: str, montage_id: int, **selection):
     """wl.works' request naming `montage_id`, asserting every run, with no probes: a canonical, or with
     `run_numbers` a derivative. It names the seq the session lists now (`listed_seq`) unless `selection` names
     another."""
-    from wl_preproc.contracts.protocol import JobRequest, MetadataBundle
-    from wl_preproc.schema import core
+    from wl_xpreproc.contracts.protocol import JobRequest, MetadataBundle
+    from wl_xpreproc.schema import core
 
     runs = [{"run_number": row["run_number"], "start_s": row["run_start_time"], "end_s": row["run_stop_time"],
              "works_run_id": f"wr-{row['run_number']}"} for row in (core.Run & key).to_dicts(order_by="run_number")]
@@ -158,8 +158,8 @@ def fired_moved_probe(daemon, prefix: str, tmp_path_factory) -> dict:
     derivative on montage 2 over run 2; nothing is built. Returns `{"key", "serial", "other", "canonicals":
     {1: activation key, 2: activation key}, "derivative": activation key}`."""
     from tests.identities import new_animal, new_serial
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
 
     session = new_animal().session()
     serial, other = new_serial(), new_serial()

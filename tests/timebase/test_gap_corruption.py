@@ -12,7 +12,7 @@ justified if that case is real.
 
 from wl_sync.barcode import BIT_SLOT_US, FRAME_US, WRAPPER_US, decode_edges, encode
 
-from wl_preproc.timebase.extract import barcode_clear_of_gaps, extract_ohdpi
+from wl_xpreproc.timebase.extract import barcode_clear_of_gaps, extract_ohdpi
 
 FS_HZ = 500.0
 #: One 1 bit surrounded by zeros, in the middle of the data region. `encode`
@@ -33,7 +33,7 @@ def _render(value: int, pre_roll_frames: int) -> list[int]:
     enough to fail `decode_edges`'s own completeness check
     (`ordered[-1][0] < start + FRAME_US`) on every frame this would render,
     corrupted or not -- caught here because the CONTROL test below failed
-    the same way the corruption test did. `wl_preproc/synth/ohdpi.py
+    the same way the corruption test did. `wl_xpreproc/synth/ohdpi.py
     ::_digital_line` avoids exactly this already, by converting a running
     cursor to a frame index at each pulse boundary instead of rounding each
     pulse alone; this mirrors that, which is what this docstring's second
@@ -52,7 +52,7 @@ def _render(value: int, pre_roll_frames: int) -> list[int]:
 
 
 def _write(path, sync_bits, dropped: set[int]):
-    from wl_preproc.eye.ohdpi import SYNC_BIT_INDEX
+    from wl_xpreproc.eye.ohdpi import SYNC_BIT_INDEX
 
     rows = ["LeftFrameNumber LeftSeconds Int0 LeftCR1X LeftCR4X"]
     for index, bit in enumerate(sync_bits):
