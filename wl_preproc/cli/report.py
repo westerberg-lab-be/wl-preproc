@@ -1930,13 +1930,15 @@ def build_report(
         + ", ".join(row["blocking"])
         for row in unreclaimed
     ] or ["- none"]
-    lines += [""] + _auto_reclaim_lines(at, prefix=prefix)
     if unarchived_count:
         lines += [
             f"- _{unarchived_count} landed session(s) have never been archived and "
             "are not counted above -- nothing on scratch is checked into this list "
             "until `wlpp archive` runs on it._"
         ]
+    # Automatic reclamation's sections follow the blocked list and its note
+    # (design spec `2026-12-06-auto-reclaim-design.md` goal 5).
+    lines += [""] + _auto_reclaim_lines(at, prefix=prefix)
 
     # Design spec section 3.2: "somebody has to tell the rig it is safe" --
     # the rig holds its own copy until THIS line says the archive verified,
