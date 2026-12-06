@@ -1,6 +1,6 @@
 # Automatic reclamation: a session's scratch copy freed by the daemon once it is safe
 
-**Status:** for the requester's approval, 2026-12-06. A short design.
+**Status:** approved by the requester 2026-12-06; built natively. A short design.
 
 ## Intent
 
