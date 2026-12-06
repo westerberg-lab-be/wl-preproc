@@ -733,9 +733,13 @@ def _lab_files(session_dir, words=((0.0, 1), (0.5, 2)), *, synchronized=True, lo
 def _lab_session(tmp_path, **lab):
     import shutil
 
+    from wl_preproc.contracts.paths import SYSTEMS
+
+    # The rig's records alone: any other device's recording would hold the
+    # session at D until part 4c (amendment 100), and its clock's reason say so.
     session_dir = _session(tmp_path, runs=True)
-    shutil.rmtree(session_dir / "syncbox")
-    shutil.rmtree(session_dir / "spikeglx")
+    for system in SYSTEMS:
+        shutil.rmtree(session_dir / system, ignore_errors=True)
     _lab_files(session_dir, **lab)
     return session_dir
 
@@ -819,3 +823,19 @@ def test_lab_time_never_times_a_session_an_ni_recorded(tmp_path, unreadable):
     _lab_files(session_dir)
     with pytest.raises(NoClock, match="lab time does not time a session an NI recorded"):
         choose(session_dir, "pico")
+
+
+
+def test_a_device_lab_time_cannot_place_is_named_first_in_the_reason(tmp_path):
+    """Amendment 100: an eye tracker's recording beside the rig's log holds
+    the session at D, and the clock's reason opens by saying so."""
+    import shutil
+
+    from wl_preproc.timebase.clock import choose
+
+    session_dir = _session(tmp_path, runs=True)
+    shutil.rmtree(session_dir / "syncbox")
+    shutil.rmtree(session_dir / "spikeglx")
+    _lab_files(session_dir)
+    reason = choose(session_dir, "pico").reason
+    assert reason.startswith("tier D until part 4c places its devices (") and "lab time:" in reason
