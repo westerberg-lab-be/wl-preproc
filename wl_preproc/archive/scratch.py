@@ -158,7 +158,7 @@ def recorded_digests(key: dict, *, prefix: str = DEFAULT_PREFIX) -> dict[str, st
 
 
 def free_session(
-    session_dir: Path, key: dict, nas_root: Path, *, prefix: str = DEFAULT_PREFIX
+    session_dir: Path, key: dict, nas_root: Path, *, prefix: str = DEFAULT_PREFIX, freed_by: str = "person"
 ) -> int:
     """Delete the scratch copy of a reclaimable session whose archive is proven
     right now. Returns the bytes freed.
@@ -276,7 +276,7 @@ def free_session(
         # a rename that fails rolls the insert back.
         with dj.conn().transaction:
             archive.ScratchReclamation.insert1(
-                {**key, "reclaimed_at": now_utc(), "bytes_freed": bytes_freed}
+                {**key, "reclaimed_at": now_utc(), "bytes_freed": bytes_freed, "freed_by": freed_by}
             )
             os.rename(session_dir, staging / session_dir.name)
             moved = True

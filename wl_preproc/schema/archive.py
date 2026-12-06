@@ -88,6 +88,10 @@ class ScratchReclamation(dj.Manual):
     reclaimed_at : datetime
     ---
     bytes_freed  : bigint
+    # Who freed it: a person by `wlpp reclaim`, or the daemon with
+    # `--auto-reclaim` (design spec `2026-12-06-auto-reclaim-design.md`). The
+    # database is rebuilt, never migrated.
+    freed_by = 'person' : enum('person','daemon')
     """
 
 
