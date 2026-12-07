@@ -2,7 +2,8 @@
 
 - **Date:** 2026-12-07.
 - **Written at:** `c0edb0e` on `main` (the rename's pointer).
-- **Status:** brainstormed with the requester 2026-12-07 in the question menu. Not approved, not planned, not built.
+- **Status:** brainstormed with the requester 2026-12-07 in the question menu. **He approved it** (*"Approve as
+  written"*, 2026-12-07), the calls marked *(builder check)* named to him. Not planned, not built.
 - **Builder check:** a fresh subagent read it read-only on 2026-12-07. It raised seven questions and found four
   statements false. The four are corrected here. One question was the requester's (ruling 4). The other six are
   settled below as my calls, each marked *(builder check)*.
