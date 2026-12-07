@@ -21,7 +21,7 @@ schema = dj.Schema()
 class BehaviourJob(dj.Manual):
     definition = """
     # One run of wl-xeval asked for: by wl.works (one task of a file) or by
-    # this host (every task of a file). Spec sections 3 and 4.
+    # this host (every task of a file). Spec sections 3 and 4. Key: (job_id).
     job_id : int unsigned auto_increment
     ---
     -> request.Activation
@@ -39,6 +39,7 @@ class BehaviourJob(dj.Manual):
         definition = """
         # Every request the job answers: wl.works' keys, or this host's own
         # for 'auto'. A new key joins a job still in flight (spec 3.3).
+        # Key: (job_id, idempotency_key).
         -> master
         -> request.Request
         """
@@ -49,7 +50,7 @@ class BehaviourResult(dj.Manual):
     definition = """
     # One finished result, written once and never changed: one (file, task),
     # or a job's error before any task was read. `result_id` is the results
-    # log's cursor (spec section 7).
+    # log's cursor (spec section 7). Key: (result_id).
     result_id : int unsigned auto_increment
     ---
     -> BehaviourJob
@@ -67,6 +68,7 @@ class BehaviourResult(dj.Manual):
     class File(dj.Part):
         definition = """
         # One file of the frozen copy, by its path inside the result (spec 6).
+        # Key: (result_id, path).
         -> master
         path : varchar(512)
         ---
@@ -77,7 +79,7 @@ class BehaviourResult(dj.Manual):
     class Refused(dj.Part):
         definition = """
         # A file the copy refused whole: over its bound, a PNG without its
-        # signature, or a link (spec 6).
+        # signature, or a link (spec 6). Key: (result_id, path).
         -> master
         path : varchar(512)
         ---
