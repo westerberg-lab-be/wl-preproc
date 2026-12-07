@@ -15,17 +15,17 @@ import numpy as np
 import pytest
 from wl_sync.barcode import IDLE_MIN_US, decode_edges, edges_from_samples
 
-from wl_preproc.eye.ohdpi import SYNC_BIT_INDEX, SYNC_WORD_COLUMN, read_columns
-from wl_preproc.synth.ohdpi import (
+from wl_xpreproc.eye.ohdpi import SYNC_BIT_INDEX, SYNC_WORD_COLUMN, read_columns
+from wl_xpreproc.synth.ohdpi import (
     HEADER,
     OHDPI_FPS,
     OHDPI_PRE_ROLL_S,
     SAMPLE_DTYPE_DECIMALS,
     write_ohdpi,
 )
-from wl_preproc.synth.recipe import RECIPES
-from wl_preproc.synth.timeline import build_timeline
-from wl_preproc.timebase.extract import min_sample_rate_hz
+from wl_xpreproc.synth.recipe import RECIPES
+from wl_xpreproc.synth.timeline import build_timeline
+from wl_xpreproc.timebase.extract import min_sample_rate_hz
 
 
 def emit(tmp_path):
@@ -49,7 +49,7 @@ def test_ohdpi_emits_one_row_per_frame_with_a_digital_sample(tmp_path):
     dropped frame the file does not declare, and a non-monotonic `LeftSeconds`
     would make the frame number stop being a time. The count starts at
     308788, matching the reference recording's own camera counter -- not 0,
-    which is exactly what `wl_preproc/eye/ohdpi.py`'s reader depends on NOT
+    which is exactly what `wl_xpreproc/eye/ohdpi.py`'s reader depends on NOT
     assuming."""
     recipe, _, path = emit(tmp_path)
     cols = read_columns(path, ["LeftFrameNumber", "LeftSeconds", SYNC_WORD_COLUMN])
@@ -84,10 +84,10 @@ def test_ohdpi_has_its_own_tick_origin(tmp_path):
     """A fifth distinct origin (design spec section 10). It must also clear
     `IDLE_MIN_US`, or the first barcode silently fails to decode for want of a
     preceding idle — the trap this project has paid for twice."""
-    from wl_preproc.synth.peripherals import BCAM_PRE_ROLL_S
-    from wl_preproc.synth.rhs import RHS_PRE_ROLL_S
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
+    from wl_xpreproc.synth.peripherals import BCAM_PRE_ROLL_S
+    from wl_xpreproc.synth.rhs import RHS_PRE_ROLL_S
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
 
     origins = (
         SYNCBOX_PRE_ROLL_S,
@@ -151,7 +151,7 @@ def test_emission_is_deterministic(tmp_path):
 
 def test_the_fixture_is_readable_by_the_production_reader(tmp_path):
     """The generator and the reader must agree because both match OpenIris,
-    not because they share constants. `wl_preproc/eye/ohdpi.py` restates its
+    not because they share constants. `wl_xpreproc/eye/ohdpi.py` restates its
     own column names and is additionally pinned by a slice of a real
     recording, so this passing means the fixture matches the real format.
 
@@ -160,9 +160,9 @@ def test_the_fixture_is_readable_by_the_production_reader(tmp_path):
     assembled inside `synth/timeline.py`, and `generate_session` is the public
     entry point that both builds it and writes the files.
     """
-    from wl_preproc.eye.ohdpi import read_ohdpi
-    from wl_preproc.synth.ohdpi import FILENAME
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.eye.ohdpi import read_ohdpi
+    from wl_xpreproc.synth.ohdpi import FILENAME
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = RECIPES["eye"]
     generate_session(tmp_path, recipe)
@@ -177,8 +177,8 @@ def test_the_fixture_is_readable_by_the_production_reader(tmp_path):
 def test_it_emits_purkinje_and_pupil_columns(tmp_path):
     """Gaze needs P1 (CR1) and P4 (CR4). A fixture carrying only the sync line
     cannot exercise calibration at all."""
-    from wl_preproc.synth.ohdpi import FILENAME
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.ohdpi import FILENAME
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = RECIPES["eye"]
     generate_session(tmp_path, recipe)
@@ -198,8 +198,8 @@ def test_cr2_cr3_cr5_stay_zero_while_p1_and_p4_differ(tmp_path):
     and CR5 are zero in every one of `OpenIris-sample.txt`'s 200 rows. P1 must
     also differ from P4 -- a calibration has nothing to recover from the
     rotation term if the two Purkinje images never separate."""
-    from wl_preproc.synth.ohdpi import FILENAME
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.ohdpi import FILENAME
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = RECIPES["eye"]
     generate_session(tmp_path, recipe)
@@ -240,9 +240,9 @@ def test_the_two_eyes_purkinje_traces_are_not_identical(tmp_path):
     collapsed). So every axis of both CR1 and CR4 is pinned separately here,
     not just the combined trace.
     """
-    from wl_preproc.eye.ohdpi import read_columns
-    from wl_preproc.synth.ohdpi import FILENAME
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.eye.ohdpi import read_columns
+    from wl_xpreproc.synth.ohdpi import FILENAME
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = RECIPES["eye"]
     generate_session(tmp_path, recipe)
@@ -308,8 +308,8 @@ def test_fixational_drift_is_one_random_walk_shared_by_both_eyes(tmp_path):
     """With drift, the Purkinje vector differs from the still file by a
     random walk whose steps have the stated standard deviation, identical in
     both eyes (design spec `2026-09-27-bmd-design.md` section 5.1)."""
-    from wl_preproc.eye.gaze import purkinje_vector
-    from wl_preproc.synth.ohdpi import FIXATIONAL_DRIFT_PX_PER_SQRT_FRAME
+    from wl_xpreproc.eye.gaze import purkinje_vector
+    from wl_xpreproc.synth.ohdpi import FIXATIONAL_DRIFT_PX_PER_SQRT_FRAME
 
     still = _emit_with(tmp_path, "still")
     drifting = _emit_with(tmp_path, "drifting",

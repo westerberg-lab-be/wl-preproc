@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from wl_preproc.contracts.events import Escape, Marker, encode_payload
-from wl_preproc.events import assemble
+from wl_xpreproc.contracts.events import Escape, Marker, encode_payload
+from wl_xpreproc.events import assemble
 
 
 def _stream(pairs):
     """(time_s, word) pairs -> decoded events, through the frozen codec."""
-    from wl_preproc.contracts.events import decode_stream
+    from wl_xpreproc.contracts.events import decode_stream
 
     return decode_stream(pairs)
 
@@ -49,7 +49,7 @@ def test_a_block_start_payload_carries_its_task_type():
     """BLOCK_START's payload is (block_number, task_type_code), so a block is
     self-describing in the recording "even when the ELN is wrong or late" --
     contracts/events.py's own words."""
-    from wl_preproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.synth.recipe import SyntheticTask
 
     words = [(0.0, w) for w in encode_payload(
         Escape.BLOCK_START, [7, SyntheticTask.RF_MAP.value]

@@ -16,7 +16,7 @@ def test_each_row_is_timed_by_its_true_sample_index():
     """`core.Segment.end_s` is the time of sample `n_samples`, one past the
     last, so sample `k` is at `start_s + k * (end_s - start_s) / n_samples`;
     a dropped frame leaves a gap rather than shifting later rows."""
-    from wl_preproc.schema.eye import row_session_times
+    from wl_xpreproc.schema.eye import row_session_times
 
     times = row_session_times(_SEGMENT, _OFFSETS)
 
@@ -31,7 +31,7 @@ def test_session_time_to_row_is_the_exact_inverse():
     """Every row's own time maps back to that row. Before 2026-09-28
     `_session_time_to_row` placed `end_s` at sample `n_samples - 1`, off by up
     to one sample at the end of the file."""
-    from wl_preproc.schema.eye import _session_time_to_row, row_session_times
+    from wl_xpreproc.schema.eye import _session_time_to_row, row_session_times
 
     times = row_session_times(_SEGMENT, _OFFSETS)
     assert [_session_time_to_row(_SEGMENT, t, _OFFSETS) for t in times] == list(range(len(_OFFSETS)))

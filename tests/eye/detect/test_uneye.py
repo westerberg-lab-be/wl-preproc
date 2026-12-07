@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 from tests.eye.detect._uneye_traces import FS_HZ, all_usable, planted
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, NETWORKS, UneyeParams, detect_uneye
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, NETWORKS, UneyeParams, detect_uneye
 
 AMPLITUDES_DEG = (0.5, 2.0, 5.0, 10.0) * 6
 
@@ -57,7 +57,7 @@ class _Recording:
         return np.zeros(len(x)), np.zeros((2, len(x)))
 
     def install(self, monkeypatch):
-        from wl_preproc.eye.detect import uneye
+        from wl_xpreproc.eye.detect import uneye
 
         monkeypatch.setattr(uneye, "_network", lambda params, fs_hz: self)
         monkeypatch.setattr(uneye, "_predict_windowed", lambda network, x, y: network.predict(x, y))
@@ -66,7 +66,7 @@ class _Recording:
 
 def test_a_piece_under_25_samples_is_not_run_through_the_network(monkeypatch):
     """U'n'Eye refuses shorter input: its network pools by 5, twice."""
-    from wl_preproc.eye.detect import uneye
+    from wl_xpreproc.eye.detect import uneye
 
     network = _Recording().install(monkeypatch)
     gaze = np.zeros((400, 2))
@@ -79,7 +79,7 @@ def test_a_piece_under_25_samples_is_not_run_through_the_network(monkeypatch):
 
 def test_non_finite_gaze_is_withheld_where_the_mask_offers_it(monkeypatch):
     """For NSLR's reason: the shared mask passes NaN as usable."""
-    from wl_preproc.eye.detect import uneye
+    from wl_xpreproc.eye.detect import uneye
 
     network = _Recording().install(monkeypatch)
     gaze = np.zeros((600, 2))
@@ -127,7 +127,7 @@ def test_the_network_refuses_to_start_beside_numbas_openmp(monkeypatch):
     convolution would wait for ever."""
     import sys
 
-    from wl_preproc.eye.detect.uneye import _network
+    from wl_xpreproc.eye.detect.uneye import _network
 
     monkeypatch.setitem(sys.modules, "numba", _Numba("omp"))
     with pytest.raises(RuntimeError, match="OpenMP"):
@@ -159,7 +159,7 @@ try:
 except ValueError:
     print("no OpenMP")
     raise SystemExit
-from wl_preproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, _network
+from wl_xpreproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, _network
 try:
     _network(DEFAULT_UNEYE_PARAMS, 498.55)
     print("started")
@@ -181,7 +181,7 @@ def test_the_network_starts_beside_any_other_threading_layer(monkeypatch, layer)
     import os
     import sys
 
-    from wl_preproc.eye.detect.uneye import _network
+    from wl_xpreproc.eye.detect.uneye import _network
 
     numba = _Numba(layer)
     monkeypatch.setitem(sys.modules, "numba", numba)
@@ -204,7 +204,7 @@ def test_a_numba_kernel_compiled_after_uneye_stays_off_openmp():
     code = """
 import numba, numpy as np
 from tests.eye.detect._uneye_traces import FS_HZ, all_usable, planted
-from wl_preproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, detect_uneye
+from wl_xpreproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, detect_uneye
 
 gaze, onsets = planted((5.0,) * 4)
 runs = detect_uneye(gaze, np.zeros_like(gaze), all_usable(len(gaze)), FS_HZ, DEFAULT_UNEYE_PARAMS)
@@ -225,7 +225,7 @@ print(numba.threading_layer(), len(runs) == len(onsets))
 
 
 def test_only_a_copied_two_class_network_can_be_chosen():
-    from wl_preproc.eye.detect.uneye import _TRAINING
+    from wl_xpreproc.eye.detect.uneye import _TRAINING
 
     assert set(NETWORKS) == {path.name for path in _TRAINING.glob("weights_*")}
     assert DEFAULT_UNEYE_PARAMS.weights == "weights_dataset3"
@@ -234,7 +234,7 @@ def test_only_a_copied_two_class_network_can_be_chosen():
 
 
 def test_the_network_is_built_from_every_setting():
-    from wl_preproc.eye.detect.uneye import _network
+    from wl_xpreproc.eye.detect.uneye import _network
 
     network = _network(UneyeParams(weights="weights_1+2+3", min_saccade_duration_ms=30, min_saccade_gap_ms=7), FS_HZ)
     assert network.weights_name.endswith("/training/weights_1+2+3")

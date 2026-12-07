@@ -14,10 +14,10 @@ from tests.identities import new_animal
 def landed(dj_conn, prefix, tmp_path_factory):
     """Two `ci` sessions, one plain and one whose box rolled in place at 7.5 s,
     after one daemon pass; deleted after the module."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import RECIPES, SyncBoxRollSpec
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import RECIPES, SyncBoxRollSpec
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _land
 
@@ -37,7 +37,7 @@ def landed(dj_conn, prefix, tmp_path_factory):
 
 
 def test_a_roll_in_place_rejects_nothing_and_both_segments_keep_session_time(landed):
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     _plain, rolled, report = landed
     assert not (core.RejectedSegment & rolled).to_dicts()
@@ -47,7 +47,7 @@ def test_a_roll_in_place_rejects_nothing_and_both_segments_keep_session_time(lan
 
 
 def test_a_roll_in_place_places_every_code_and_tiers_the_session_as_without_it(landed):
-    from wl_preproc.schema import pipeline, timebase
+    from wl_xpreproc.schema import pipeline, timebase
 
     plain, rolled, _ = landed
     assert len(pipeline.trial.Trial & rolled) == len(pipeline.trial.Trial & plain) > 0

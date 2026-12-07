@@ -15,8 +15,8 @@ from wl_sync.log import SCHEMA_VERSION, BarcodeEmitted, CodeWord, Edge, Loss, Sy
 from wl_sync.pins import BARCODE_PIN, GPIO_MAP
 from wl_sync.segment import SegmentWriter
 
-from wl_preproc.timebase._syncbox_log import read_barcode_entries, read_syncbox_log
-from wl_preproc.timebase.extract import extract_syncbox
+from wl_xpreproc.timebase._syncbox_log import read_barcode_entries, read_syncbox_log
+from wl_xpreproc.timebase.extract import extract_syncbox
 
 PROCESS = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 WRITTEN_AT = datetime.datetime(2027, 3, 14, 9, tzinfo=datetime.UTC)

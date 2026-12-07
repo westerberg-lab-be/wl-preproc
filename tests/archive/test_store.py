@@ -3,11 +3,11 @@ import shutil
 import numpy as np
 import zarr
 
-from wl_preproc.archive.layout import bulk_streams
-from wl_preproc.archive.store import manifest_digest, write_store
-from wl_preproc.contracts.paths import DONE_MARKER_FILENAME
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.archive.layout import bulk_streams
+from wl_xpreproc.archive.store import manifest_digest, write_store
+from wl_xpreproc.contracts.paths import DONE_MARKER_FILENAME
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 def test_every_bulk_stream_becomes_an_array(tmp_path):
@@ -107,7 +107,7 @@ def test_writing_a_store_never_holds_a_whole_file(tmp_path, monkeypatch):
     reused buffer rather than a memory map so that it is bounded too."""
     import tracemalloc
 
-    from wl_preproc.archive import store
+    from wl_xpreproc.archive import store
 
     monkeypatch.setattr(store, "_CHUNK_SAMPLES", 4096)
     monkeypatch.setattr(store, "_VERBATIM_CHUNK_BYTES", 64 * 1024)
@@ -197,7 +197,7 @@ def test_a_very_wide_stream_gets_shorter_chunks():
     which is met above 512 channels; Neuropixels' 385 keep the full 2**20.
     Asserted against Blosc's own limit, not only the module's constant, so a
     wrong constant fails here."""
-    from wl_preproc.archive import store
+    from wl_xpreproc.archive import store
 
     blosc_limit = 2**31 - 1
     assert store._MAX_CHUNK_BYTES < blosc_limit
@@ -213,8 +213,8 @@ def test_a_streamed_store_rebuilds_every_file_byte_for_byte(tmp_path, monkeypatc
     final chunk -- and the chunk shapes are the ones asked for."""
     import blake3
 
-    from wl_preproc.archive import store
-    from wl_preproc.archive.verify import verify_against
+    from wl_xpreproc.archive import store
+    from wl_xpreproc.archive.verify import verify_against
 
     monkeypatch.setattr(store, "_CHUNK_SAMPLES", 4096)
     monkeypatch.setattr(store, "_VERBATIM_CHUNK_BYTES", 64 * 1024)
@@ -237,7 +237,7 @@ def test_a_streamed_store_rebuilds_every_file_byte_for_byte(tmp_path, monkeypatc
 def test_empty_files_and_empty_streams_are_stored(tmp_path):
     """Zero bytes is a real file: an empty verbatim file and a stream with no
     samples both round-trip to zero bytes."""
-    from wl_preproc.archive.verify import reconstruct
+    from wl_xpreproc.archive.verify import reconstruct
 
     session = tmp_path / "empty"
     system = session / "spikeglx"

@@ -31,7 +31,7 @@ def _control(kind="pause", **fields):
 def test_every_change_is_kept_as_written(tmp_path):
     """Its line as written, not as JSON would write it again; its values as
     JSON text; its actor as `core.AcceptedWarning` holds one."""
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     line = _change(was=[1, 2.5], now={"x": None, "y": "ten"}).replace('": ', '":')
     (change,) = read_rig_records(_record(tmp_path, changes=[line])).changes
@@ -46,7 +46,7 @@ def test_every_change_is_kept_as_written(tmp_path):
 def test_every_control_is_kept_with_its_own_fields_as_its_detail(tmp_path):
     """`detail` is what the row carries beyond a control's common fields: a
     manual reward's mL, a mark's frame and number."""
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     line = _control("reward", event_code=4134, ml=0.1, entry="reward_ml", where="paused before trial 3")
     (control,) = read_rig_records(_record(tmp_path, controls=[line])).controls
@@ -62,7 +62,7 @@ def test_a_row_that_strobed_nothing_says_so_and_one_written_before_the_field_doe
     """Amendment 2: `null` is a row whose act strobed nothing; a row without
     the key was written before wl-xcon carried it, and is unknown, never
     null. A value that is not a code says nothing either."""
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     lines = [_control("note", event_code=None),
              json.dumps({k: v for k, v in json.loads(_control()).items() if k != "event_code"}),
@@ -75,7 +75,7 @@ def test_a_row_that_strobed_nothing_says_so_and_one_written_before_the_field_doe
 def test_a_control_by_nobody_has_no_actor(tmp_path):
     """wl-xcon writes `by: null` for a control nobody sent: a mark, a
     scheduled stop firing."""
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     (control,) = read_rig_records(_record(tmp_path, controls=[_control("mark", by=None)])).controls
     assert (control.by_kind, control.by_name, control.by_account, control.by_issuer, control.by_token_id) == (
@@ -83,7 +83,7 @@ def test_a_control_by_nobody_has_no_actor(tmp_path):
 
 
 def test_an_unreadable_line_is_named_by_file_and_line_and_left_out(tmp_path):
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     records = read_rig_records(_record(
         tmp_path, changes=[_change(), "{not json", json.dumps({"was": 1}), "", _change(name="seed")],
@@ -101,7 +101,7 @@ def test_an_unreadable_line_is_named_by_file_and_line_and_left_out(tmp_path):
 def test_a_line_torn_by_a_killed_process_is_named_and_the_rows_before_it_kept(tmp_path):
     """The plan's Review Focus 3: a process killed while appending leaves
     half a last line and no newline."""
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     (tmp_path / "xcon").mkdir()
     (tmp_path / "xcon" / "parameter_changes.jsonl").write_text(
@@ -115,7 +115,7 @@ def test_a_value_that_is_not_what_its_field_holds_is_read_as_none(tmp_path):
     """As `events/rigsession.py` reads one: a number that is not finite, a
     count that is not a whole number, read as none rather than failing the
     session's event stage on every pass."""
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     records = read_rig_records(_record(
         tmp_path, changes=[_change(sequence="7", run="0")],
@@ -127,7 +127,7 @@ def test_a_value_that_is_not_what_its_field_holds_is_read_as_none(tmp_path):
 
 
 def test_a_session_without_either_file_has_no_records_and_no_problem(tmp_path):
-    from wl_preproc.events.rigrecords import RigRecords, read_rig_records
+    from wl_xpreproc.events.rigrecords import RigRecords, read_rig_records
 
     assert read_rig_records(_record(tmp_path)) == RigRecords(changes=(), controls=(), problems=())
 
@@ -138,7 +138,7 @@ def test_since_c3_a_change_line_names_its_kind_its_act_and_its_instant(tmp_path)
     is a person's value with no act id."""
     import json
 
-    from wl_preproc.events.rigrecords import ChangeFields, acts, change_fields, read_rig_records
+    from wl_xpreproc.events.rigrecords import ChangeFields, acts, change_fields, read_rig_records
 
     rows = [{"name": "contrast", "was": 0.5, "now": 0.4, "event_code": 4130},
             {"name": "contrast", "was": 0.4, "now": 0.5, "kind": "set", "change": 3, "at": 1773478800.5,
@@ -168,7 +168,7 @@ def test_a_clear_and_a_switch_keep_their_own_fields_as_the_rows_detail():
     empty object (the final review's I1)."""
     import json
 
-    from wl_preproc.events.rigrecords import change_fields
+    from wl_xpreproc.events.rigrecords import change_fields
 
     common = {"by": None, "at": 1773478801.0, "at_local": "2026-03-14T10:00:01+01:00", "trial_number": 7,
               "run": 0, "meaning": None, "offered": [], "odds": None, "event_code": None}
@@ -194,7 +194,7 @@ def test_an_appearance_in_a_change_is_kept_as_its_sorted_json_text(tmp_path):
     setting it refers to kept as its reference."""
     import json
 
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     disc = {"class": "Disc", "fields": {"size": 1.0, "color": {"class": "P", "fields": {"name": "lum"}}}}
     row = {"name": "target_appearance", "was": disc, "now": {**disc, "class": "Square"}, "event_code": 4130}
@@ -208,7 +208,7 @@ def test_an_appearance_in_a_change_is_kept_as_its_sorted_json_text(tmp_path):
 def test_a_change_field_it_cannot_read_is_none_and_said_once():
     import json
 
-    from wl_preproc.events.rigrecords import change_fields
+    from wl_xpreproc.events.rigrecords import change_fields
 
     fields, problems = change_fields([json.dumps({"name": "a", "change": "3", "meaning": {"step": "big"}})])
     assert (fields[0].change, fields[0].step, fields[0].kind) == (None, None, "set")
@@ -223,7 +223,7 @@ def test_a_kind_it_cannot_read_or_does_not_know_is_published_as_read_and_counted
     not counted, and said once (the rig record fields' final review, M2)."""
     import json
 
-    from wl_preproc.events.rigrecords import acts, change_fields
+    from wl_xpreproc.events.rigrecords import acts, change_fields
 
     rows = [{"name": "a"}, {"name": "b", "kind": 5, "change": 2}, {"name": "c", "kind": "ease", "change": 3},
             {"name": "d", "kind": "ease", "change": 4}]
@@ -245,7 +245,7 @@ def test_the_pop_out_searchs_suggestions_and_declines_are_known_and_counted_nowh
     keeps its own fields as its detail."""
     import json
 
-    from wl_preproc.events.rigrecords import acts, change_fields
+    from wl_xpreproc.events.rigrecords import acts, change_fields
 
     # As wl-xcon's `taskd.py` writes them (`_logged`, read at `389a0e7`): named
     # "block", was and now the stages, the suggestion by nobody.
@@ -271,7 +271,7 @@ def test_a_confirming_move_keeps_the_suggestion_it_answers(tmp_path):
     with the move's own fields, in the control's detail."""
     import json
 
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     row = {"kind": "next_block", "by": {"kind": "member", "name": "jw"}, "at": 1773478801.0, "at_local": "x",
            "trial_index": 4, "event_code": None, "run": 0, "block": "Alone", "to": "Fade-in", "dropped": None,
@@ -288,7 +288,7 @@ def test_a_change_that_widens_the_pool_keeps_the_suggestion_it_answers():
     names the one it remakes. Both stay in the row's detail."""
     import json
 
-    from wl_preproc.events.rigrecords import acts, change_fields
+    from wl_xpreproc.events.rigrecords import acts, change_fields
 
     rows = [{"name": "pool", "kind": "set", "change": 9, "was": ["a"], "now": ["a", "b"], "event_code": 4130,
              "sequence": 3, "suggestion": 4},
@@ -304,7 +304,7 @@ def test_a_change_that_widens_the_pool_keeps_the_suggestion_it_answers():
 def test_the_console_settings_kinds_are_known():
     """wl-xcon's `form`, `shaping` and `withdrawn` (its `record.KINDS` at `293a66e1`): a form is a person's act, a
     shaping row is not, a withdrawal changes nothing, and its stager is published by kind only (D2)."""
-    from wl_preproc.events.rigrecords import acts, change_fields
+    from wl_xpreproc.events.rigrecords import acts, change_fields
 
     common = {"at": 1773478801.0, "at_local": "2026-03-14T10:00:01+01:00", "run": 0, "by": MEMBER}
     staged_by = {"kind": "member", "name": "Ada Staged", "account": "ada@lab"}
@@ -329,7 +329,7 @@ def test_the_console_settings_kinds_are_known():
 
 
 def test_a_revert_of_the_switch_is_a_shaping_row_with_its_moment():
-    from wl_preproc.events.rigrecords import acts, change_fields
+    from wl_xpreproc.events.rigrecords import acts, change_fields
 
     fields, problems = change_fields([json.dumps({"change": 11, "kind": "shaping", "name": "shaping", "moment": 0,
                                                   "was": "full", "now": "on", "event_code": None})])
@@ -337,7 +337,7 @@ def test_a_revert_of_the_switch_is_a_shaping_row_with_its_moment():
 
 
 def test_a_staged_by_it_cannot_read_is_none_and_said_once():
-    from wl_preproc.events.rigrecords import change_fields
+    from wl_xpreproc.events.rigrecords import change_fields
 
     rows = [{"name": "a", "kind": "withdrawn", "staged_by": "Ada"}, {"name": "b", "kind": "withdrawn",
                                                                       "staged_by": "Ada"}]
@@ -348,8 +348,8 @@ def test_a_staged_by_it_cannot_read_is_none_and_said_once():
 
 
 def test_a_form_is_counted_as_an_act_wherever_the_count_is_described():
-    from wl_preproc.contracts.nwb_description import TrainingRecords
-    from wl_preproc.contracts.protocol import ListedTrainingRecords
+    from wl_xpreproc.contracts.nwb_description import TrainingRecords
+    from wl_xpreproc.contracts.protocol import ListedTrainingRecords
 
     assert "a form" in TrainingRecords.__doc__ and "a form" in ListedTrainingRecords.__doc__
 
@@ -361,7 +361,7 @@ def test_an_unknown_kinds_actor_field_is_published_by_kind_only_in_a_change():
     """The no-names rule does not wait for each actor-bearing field to be named: any mapping value carrying a
     `name` or an `account`, in any kind's detail and at any depth, is reduced to `{"kind": ...}` (the final
     review's I2)."""
-    from wl_preproc.events.rigrecords import change_fields
+    from wl_xpreproc.events.rigrecords import change_fields
 
     rows = [{"name": "a", "kind": "mystery", "by2": _STAGED, "keep": {"x": 1}},
             {"name": "b", "kind": "form", "nested": {"deeper": [{"who": {"name": "Ada Staged"}}, _STAGED]}},
@@ -374,7 +374,7 @@ def test_an_unknown_kinds_actor_field_is_published_by_kind_only_in_a_change():
 
 
 def test_an_unknown_kinds_actor_field_is_published_by_kind_only_in_a_control(tmp_path):
-    from wl_preproc.events.rigrecords import read_rig_records
+    from wl_xpreproc.events.rigrecords import read_rig_records
 
     line = _control("mystery", by2=_STAGED, where={"who": [_STAGED]}, ml=0.1)
     (control,) = read_rig_records(_record(tmp_path, controls=[line])).controls
@@ -390,7 +390,7 @@ def test_a_kind_that_is_null_or_empty_is_said_once():
     one note says how many, beside the unknown-kind one."""
     import json
 
-    from wl_preproc.events.rigrecords import change_fields
+    from wl_xpreproc.events.rigrecords import change_fields
 
     rows = [{"name": "a", "kind": None, "change": 1}, {"name": "b", "kind": "", "change": 2},
             {"name": "c", "kind": "set", "change": 3}]

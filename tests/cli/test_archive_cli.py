@@ -1,4 +1,4 @@
-"""wlpp archive, reclaim, hold, tape-manifest -- and report.py's two new
+"""wlxpp archive, reclaim, hold, tape-manifest -- and report.py's two new
 sections, which read the same rows for a different purpose (design spec
 section 3.2).
 
@@ -33,10 +33,10 @@ from unittest.mock import patch
 
 import pytest
 
-from wl_preproc.archive.verify import _expected_digests
-from wl_preproc.cli.main import main
-from wl_preproc.cli.report import build_report
-from wl_preproc.contracts.paths import DONE_MARKER_FILENAME
+from wl_xpreproc.archive.verify import _expected_digests
+from wl_xpreproc.cli.main import main
+from wl_xpreproc.cli.report import build_report
+from wl_xpreproc.contracts.paths import DONE_MARKER_FILENAME
 
 
 def test_every_new_command_is_reachable(capsys):
@@ -80,8 +80,8 @@ def _digest_of_published_content(store_dir):
     """
     import blake3 as _blake3
 
-    from wl_preproc.archive.stage import SENTINEL_NAME
-    from wl_preproc.contracts.done import blake3_file
+    from wl_xpreproc.archive.stage import SENTINEL_NAME
+    from wl_xpreproc.contracts.done import blake3_file
 
     digest = _blake3.blake3()
     for path in sorted(
@@ -118,15 +118,15 @@ def _nas(parent):
     says it is mounted (`archive/stage.py::SHARE_MARKER`)."""
     nas_root = parent / "nas"
     nas_root.mkdir(exist_ok=True)
-    (nas_root / ".wlpp-archive-share").touch()
+    (nas_root / ".wlxpp-archive-share").touch()
     return nas_root
 
 
-# -- wlpp archive --------------------------------------------------------
+# -- wlxpp archive --------------------------------------------------------
 
 
 def test_archive_writes_the_artifact_row_with_a_nas_relative_path(landed, prefix):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("arcw1")
     nas_root = _nas(session_dir.parent.parent)
@@ -190,7 +190,7 @@ def test_archive_writes_the_artifact_row_with_a_nas_relative_path(landed, prefix
 
 
 def test_archive_prints_verified_and_writes_one_verification_row_per_file(landed, prefix, capsys):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("arcw2")
     nas_root = _nas(session_dir.parent.parent)
@@ -225,7 +225,7 @@ def test_archive_prints_verified_and_writes_one_verification_row_per_file(landed
 
 
 def test_archive_writes_no_rows_when_verification_fails(landed, prefix, capsys):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("arcw3")
     nas_root = _nas(session_dir.parent.parent)
@@ -270,7 +270,7 @@ def test_archiving_the_same_session_twice_succeeds_and_the_digest_matches_the_na
     artifact to the NAS by the time the crash happened, leaving the
     database recording the first run's digest for bytes that no longer
     existed."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("arcrr1")
     nas_root = _nas(session_dir.parent.parent)
@@ -314,7 +314,7 @@ def test_a_failed_rearchive_invalidates_the_prior_good_row(landed, prefix):
     `tape-manifest` and the report's rig-may-clear section this session's
     archive is still verified, when what is actually on the NAS no longer
     is."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("arcrr2")
     nas_root = _nas(session_dir.parent.parent)
@@ -356,7 +356,7 @@ def test_a_raising_publish_leaves_no_stale_row_and_drops_off_rig_may_clear(lande
     a PRIOR good row survived describing bytes that might no longer exist.
     `_verified_archives` (`cli/report.py`) reads only that row, never the
     filesystem, so the stale row kept telling "Sessions whose rig may clear
-    its copy" and `wlpp tape-manifest` this session's archive was still
+    its copy" and `wlxpp tape-manifest` this session's archive was still
     verified -- design spec section 3.2's own channel for telling a rig it
     is safe to delete its only other copy of an irreplaceable recording,
     asserting something the pipeline never actually confirmed.
@@ -371,7 +371,7 @@ def test_a_raising_publish_leaves_no_stale_row_and_drops_off_rig_may_clear(lande
     DB and the disk have to agree before anything tells a human to delete
     data.
     """
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("rawpub1")
     nas_root = _nas(session_dir.parent.parent)
@@ -394,7 +394,7 @@ def test_a_raising_publish_leaves_no_stale_row_and_drops_off_rig_may_clear(lande
     assert len(archive.ArchiveArtifact & key) == 1
 
     # Re-archive, but the NAS-side confirm raises mid-publish -- patched
-    # where `archive_session` actually looks it up (`wl_preproc.archive.
+    # where `archive_session` actually looks it up (`wl_xpreproc.archive.
     # stage.manifest_digest`, imported there from `archive.store`), NOT
     # `archive.store.manifest_digest` itself: `write_store`'s OWN internal
     # call to it (computing `StoreResult.manifest_digest` from the LOCAL
@@ -404,7 +404,7 @@ def test_a_raising_publish_leaves_no_stale_row_and_drops_off_rig_may_clear(lande
     # `cli/main.py`'s `archive` dispatch has no `try` around `archive_
     # session` (named explicitly in the finding), so this propagates.
     with patch(
-        "wl_preproc.archive.stage.manifest_digest",
+        "wl_xpreproc.archive.stage.manifest_digest",
         side_effect=OSError("simulated NAS fault"),
     ):
         with pytest.raises(OSError):
@@ -432,7 +432,7 @@ def test_two_subjects_sharing_a_session_id_do_not_collide_on_the_nas(landed, pre
     rows recorded that same path. CI_RECIPE's own `session_id` is fixed, so
     the `landed` fixture already gives every subject the identical id --
     this test needs no special setup beyond landing two."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir_a, key_a = landed("subA")
     session_dir_b, key_b = landed("subB")
@@ -469,11 +469,11 @@ def test_two_subjects_sharing_a_session_id_do_not_collide_on_the_nas(landed, pre
     assert _digest_of_published_content(published_b) == row_b["manifest_digest"]
 
 
-# -- wlpp reclaim ---------------------------------------------------------
+# -- wlxpp reclaim ---------------------------------------------------------
 
 
 def test_reclaim_defaults_to_a_dry_run_and_frees_nothing(landed, prefix):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("rclmc1")
 
@@ -559,11 +559,11 @@ def test_reclaim_preview_marks_a_forced_judgement_failure_overridden(landed, pre
     assert "\nreclaimable --" in out
 
 
-# -- wlpp hold --------------------------------------------------------------
+# -- wlxpp hold --------------------------------------------------------------
 
 
 def test_hold_inserts_a_reclamation_hold_row(landed, prefix):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("hld1")
 
@@ -596,7 +596,7 @@ def test_hold_records_a_force_verdict_too(landed, prefix):
     (`schema/archive.py`: "a human blocking OR FORCING reclamation") -- a
     CLI that only ever wrote 'hold' regardless of --verdict would still pass
     the test above."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("hld2")
 
@@ -622,18 +622,18 @@ def test_hold_records_a_force_verdict_too(landed, prefix):
     assert rows[0]["verdict"] == "force"
 
 
-# -- wlpp tape-manifest -----------------------------------------------------
+# -- wlxpp tape-manifest -----------------------------------------------------
 
 
 def _archive_and_verify_directly(key, *, n_files: int):
     """An `ArchiveArtifact` row plus `n_files` verified `ArchiveVerification`
-    children, inserted straight into the tables rather than through `wlpp
+    children, inserted straight into the tables rather than through `wlxpp
     archive` -- so `n_files=0` can construct the "artifact exists, nothing
     verified yet" state the real CLI never produces on its own (it only ever
     writes both together), which is exactly the trap Controller ruling D
     names: "A session with no verification rows is not staged." Mirrors
     `tests/archive/test_reclaim.py`'s own `_archive_and_verify` helper."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     archive.ArchiveArtifact.insert1(
         {
@@ -675,7 +675,7 @@ def test_a_db_row_with_no_sentinel_on_disk_is_not_verified(landed, prefix):
     invalidation has no reason to have touched it. What excludes it now is
     specifically that nothing ever wrote `SENTINEL_NAME` under its
     `archive_path` on the (real, if empty) NAS root."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("nosent1")
     nas_root = _nas(session_dir.parent.parent)
@@ -739,7 +739,7 @@ def test_tape_manifest_lists_a_verified_session_and_excludes_an_unverified_one(l
     # An artifact row with NO verification children -- "artifact exists,
     # nothing verified yet" -- which must never read as staged.
     _archive_and_verify_directly(unverified_key, n_files=0)
-    # Cleared here, not left to accumulate: `wlpp archive` above ALSO prints
+    # Cleared here, not left to accumulate: `wlxpp archive` above ALSO prints
     # "archived: tpm1 @ ..." to stdout, which itself contains `verified_key
     # ["subject"]` -- found in review (Task 10 whole-branch pass) while
     # threading `--nas-root` through this test: `capsys.readouterr()` was
@@ -752,7 +752,7 @@ def test_tape_manifest_lists_a_verified_session_and_excludes_an_unverified_one(l
     # `--nas-root` is what makes `_verified_archives`' sentinel check
     # (Task 10 whole-branch review, BLOCKING fix 2) actually confirm this
     # session rather than fail closed with "not checked" -- the real
-    # sentinel `wlpp archive` wrote above lives under this exact root.
+    # sentinel `wlxpp archive` wrote above lives under this exact root.
     code = main(["tape-manifest", "--nas-root", str(nas_root), "--prefix", prefix])
     out = capsys.readouterr().out
 
@@ -773,7 +773,7 @@ def _timing(key, prefix, *, tier: str):
     `tests/archive/test_reclaim.py`'s own `_timing` helper -- see its docstring
     for why a direct insert into a `dj.Computed` table is an established
     pattern in this codebase, not a novelty."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     timebase.activate(prefix=prefix)
     # The real clock-fit stage, not a planted row: these sessions persist in
@@ -808,7 +808,7 @@ def test_report_counts_a_landed_but_never_archived_session_separately(landed, pr
     one -- `build_report`'s own module docstring states the principle one
     level up: "a missing section and an empty one must never render
     identically". Nothing archives automatically in this build (Task 10,
-    not this one), so a session landed via `landed()` alone -- no `wlpp
+    not this one), so a session landed via `landed()` alone -- no `wlxpp
     archive` call -- is exactly this state, and the section must say so
     rather than silently reading "0"."""
     session_dir, key = landed("rptnv1")
@@ -955,10 +955,10 @@ def test_report_names_the_missing_nwb_for_an_unforced_session(landed, prefix):
 
 @pytest.mark.parametrize("state", ["empty mount point", "no mount point"])
 def test_archive_refuses_a_share_that_is_not_mounted(landed, prefix, capsys, state):
-    """An unmounted share: `wlpp archive` refuses before touching the NAS or
+    """An unmounted share: `wlxpp archive` refuses before touching the NAS or
     the database, so the prior archive row, describing bytes on the real
     share, survives, and nothing is written onto this host's own disk."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed(f"arcu{'e' if state == 'empty mount point' else 'm'}")
     real = _nas(session_dir.parent.parent)
@@ -971,6 +971,6 @@ def test_archive_refuses_a_share_that_is_not_mounted(landed, prefix, capsys, sta
     code = main(["archive", "--session", str(session_dir), "--nas-root", str(unmounted), "--host", "vault",
                  "--share", "cold", "--prefix", prefix])
     assert code == 2
-    assert ".wlpp-archive-share" in capsys.readouterr().out
+    assert ".wlxpp-archive-share" in capsys.readouterr().out
     assert (archive.ArchiveArtifact & key).to_dicts() == before
     assert not unmounted.exists() or list(unmounted.iterdir()) == []

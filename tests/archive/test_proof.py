@@ -5,12 +5,12 @@ arguments."""
 
 from unittest import mock
 
-from wl_preproc.archive.proof import prove_artifact
-from wl_preproc.archive.stage import SENTINEL_NAME
-from wl_preproc.archive.store import manifest_digest, write_store
-from wl_preproc.archive.verify import _expected_digests
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.archive.proof import prove_artifact
+from wl_xpreproc.archive.stage import SENTINEL_NAME
+from wl_xpreproc.archive.store import manifest_digest, write_store
+from wl_xpreproc.archive.verify import _expected_digests
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 def _published(tmp_path):
@@ -134,7 +134,7 @@ def test_an_unreadable_artifact_is_refused_not_raised(tmp_path):
     """Pins the OSError guard on manifest_digest() call."""
     _session, artifact, digest = _published(tmp_path)
 
-    with mock.patch("wl_preproc.archive.proof.manifest_digest", side_effect=PermissionError(13, "Permission denied")):
+    with mock.patch("wl_xpreproc.archive.proof.manifest_digest", side_effect=PermissionError(13, "Permission denied")):
         proof = prove_artifact(artifact, digest, None)
 
     assert not proof.passed

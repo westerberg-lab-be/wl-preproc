@@ -42,12 +42,12 @@ wobble to find is the fixture, not the detector, and would look identical to
 the velocity-estimator failure spec section 9 item 1 predicts. The rate
 check below runs only against the real reference recording.
 
-**Gated on `WLPP_OHDPI_REFERENCE`**, following `test_otero_millan_
+**Gated on `WLXPP_OHDPI_REFERENCE`**, following `test_otero_millan_
 validation.py`'s own idiom exactly -- see `_skip_reason()`. Never commit
 that file.
 
 **This file lives in `tests/eye/`, so it imports nothing from
-`wl_preproc.schema`** -- same constraint `test_otero_millan_validation.py`
+`wl_xpreproc.schema`** -- same constraint `test_otero_millan_validation.py`
 records, for the same reason (the 3.13 cross-check runs `tests/eye` and
 `tests/contracts` with `--noconftest`, in a venv with no DataJoint). The
 conjunction trace is therefore not measured here: every check below reads
@@ -86,8 +86,8 @@ import numpy as np
 import pytest
 
 from tests.eye.detect._offered import offered
-from wl_preproc.eye.detect.labels import Label, kind_of
-from wl_preproc.eye.detect.nystrom_holmqvist import (
+from wl_xpreproc.eye.detect.labels import Label, kind_of
+from wl_xpreproc.eye.detect.nystrom_holmqvist import (
     DEFAULT_NH_PARAMS,
     detect_nystrom_holmqvist,
 )
@@ -132,7 +132,7 @@ NULL_KIND_DISAGREEMENT_FLOOR = 0.25
 #: `round(10 * 498.55 / 1000)` = 5 at the reference recording's rate
 #: (`schema/detect.py::_min_duration_samples`, the requester's decision of
 #: 2026-09-28). Restated as a literal here because this file imports nothing
-#: from `wl_preproc.schema`.
+#: from `wl_xpreproc.schema`.
 #:
 #: *Until 2026-09-28 it was 1: the floor read only Engbert-Kliegl's
 #: `min_duration_samples`, and Nystrom-Holmqvist's conjunction admitted a
@@ -159,7 +159,7 @@ _SCALE_P99_AT_DEG = 15.0
 
 def _skip_reason() -> str:
     return (
-        "WLPP_OHDPI_REFERENCE is not set. Point it at a real OpenIrisDPI "
+        "WLXPP_OHDPI_REFERENCE is not set. Point it at a real OpenIrisDPI "
         "recording's raw .txt file to run these tests -- the reference "
         "recording this repository's design spec measures against is "
         "OpenIris-2024Jul31-114628.txt (633 MB, 1,177,799 rows, ~39.4 "
@@ -291,7 +291,7 @@ def test_the_null_fails_the_glissade_rate_check():
 
 #: The conjunction's own kind mapping, imported rather than restated: it moved
 #: out of `schema/detect.py` into `eye/detect/labels.py` on 2026-09-26, so this
-#: file -- which imports nothing from `wl_preproc.schema`, because the 3.13
+#: file -- which imports nothing from `wl_xpreproc.schema`, because the 3.13
 #: cross-check runs `tests/eye` with no DataJoint -- can use the one definition
 #: the conjunction uses. It used to carry its own copy, with nothing able to
 #: catch the two drifting apart. One consequence: an unmapped label now raises
@@ -412,7 +412,7 @@ def _kind_agreement(own, other, floor: int) -> _Agreement:
     `getattr(..., 1)`, and that field belongs to `EngbertKlieglParams`;
     `NystromHolmqvistParams` states its durations in milliseconds and has
     none. Passed in rather than computed here, so this file keeps importing
-    nothing from `wl_preproc.schema` (module docstring).
+    nothing from `wl_xpreproc.schema` (module docstring).
 
     **KIND, not label.** `saccade` and `microsaccade` are one kind to the
     conjunction (`labels.py::KIND_OF`), so a left `saccade` over a right `microsaccade`
@@ -1321,7 +1321,7 @@ def _open_mask(n=40):
 def test_an_unmatched_saccade_over_the_other_eyes_withheld_data_is_missing_data():
     """First, and ahead of everything else: with the other eye withheld, the
     conjunction could not have held the event whatever that eye did."""
-    from wl_preproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.labels import Run
 
     run = Run(10, 16, Label.SACCADE)
     mask = _open_mask()
@@ -1331,7 +1331,7 @@ def test_an_unmatched_saccade_over_the_other_eyes_withheld_data_is_missing_data(
 
 
 def test_an_unmatched_saccade_with_the_other_eyes_saccade_just_outside_it_is_a_near_miss():
-    from wl_preproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.labels import Run
 
     run = Run(10, 16, Label.SACCADE)
     near = [Run(16 + _NEAR_MISS_SAMPLES - 1, 30, Label.SACCADE)]
@@ -1344,7 +1344,7 @@ def test_an_unmatched_saccade_with_the_other_eyes_saccade_just_outside_it_is_a_n
 
 @pytest.mark.parametrize("other_size, why", [(0.6, "missed"), (0.5, "missed"), (0.4, "still")])
 def test_the_other_eye_moved_too_at_half_the_own_eyes_displacement_or_more(other_size, why):
-    from wl_preproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.labels import Run
 
     run = Run(10, 16, Label.SACCADE)
     got = _why_unmatched(run, _eye(step=(10, 16, 1.0)), _eye(step=(10, 16, other_size)), _open_mask(), [])
@@ -1352,7 +1352,7 @@ def test_the_other_eye_moved_too_at_half_the_own_eyes_displacement_or_more(other
 
 
 def test_an_own_saccade_with_no_displacement_is_still_not_an_error():
-    from wl_preproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.labels import Run
 
     assert _why_unmatched(Run(10, 16, Label.SACCADE), _eye(), _eye(step=(10, 16, 1.0)), _open_mask(), []) == _STILL
 
@@ -1471,7 +1471,7 @@ def test_the_null_fails_the_kind_agreement_check():
 
 # --------------------------------------------------------------------------
 # Steps 3-5: against the reference recording. Every test below is gated on
-# `WLPP_OHDPI_REFERENCE` and depends on the null above having already passed.
+# `WLXPP_OHDPI_REFERENCE` and depends on the null above having already passed.
 # --------------------------------------------------------------------------
 
 
@@ -1479,7 +1479,7 @@ def _scaled_affine_map(scale: float):
     """`degrees = scale * raw_px` on both axes, no cross terms, no offset --
     restated from `test_otero_millan_validation.py`, not imported, per that
     file's own stated reason."""
-    from wl_preproc.eye.calibration import CalibrationMap, CalibrationModel
+    from wl_xpreproc.eye.calibration import CalibrationMap, CalibrationModel
 
     return CalibrationMap(model=CalibrationModel.AFFINE, x=(0.0, scale, 0.0), y=(0.0, 0.0, scale))
 
@@ -1490,9 +1490,9 @@ def _gaze_velocity_mask(raw_xy, loss, fs_hz, frame_gaps, scale):
     since 2026-09-28, with tracker glitches repaired as the pipeline repairs
     them (`eye/detect/glitch.py`), so the checks below measure the gaze
     the pipeline stores detections from."""
-    from wl_preproc.eye.calibration import apply_map
-    from wl_preproc.eye.detect.glitch import repair_glitches
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.eye.calibration import apply_map
+    from wl_xpreproc.eye.detect.glitch import repair_glitches
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
 
     gaze, repaired = repair_glitches(
         apply_map(_scaled_affine_map(scale), raw_xy), fs_hz,
@@ -1552,12 +1552,12 @@ def reference():
     `nystrom_holmqvist` instead, since this file's checks are about
     glissades, which only this detector emits.
     """
-    sample = os.environ.get("WLPP_OHDPI_REFERENCE")
+    sample = os.environ.get("WLXPP_OHDPI_REFERENCE")
     if not sample:
         pytest.skip(_skip_reason())
 
-    from wl_preproc.eye.gaze import purkinje_vector
-    from wl_preproc.eye.ohdpi import read_ohdpi, read_tracker_loss
+    from wl_xpreproc.eye.gaze import purkinje_vector
+    from wl_xpreproc.eye.ohdpi import read_ohdpi, read_tracker_loss
 
     started = time.monotonic()
     recording = read_ohdpi(sample)
@@ -1583,7 +1583,7 @@ def reference():
         # (`registry.py::_within_usable`). Until then this called
         # `detect_nystrom_holmqvist` directly, whose saccade edges walked
         # into blinks on this recording.
-        from wl_preproc.eye.detect.registry import DETECTORS
+        from wl_xpreproc.eye.detect.registry import DETECTORS
 
         runs = DETECTORS["nystrom_holmqvist"].detect(gaze, v, mask, recording.fs_hz, DEFAULT_NH_PARAMS)
         return _Trace(eye_name, runs, recording.fs_hz, gaze=gaze, mask=mask)
@@ -1600,7 +1600,7 @@ def reference():
 
 
 @pytest.mark.skipif(
-    not os.environ.get("WLPP_OHDPI_REFERENCE"),
+    not os.environ.get("WLXPP_OHDPI_REFERENCE"),
     reason="needs the real reference recording",
 )
 def test_the_glissade_rate_is_in_the_papers_band(reference, capsys):
@@ -1658,7 +1658,7 @@ def test_the_glissade_rate_is_in_the_papers_band(reference, capsys):
 
 
 @pytest.mark.skipif(
-    not os.environ.get("WLPP_OHDPI_REFERENCE"),
+    not os.environ.get("WLXPP_OHDPI_REFERENCE"),
     reason="needs the real reference recording",
 )
 def test_the_glissade_duration_is_in_the_low_tens_of_milliseconds(reference, capsys):
@@ -1711,7 +1711,7 @@ def test_the_glissade_duration_is_in_the_low_tens_of_milliseconds(reference, cap
 
 
 @pytest.mark.skipif(
-    not os.environ.get("WLPP_OHDPI_REFERENCE"),
+    not os.environ.get("WLXPP_OHDPI_REFERENCE"),
     reason="needs the real reference recording",
 )
 def test_how_far_apart_the_two_eyes_place_a_saccades_offset(reference, capsys):
@@ -1867,7 +1867,7 @@ def _remodnav_saccade_count(remodnav_module, raw_xy: np.ndarray, fs_hz: float, p
 
 
 @pytest.mark.skipif(
-    not os.environ.get("WLPP_OHDPI_REFERENCE"),
+    not os.environ.get("WLXPP_OHDPI_REFERENCE"),
     reason="needs the real reference recording",
 )
 def test_the_two_eyes_agree_on_kind_far_better_than_chance(reference, capsys):
@@ -2030,7 +2030,7 @@ def test_the_two_eyes_agree_on_kind_far_better_than_chance(reference, capsys):
 
 
 @pytest.mark.skipif(
-    not os.environ.get("WLPP_OHDPI_REFERENCE"),
+    not os.environ.get("WLXPP_OHDPI_REFERENCE"),
     reason="needs the real reference recording",
 )
 def test_remodnav_finds_a_comparable_number_of_saccades(reference, capsys):
@@ -2084,7 +2084,7 @@ def test_remodnav_finds_a_comparable_number_of_saccades(reference, capsys):
 
 
 @pytest.mark.skipif(
-    not os.environ.get("WLPP_OHDPI_REFERENCE"),
+    not os.environ.get("WLXPP_OHDPI_REFERENCE"),
     reason="needs the real reference recording",
 )
 def test_why_one_eye_alone_detects_a_saccade(reference, capsys):
@@ -2150,7 +2150,7 @@ def test_why_one_eye_alone_detects_a_saccade(reference, capsys):
 
 
 @pytest.mark.skipif(
-    not os.environ.get("WLPP_OHDPI_REFERENCE"),
+    not os.environ.get("WLXPP_OHDPI_REFERENCE"),
     reason="needs the real reference recording",
 )
 def test_the_both_eyes_fallback_on_the_reference_recording(reference, capsys):
@@ -2195,7 +2195,7 @@ def test_the_both_eyes_fallback_on_the_reference_recording(reference, capsys):
     *Before that fix only events the other eye had not matched were kept:
     542 and 186, with `both` on 93.84%, `left` 2.36% and `right` 1.59%;
     true when written.*"""
-    from wl_preproc.schema.detect import _conjunction_fallback
+    from wl_xpreproc.schema.detect import _conjunction_fallback
 
     left, right = reference["traces"]
     kept, source = _conjunction_fallback(left.runs, right.runs, left.mask, right.mask)

@@ -12,7 +12,7 @@ function (here `load_andersson`) -- the `.mat` layout (`ETdata`'s
 `github.com/richardandersson/EyeMovementDetectorEvaluation` is vendored
 here; this module only knows the on-disk layout of a local clone.
 
-Imports nothing from `wl_preproc.schema` (this file lives in `tests/eye/`).
+Imports nothing from `wl_xpreproc.schema` (this file lives in `tests/eye/`).
 """
 
 from __future__ import annotations

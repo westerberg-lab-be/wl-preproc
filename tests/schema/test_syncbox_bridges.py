@@ -17,8 +17,8 @@ from tests.identities import new_animal
 def _six_runs():
     """Six runs of one 3 s trial each, over an 18 s montage: Task 5's task-PC
     recipe (`tests/timebase/test_bridge_sessions.py::_task_pc_session`)."""
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.synth.recipe import BlockSpec, MontageSpec
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.synth.recipe import BlockSpec, MontageSpec
 
     return {"blocks": tuple(BlockSpec(task_type=SyntheticTask.RF_MAP, n_trials=1, trial_duration_s=3.0)
                             for _ in range(6)),
@@ -50,10 +50,10 @@ def bridged(dj_conn, prefix, tmp_path_factory):
     - `intan_fill`: the box, SpikeGLX and Intan, in runs, down at 8.5 s for
       1.2 s: the NI fills the downtime, and Intan strobes through it.
     - `plain`: no restart."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import RECIPES, RestartSpec, SyncBoxRestartSpec
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import RECIPES, RestartSpec, SyncBoxRestartSpec
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _land
 
@@ -96,13 +96,13 @@ def _overlapped_runs(truth, start_s: float, stop_s: float) -> list[int]:
 
 
 def _bridges(key) -> list[dict]:
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     return (timebase.TimingProvenance.Bridge & key).to_dicts(order_by="box_clock")
 
 
 def test_each_case_earns_its_tier(bridged):
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     keys, _, _, report = bridged
     assert {name: (timebase.TimingProvenance & key).fetch1("tier") for name, key in keys.items()} == {
@@ -119,8 +119,8 @@ def test_each_tier_is_earned_for_its_reason(bridged):
     downtime overlaps a run, which fails the timing check (`no_ni`'s trial
     count disagrees too, its downtime holding trials). `neither`: the later
     segment is rejected as part 1 rejects it."""
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.timebase import bridges, segments
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.timebase import bridges, segments
 
     keys, folders, truths, _ = bridged
     for name in ("ni_fill", "twice", "camera"):
@@ -158,7 +158,7 @@ def test_each_tier_is_earned_for_its_reason(bridged):
 
 
 def test_the_provenance_names_each_clocks_bridge_and_its_downtime(bridged):
-    from wl_preproc.timebase.bridges import NO_DEVICE_TOO_FEW
+    from wl_xpreproc.timebase.bridges import NO_DEVICE_TOO_FEW
 
     keys, _, _, _ = bridged
     assert {name: [(row["box_clock"], row["bridge"], row["bridge_through"], row["filled_words"] is None)
@@ -189,7 +189,7 @@ def test_the_provenance_names_each_clocks_bridge_and_its_downtime(bridged):
 
 
 def test_the_report_says_how_each_clock_was_placed(bridged, prefix):
-    from wl_preproc.cli.report import build_report
+    from wl_xpreproc.cli.report import build_report
 
     from tests.cli.test_report import _declared_count, _line_for, _section
 
@@ -215,7 +215,7 @@ def test_the_report_says_how_each_clock_was_placed(bridged, prefix):
 def test_a_lost_downtime_is_a_loss_line_that_fails_the_session(bridged, prefix):
     import datetime
 
-    from wl_preproc.cli.report import build_report
+    from wl_xpreproc.cli.report import build_report
 
     from tests.cli.test_report import _line_for, _section
 
@@ -233,8 +233,8 @@ def test_the_agreement_counts_the_boxs_own_words_only(bridged):
     """Spec §5.6, ruling R10: the filled words are the NI's, so they are
     held against nothing; the box's own are held against the NI's outside
     every filled stretch."""
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase import bridges
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase import bridges
 
     keys, folders, _, _ = bridged
     assert (timebase.TimingProvenance & keys["ni_fill"]).fetch1("event_code_agreement") == 1.0
@@ -243,7 +243,7 @@ def test_the_agreement_counts_the_boxs_own_words_only(bridged):
 
 
 def test_every_segment_of_a_bridged_session_is_placed(bridged):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     keys, _, _, _ = bridged
     assert {name: len(core.RejectedSegment & keys[name]) for name in ("no_ni", "camera", "task_pc", "twice")} == {
@@ -251,7 +251,7 @@ def test_every_segment_of_a_bridged_session_is_placed(bridged):
 
 
 def test_a_session_with_no_restart_has_no_bridge_row(bridged):
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     keys, _, _, _ = bridged
     assert not len(timebase.TimingProvenance.Bridge & keys["plain"])
@@ -264,9 +264,9 @@ def test_the_decode_errors_are_the_clocks_grouped_decode(bridged, monkeypatch):
     decoded as one stream, never the codes decoded again as one. The
     session is timed again with one error added to that decode, then
     restored."""
-    from wl_preproc.contracts.events import DecodeError
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.contracts.events import DecodeError
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase import segments
 
     keys, _, _, _ = bridged
     key = keys["no_ni"]
@@ -290,9 +290,9 @@ def test_an_intan_recording_through_a_filled_downtime_is_a_witness(bridged):
     independent of the box and the NI alike: its edge count is held against
     the session's whole code stream, fills included (`Clock.codes`), never
     the box's own words alone."""
-    from wl_preproc.events.extract import extract_rhs_witness
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase import bridges
+    from wl_xpreproc.events.extract import extract_rhs_witness
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase import bridges
 
     keys, folders, _, _ = bridged
     session = bridges.bridged_session(folders["intan_fill"])
@@ -304,7 +304,7 @@ def test_an_intan_recording_through_a_filled_downtime_is_a_witness(bridged):
 
 
 def test_the_nwb_notes_name_ni_fills_bridge(bridged):
-    from wl_preproc.nwb.gather import _bridge_notes
+    from wl_xpreproc.nwb.gather import _bridge_notes
 
     keys, _, _, _ = bridged
     note, *placed = _bridge_notes(keys["ni_fill"])
@@ -317,8 +317,8 @@ def test_the_nwb_notes_name_ni_fills_bridge(bridged):
 
 
 def test_the_nwb_notes_give_an_unplaced_clocks_reason_and_a_lost_downtime(bridged):
-    from wl_preproc.nwb.gather import _bridge_notes
-    from wl_preproc.timebase.bridges import NO_DEVICE_TOO_FEW
+    from wl_xpreproc.nwb.gather import _bridge_notes
+    from wl_xpreproc.timebase.bridges import NO_DEVICE_TOO_FEW
 
     keys, _, _, _ = bridged
     (unplaced,) = _bridge_notes(keys["neither"])  # an unplaced clock places no file

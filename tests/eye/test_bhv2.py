@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from wl_preproc.eye.bhv2 import (
+from wl_xpreproc.eye.bhv2 import (
     Bhv2Calibration,
     Bhv2Unreadable,
     as_calibration_map,
     read_calibration,
 )
-from wl_preproc.eye.calibration import CalibrationModel
+from wl_xpreproc.eye.calibration import CalibrationModel
 
 
 def test_a_missing_file_is_absence_not_an_error(tmp_path):
@@ -42,7 +42,7 @@ def test_a_truncated_file_raises_rather_than_returning_absence(tmp_path):
 # design spec section this task implements). This writer exists ONLY because
 # of that absence, and a real file's bytes must replace it -- and be checked
 # against it -- the day one is obtained. Until then, every byte width and
-# ordering choice below is the SAME one `wl_preproc/eye/bhv2.py` documents as
+# ordering choice below is the SAME one `wl_xpreproc/eye/bhv2.py` documents as
 # verified against the format's own documentation page and against NIMH
 # MonkeyLogic's own `mlbhv2.m` reader/writer source (see that module's
 # docstring for citations); this writer is not an independent second opinion
@@ -103,14 +103,14 @@ def _pack_cell_block(name: str, element_blocks: list[bytes]) -> bytes:
 
 def _write_minimal_bhv2(path) -> None:
     """A synthetic but format-correct `.bhv2`, for lack of a real one --
-    though not for lack of trying: see `wl_preproc/eye/bhv2.py`'s module
+    though not for lack of trying: see `wl_xpreproc/eye/bhv2.py`'s module
     docstring's "Real files exist" section for the 15 genuine recordings
     found (via the same GitHub mirror this format was verified against) and
     run against this reader directly, and for why none of them is the
     fixture here instead (an unresolved redistribution-rights question, not
     a technical one -- see the task-6 report).
 
-    Layout (see `wl_preproc/eye/bhv2.py`'s module docstring for why these
+    Layout (see `wl_xpreproc/eye/bhv2.py`'s module docstring for why these
     are the block/field names looked for): a `BehavioralCodes` block before
     `MLConfig` and an `AnalogData` block after it, neither one relevant to
     calibration, proving the walk passes over both without materialising
@@ -191,7 +191,7 @@ def test_eye_transform_before_eye_calibration_declines_rather_than_guesses(tmp_p
     """The field order this reader depends on for its selective `EyeTransform`
     decode -- `EyeCalibration` before `EyeTransform` -- is true in every real
     file checked and in `mlconfig.m`'s own declared property order
-    (`wl_preproc/eye/bhv2.py`'s module docstring), but is not enforced by the
+    (`wl_xpreproc/eye/bhv2.py`'s module docstring), but is not enforced by the
     format itself, only assumed. If a file somehow has them the other way
     round, this reader must not guess: `a` must come back exactly like
     absence, not like cell 1 (or any other) was silently picked as if it
@@ -353,7 +353,7 @@ def _read_raw_pixels_per_degree(path) -> tuple[float, ...] | None:
     reader has ever seen) -- not a general reader, just enough for this one
     diagnostic.
     """
-    from wl_preproc.eye import bhv2 as _bhv2_internals
+    from wl_xpreproc.eye import bhv2 as _bhv2_internals
 
     buf = Path(path).read_bytes()
     offset = 0
@@ -390,7 +390,7 @@ def test_a_real_monkeylogic_file_parses_to_the_observed_values():
     since it would exercise this pipeline's actual MonkeyLogic build and
     calibration method rather than a 2017 Raw-Signal-only test file.
 
-    Set `WLPP_BHV2_SAMPLE` to a real `.bhv2` file's path to run this test.
+    Set `WLXPP_BHV2_SAMPLE` to a real `.bhv2` file's path to run this test.
     The assertions below are pinned to the ONE file this reader has actually
     been validated against --
     `task/UE4_Test/171213_Me_UE_Test.bhv2` (6,586 bytes) from the mirror
@@ -404,10 +404,10 @@ def test_a_real_monkeylogic_file_parses_to_the_observed_values():
     silently pass; treat that as a prompt to give the new file its own
     dedicated test with its own observed values, not to loosen this one.
     """
-    sample = os.environ.get("WLPP_BHV2_SAMPLE")
+    sample = os.environ.get("WLXPP_BHV2_SAMPLE")
     if not sample:
         pytest.skip(
-            "WLPP_BHV2_SAMPLE is not set. Point it at a real .bhv2 file to run "
+            "WLXPP_BHV2_SAMPLE is not set. Point it at a real .bhv2 file to run "
             "this test -- either a copy of task/UE4_Test/171213_Me_UE_Test.bhv2 "
             "from github.com/Doug1983/MonkeyLogic (the exact file this test's "
             "assertions are pinned to), or a real recording from this lab's own "

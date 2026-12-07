@@ -10,7 +10,7 @@ import pytest
 import scipy.integrate
 import scipy.special
 
-from wl_preproc.eye.detect import bmd_table
+from wl_xpreproc.eye.detect import bmd_table
 
 
 def _quad_log_a(alpha, d):
@@ -107,7 +107,7 @@ def test_outside_the_cutoffs_the_lookup_uses_the_asymptotic_forms():
 
 
 def test_the_table_agrees_with_the_authors_where_bmd_reads_it():
-    """Spec 5.3, gated on `WLPP_BMD_REFERENCE`. Where BMD evaluates (d from
+    """Spec 5.3, gated on `WLXPP_BMD_REFERENCE`. Where BMD evaluates (d from
     0.99, between the cutoffs), the two tables agree to 1e-5 in all but a
     handful of cells, once this table is printed the way the authors' file
     prints it (seven significant digits, `%e`). The cell at (523, 612) is

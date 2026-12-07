@@ -2,10 +2,10 @@
 `2026-10-08-seven-way-agreement-design.md` sections 1.3 and 7): white noise
 the validity mask does not catch lowers the score.
 
-Gated on `WLPP_OHDPI_REFERENCE`, so skipped in CI; the recording is never
+Gated on `WLXPP_OHDPI_REFERENCE`, so skipped in CI; the recording is never
 committed. Skipped too where a detector cannot run, U'n'Eye without its
 install say (`registry.unavailable_detectors`). Imports nothing from
-`wl_preproc.schema`: the gaze is repaired and each detector run as
+`wl_xpreproc.schema`: the gaze is repaired and each detector run as
 `schema/detect.py::EyeDetection.make()` does, restated here. Each detector
 gets `Detector.defaults`, which is what its registered paramset holds: the
 shared `microsaccade_max_deg` equals every detector's own default today
@@ -18,8 +18,8 @@ import os
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.consensus import PSO_AS_SACCADE, blended_agreement, krippendorff_alpha
-from wl_preproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.consensus import PSO_AS_SACCADE, blended_agreement, krippendorff_alpha
+from wl_xpreproc.eye.detect.labels import Label
 
 from tests.eye.detect._offered import offered as offered_to_detectors
 
@@ -30,7 +30,7 @@ _SCALE_P99_AT_DEG = 15.0
 
 def _scaled_affine_map(scale: float):
     """Restated from `test_remodnav_validation.py`, not imported."""
-    from wl_preproc.eye.calibration import CalibrationMap, CalibrationModel
+    from wl_xpreproc.eye.calibration import CalibrationMap, CalibrationModel
 
     return CalibrationMap(model=CalibrationModel.AFFINE, x=(0.0, scale, 0.0), y=(0.0, 0.0, scale))
 
@@ -41,19 +41,19 @@ def left_eye():
     `schema/detect.py::_repaired_gaze` builds it, where the tracker lost it
     (`ohdpi.TrackerLoss`) and the rate. The recording is uncalibrated, so its 99th percentile is put at 15
     degrees, as the other validation tests do."""
-    sample = os.environ.get("WLPP_OHDPI_REFERENCE")
+    sample = os.environ.get("WLXPP_OHDPI_REFERENCE")
     if not sample:
-        pytest.skip("WLPP_OHDPI_REFERENCE is not set -- see test_nystrom_holmqvist_validation.py")
-    from wl_preproc.eye.detect.registry import unavailable_detectors
+        pytest.skip("WLXPP_OHDPI_REFERENCE is not set -- see test_nystrom_holmqvist_validation.py")
+    from wl_xpreproc.eye.detect.registry import unavailable_detectors
 
     # The score is every detector's, so one that cannot run here, U'n'Eye
     # without its install say, skips the test rather than fail it minutes in.
     if unavailable := unavailable_detectors():
         pytest.skip(f"a detector cannot run here: {unavailable}")
-    from wl_preproc.eye.detect.glitch import repair_glitches
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
-    from wl_preproc.eye.gaze import gaze_trace, purkinje_vector
-    from wl_preproc.eye.ohdpi import TrackerLoss, read_ohdpi, read_tracker_loss
+    from wl_xpreproc.eye.detect.glitch import repair_glitches
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.eye.gaze import gaze_trace, purkinje_vector
+    from wl_xpreproc.eye.ohdpi import TrackerLoss, read_ohdpi, read_tracker_loss
 
     rec = read_ohdpi(sample)
     # The mask below is given no frame gaps: they are rows of the whole
@@ -75,7 +75,7 @@ def _seven_way(gaze, loss, fs_hz, repaired) -> tuple[float, float]:
     """Krippendorff's alpha over every registered detector, glissades as
     saccade, BMD abstaining on the saccades it copies; and the share of
     samples the mask offered."""
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     gaze, v, mask = offered_to_detectors(gaze, loss, (), fs_hz, repaired=repaired)
     offered = np.asarray(mask, dtype=object)

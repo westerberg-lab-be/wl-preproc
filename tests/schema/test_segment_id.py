@@ -12,7 +12,7 @@ from tests.schema.test_spikeglx_restart import RESTART, _session
 
 @pytest.fixture(scope="module")
 def landed(dj_conn, prefix, tmp_path_factory):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     recipe, key = _session(tmp_path_factory, subject="segid1", session_id="2025-08-03_01", runs=True,
@@ -22,11 +22,11 @@ def landed(dj_conn, prefix, tmp_path_factory):
 
 
 def test_a_segment_is_keyed_by_its_files_path(landed):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     from pathlib import Path
 
-    from wl_preproc.schema import ingest
+    from wl_xpreproc.schema import ingest
 
     _recipe, key = landed
     assert "file_path" not in core.Segment.heading.names
@@ -39,8 +39,8 @@ def test_a_segment_is_keyed_by_its_files_path(landed):
 
 
 def test_the_listing_names_segments_by_path(landed):
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.schema import core
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.schema import core
 
     _recipe, key = landed
     paths = [row["segment_id"] for row in (core.Segment & key & {"system": "spikeglx"}).to_dicts(order_by="start_s")]

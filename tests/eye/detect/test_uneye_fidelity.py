@@ -7,15 +7,15 @@ from __future__ import annotations
 import numpy as np
 
 from tests.eye.detect._uneye_traces import FS_HZ, all_usable, planted
-from wl_preproc.eye.detect.labels import Label, Run, true_runs
-from wl_preproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, UneyeParams, detect_uneye
+from wl_xpreproc.eye.detect.labels import Label, Run, true_runs
+from wl_xpreproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, UneyeParams, detect_uneye
 
 
 def _direct(gaze, params, offset=0):
     """`DNN.predict` on `gaze`, as upstream's README calls it, with `params`'
     settings, its saccade samples as runs starting at `offset`."""
-    from wl_preproc.eye.detect.uneye import _TRAINING
-    from wl_preproc.eye.vendor.uneye.classifier import DNN
+    from wl_xpreproc.eye.detect.uneye import _TRAINING
+    from wl_xpreproc.eye.vendor.uneye.classifier import DNN
 
     network = DNN(weights_name=str(_TRAINING / params.weights), sampfreq=FS_HZ,
                   min_sacc_dist=params.min_saccade_gap_ms, min_sacc_dur=params.min_saccade_duration_ms)

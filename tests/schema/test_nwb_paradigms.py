@@ -16,7 +16,7 @@ from tests.schema.test_spikeglx_restart import _session as _restart_session
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -26,8 +26,8 @@ def daemon_module(dj_conn, prefix):
 def landed(daemon_module, prefix, tmp_path_factory):
     """A session of two runs whose rig record is the new form: run 1 started
     from the `standard` config, run 2 from none; landed, listed and built."""
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.nwb.build import build
 
     recipe, key = _restart_session(tmp_path_factory, None, runs=True, subject="parad01",
                                    session_id="2025-07-07_01", rig_record={"paradigms": True})

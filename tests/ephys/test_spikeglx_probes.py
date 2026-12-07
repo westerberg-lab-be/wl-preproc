@@ -10,8 +10,8 @@ import pytest
 
 
 def _run(tmp_path, **update):
-    from wl_preproc.synth.recipe import CI_RECIPE
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import CI_RECIPE
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = CI_RECIPE.model_copy(update=update)
     generate_session(tmp_path, recipe)
@@ -20,7 +20,7 @@ def _run(tmp_path, **update):
 
 
 def test_a_run_names_its_probe_its_serial_and_the_sites_it_recorded(tmp_path):
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     recipe, nidq = _run(tmp_path, probe_bank=1)
     (probe,) = read_run(nidq)
@@ -30,7 +30,7 @@ def test_a_run_names_its_probe_its_serial_and_the_sites_it_recorded(tmp_path):
 
 
 def test_the_lab_probe_type_reads_its_bank_too(tmp_path):
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     recipe, nidq = _run(tmp_path, probe_part_number="NP1032", probe_bank=2)
     (probe,) = read_run(nidq)
@@ -41,7 +41,7 @@ def test_spikeglx_s_own_folder_layout_is_found(tmp_path):
     """SpikeGLX's default layout puts each probe in `<run>_g0_imec<N>/` beside
     the NI stream, as `<run>_g0_t0.imec<N>.ap.meta`; the synthetic generator
     writes them flat. Both are one run."""
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     _recipe, nidq = _run(tmp_path / "flat")
     run = tmp_path / "standard" / "run_g0"
@@ -70,7 +70,7 @@ def test_a_probe_whose_sites_cannot_be_mapped_says_why(tmp_path, change, expect)
     """Design spec section 5: an unknown part number, or none, or a site map
     that cannot be read, leaves the probe listed without electrodes, and the
     reason is kept."""
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     recipe, nidq = _run(tmp_path)
     (meta,) = nidq.parent.glob("*_imec0.ap.meta")
@@ -93,7 +93,7 @@ def test_a_short_imro_table_is_a_problem_not_a_partial_map(tmp_path, entries, ex
     as a map of fewer sites than the file records."""
     import re
 
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     _recipe, nidq = _run(tmp_path)
     (meta,) = nidq.parent.glob("*_imec0.ap.meta")
@@ -106,7 +106,7 @@ def test_a_short_imro_table_is_a_problem_not_a_partial_map(tmp_path, entries, ex
 
 
 def test_a_meta_without_a_serial_keeps_its_sites(tmp_path):
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     recipe, nidq = _run(tmp_path)
     (meta,) = nidq.parent.glob("*_imec0.ap.meta")
@@ -118,7 +118,7 @@ def test_a_meta_without_a_serial_keeps_its_sites(tmp_path):
 def test_a_meta_that_cannot_be_read_is_a_problem_not_an_exception(tmp_path):
     """The census records what it read once (a landed file does not change),
     so a file it cannot read must be recorded as such rather than fail."""
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     _recipe, nidq = _run(tmp_path)
     (meta,) = nidq.parent.glob("*_imec0.ap.meta")
@@ -129,7 +129,7 @@ def test_a_meta_that_cannot_be_read_is_a_problem_not_an_exception(tmp_path):
 
 
 def test_a_run_without_probes_has_none(tmp_path):
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     _recipe, nidq = _run(tmp_path)
     for meta in nidq.parent.glob("*_imec0.*"):
@@ -141,7 +141,7 @@ def test_a_probe_keeps_its_imro_table_verbatim(tmp_path):
     """wl.works compares a planned IMRO file with the recorded table using its
     own reader (design spec `2026-10-01-session-listing-and-run-requests-design.md`
     section 2.2), so the table is kept exactly as the `.meta` has it."""
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     _recipe, nidq = _run(tmp_path, probe_bank=1)
     (meta,) = nidq.parent.glob("*_imec0.ap.meta")
@@ -157,7 +157,7 @@ def test_both_header_forms_place_the_same_sites(tmp_path, part_number, bank):
     `2026-11-19-spikeglx-pn-header-design.md`). The same table places the
     same sites in either form, and the table wl.works compares is kept as
     written."""
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     placed = {}
     for imro_header in ("type", "part_number"):
@@ -175,9 +175,9 @@ def test_both_header_forms_place_the_same_sites(tmp_path, part_number, bank):
 def test_both_header_forms_place_every_probe_of_a_run(tmp_path):
     """Every imec stream of a run, and of the run after a restart, carries
     the form its SpikeGLX writes."""
-    from wl_preproc.ephys.spikeglx_probes import read_run
-    from wl_preproc.synth.recipe import CI_RECIPE, ProbeSpec, RestartSpec, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.synth.recipe import CI_RECIPE, ProbeSpec, RestartSpec, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = SessionRecipe.model_validate({
         **CI_RECIPE.model_dump(), "imro_header": "part_number",
@@ -196,7 +196,7 @@ def test_both_header_forms_place_every_probe_of_a_run(tmp_path):
 def test_a_header_naming_another_part_number_is_noted_and_placed(tmp_path):
     """A header whose part number is not the file's own `imDatPrb_pn` is a
     note; the sites are still placed from `imDatPrb_pn`."""
-    from wl_preproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
 
     _recipe, nidq = _run(tmp_path, probe_part_number="NP1032", probe_bank=2, imro_header="part_number")
     (unedited,) = read_run(nidq)

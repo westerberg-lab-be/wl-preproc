@@ -15,7 +15,7 @@ byte by an arm64 build of their code on this one (design spec section 0)."""
 
 from __future__ import annotations
 
-from wl_preproc.eye.detect import bmd_rng
+from wl_xpreproc.eye.detect import bmd_rng
 
 
 def test_the_generator_is_the_standards_mt19937_64():

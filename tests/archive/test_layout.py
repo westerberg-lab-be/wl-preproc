@@ -1,9 +1,9 @@
 import numpy as np
 import pytest
 
-from wl_preproc.archive.layout import LayoutUndetermined, bulk_streams
-from wl_preproc.synth.recipe import CI_RECIPE, STIM_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.archive.layout import LayoutUndetermined, bulk_streams
+from wl_xpreproc.synth.recipe import CI_RECIPE, STIM_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 def test_spikeglx_streams_are_found_with_their_real_shape(tmp_path):

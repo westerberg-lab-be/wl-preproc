@@ -17,7 +17,7 @@ _MEMBER = {"kind": "member", "name": "Jay Dubya", "account": "acct-rk1", "issuer
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -47,7 +47,7 @@ def recorded(daemon_module, prefix, tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def built(recorded, tmp_path_factory):
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     _recipe, canonical, derivative = recorded
     return (build(canonical, tmp_path_factory.mktemp("nwb-rig-canonical")),
@@ -59,7 +59,7 @@ def test_the_file_holds_the_kind_the_calibrations_and_the_warnings(recorded, bui
 
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.synth.peripherals import RIG_CONES
+    from wl_xpreproc.synth.peripherals import RIG_CONES
 
     recipe, _canonical_key, _derivative_key = recorded
     canonical, _derivative = built
@@ -123,7 +123,7 @@ def test_the_file_holds_the_training_records_of_its_runs_at_their_session_times(
     (amendment 10)."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     _recipe, canonical_key, _derivative_key = recorded
     canonical, derivative = built

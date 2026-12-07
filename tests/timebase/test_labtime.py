@@ -50,7 +50,7 @@ def _process(process, anchor, session_times, words, *, start_n=0, rate=1.0, host
 
 
 def test_one_process_is_on_session_time_at_rate_one(tmp_path):
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     times = [0.0, 0.5, 61.0, 125.25]
     words, clock = _process(0, OPENED, times, [1, 2, 3, 4])
@@ -64,7 +64,7 @@ def test_one_process_is_on_session_time_at_rate_one(tmp_path):
 def test_a_resumed_process_is_joined_through_the_host_clock(tmp_path):
     """Process 1's anchor is 3.7 s off process 0's, and its host clock runs
     20 ppm fast against it: its words land at their true session times."""
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     host = lambda t: OPENED + HOST_LEAD + t  # noqa: E731 -- lab time, the truth
     first, first_clock = _process(0, OPENED, [0.0, 30.0, 70.0], [1, 2, 3], host_of=host)
@@ -85,7 +85,7 @@ def test_a_resumed_process_is_joined_through_the_host_clock(tmp_path):
 
 
 def test_a_stepped_host_clock_leaves_that_process_unjoined(tmp_path):
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     first, first_clock = _process(0, OPENED, [0.0, 70.0], [1, 2])
     stepped = lambda t: OPENED + HOST_LEAD + t + (0.5 if t > 250.0 else 0.0)  # noqa: E731
@@ -98,7 +98,7 @@ def test_a_stepped_host_clock_leaves_that_process_unjoined(tmp_path):
 
 
 def test_a_lost_row_and_a_gap_in_n_split_the_stretches_and_are_losses(tmp_path):
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     words, clock = _process(0, OPENED, [0.0, 1.0, 2.0, 3.0, 4.0], [1, 2, 3, 4, 5])
     words[3]["n"], words[4]["n"] = 5, 6  # a gap after n = 2 with no row
@@ -109,7 +109,7 @@ def test_a_lost_row_and_a_gap_in_n_split_the_stretches_and_are_losses(tmp_path):
 
 
 def test_a_torn_last_line_is_skipped_and_said(tmp_path):
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     words, clock = _process(0, OPENED, [0.0, 1.0], [1, 2])
     timeline = read_lab_timeline(_write(tmp_path, words, clock, torn_words='{"at": 1800000002.0, "n": 2, "pro',
@@ -121,7 +121,7 @@ def test_a_torn_last_line_is_skipped_and_said(tmp_path):
 
 @pytest.mark.parametrize("synchronized", [True, False, None])
 def test_synchronized_at_open_is_process_zeros(tmp_path, synchronized):
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     words, clock = _process(0, OPENED, [0.0, 1.0], [1, 2])
     clock[0]["sync"]["synchronized"] = synchronized
@@ -129,7 +129,7 @@ def test_synchronized_at_open_is_process_zeros(tmp_path, synchronized):
 
 
 def test_no_open_row_for_process_zero_is_no_timeline(tmp_path):
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     words, clock = _process(0, OPENED, [0.0, 1.0], [1, 2])
     assert read_lab_timeline(_write(tmp_path, words, clock[1:])) is None
@@ -140,7 +140,7 @@ def test_a_step_between_a_processs_only_two_rows_is_refused_by_its_rate(tmp_path
     """The final review's I1: two rows always fit exactly, so a short
     process's step shows only in its rate; past `LAB_RATE_LIMIT_PPM` it has
     no map (as amendment 18's rig clock drift limit)."""
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     first, first_clock = _process(0, OPENED, [0.0, 70.0], [1, 2])
     stepped = lambda t: OPENED + HOST_LEAD + t + (0.5 if t > 225.0 else 0.0)  # noqa: E731
@@ -160,9 +160,9 @@ _REAL = __import__("pathlib").Path(__file__).resolve().parents[1] / "fixtures" /
 def test_wl_xcons_reference_sessions_are_timed_whole(host, synchronized):
     """Two real, closed sessions (the fixtures' README): one process, every
     word placed, nothing lost or said, and the five trials the rig ran."""
-    from wl_preproc.contracts.events import DecodeError, decode_stream
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.contracts.events import DecodeError, decode_stream
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     timeline = read_lab_timeline(_REAL / host)
     assert (timeline.problems, timeline.losses, timeline.unjoined) == ((), (), ())
@@ -176,7 +176,7 @@ def test_wl_xcons_reference_sessions_are_timed_whole(host, synchronized):
 def test_a_session_not_closed_is_said_to_be_killed_or_still_open(tmp_path):
     """wl-xcon, 2026-12-05: a folder can be copied while its session is still
     open, so a missing close row is "killed, or not yet closed"."""
-    from wl_preproc.timebase.labtime import read_lab_timeline
+    from wl_xpreproc.timebase.labtime import read_lab_timeline
 
     words, clock = _process(0, OPENED, [0.0, 1.0], [1, 2])
     timeline = read_lab_timeline(_write(tmp_path, words, clock[:-1]))

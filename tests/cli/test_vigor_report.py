@@ -18,8 +18,8 @@ import pytest
 
 from tests.cli.test_detect_report import _detection_row, _land_session, _line_for, _section, _subsection
 from tests.identities import new_animal
-from wl_preproc.cli.report import build_report
-from wl_preproc.eye.detect.main_sequence import Curve
+from wl_xpreproc.cli.report import build_report
+from wl_xpreproc.eye.detect.main_sequence import Curve
 
 CURVE = Curve(v_max_deg_s=400.0, saturation_deg=5.0)
 _LONG_AGO = datetime.datetime(2025, 1, 1)
@@ -30,8 +30,8 @@ _HEADING = "Saccade vigor per session per eye (24 h)"
 def vigor_schema(dj_conn, prefix):
     from dataclasses import asdict
 
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
-    from wl_preproc.schema import detect, ingest, main_sequence, paramset, timebase
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.schema import detect, ingest, main_sequence, paramset, timebase
 
     main_sequence.activate(prefix=prefix)
     ingest.activate(prefix=prefix)
@@ -54,7 +54,7 @@ def _detect(schema, session, trace, *, detector="engbert_kliegl", status="comput
     runs tile the trace as a real detection's do: two detectors of one
     session are a pair `DetectorAgreement` will score in a later daemon
     pass, and an untiled trace makes that pass fail."""
-    from wl_preproc.schema import detect, main_sequence
+    from wl_xpreproc.schema import detect, main_sequence
 
     row = _detection_row(session.subject, session.session_datetime, trace, schema.validity, schema.detections[detector],
                          status=status, n_samples=100 * (len(saccades) + 1), reason="planted refusal"
@@ -141,7 +141,7 @@ def test_a_refused_detection_says_so(vigor_schema, tmp_path, prefix):
 
 
 def test_a_detection_without_its_row_is_not_computed_yet(vigor_schema, tmp_path, prefix):
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     session = _animal_with_history(vigor_schema, 3)
     key = _detect(vigor_schema, session, "left", saccades=_saccades(40, 0.9), master=False)
@@ -188,7 +188,7 @@ def test_a_figure_names_the_geometry_its_sizes_were_measured_in(vigor_schema, tm
     angle and a per-axis one, registered on request, per axis; a figure says
     which, since the two are not comparable. The per-axis paramset is
     removed afterwards, with what was planted under it."""
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.schema import detect, paramset
 
     per_axis = detect.register_per_axis_paramsets(["engbert_kliegl"])["engbert_kliegl"]
     vigor_schema.detections["engbert_kliegl:per-axis"] = per_axis
@@ -205,8 +205,8 @@ def test_a_figure_names_the_geometry_its_sizes_were_measured_in(vigor_schema, tm
 def test_a_paramset_without_the_setting_is_named_per_axis(vigor_schema, tmp_path, prefix):
     """True-angle spec amendment 3: a paramset written before the key
     existed was detected per axis, and its figure says so."""
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema import detect, paramset
 
     params = detect._eye_detection_params(get_detector("engbert_kliegl"))
     del params["geometry"]
@@ -226,8 +226,8 @@ def test_a_paramset_with_an_unknown_geometry_is_named_as_given(vigor_schema, tmp
     """One paramset with a geometry neither setting names does not take the
     report down: its figure names the value as given. (Detection refuses it:
     `schema/detect.py::_geometry_of`.)"""
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.schema import detect, paramset
 
     odd = paramset.register("eye_detection", {**detect._eye_detection_params(get_detector("engbert_kliegl")),
                                               "geometry": "cyclopean"})

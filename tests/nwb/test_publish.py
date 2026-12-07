@@ -12,8 +12,8 @@ from tests.nwb.test_helpers import _file
 
 
 def test_a_verified_copy_carries_its_final_name_only_after_verification(tmp_path):
-    from wl_preproc.nwb.checksums import dataset_checksums
-    from wl_preproc.nwb.publish import copy_verified
+    from wl_xpreproc.nwb.checksums import dataset_checksums
+    from wl_xpreproc.nwb.publish import copy_verified
 
     source = _file(tmp_path, "built.nwb", [1.0, 2.0])
     target = tmp_path / "share" / "nwb" / "s" / "d" / "f.nwb"
@@ -23,8 +23,8 @@ def test_a_verified_copy_carries_its_final_name_only_after_verification(tmp_path
 
 
 def test_a_copy_that_fails_verification_leaves_nothing(tmp_path):
-    from wl_preproc.nwb.checksums import dataset_checksums
-    from wl_preproc.nwb.publish import VerificationError, copy_verified
+    from wl_xpreproc.nwb.checksums import dataset_checksums
+    from wl_xpreproc.nwb.publish import VerificationError, copy_verified
 
     source = _file(tmp_path, "built.nwb", [1.0, 2.0])
     wrong = [{**row, "sha256": "0" * 64} if row["dataset_path"].endswith("start_time") else row
@@ -43,8 +43,8 @@ def test_a_copy_the_share_cannot_hold_leaves_nothing(tmp_path, monkeypatch):
     import shutil
     from pathlib import Path
 
-    from wl_preproc.nwb.checksums import dataset_checksums
-    from wl_preproc.nwb.publish import copy_verified
+    from wl_xpreproc.nwb.checksums import dataset_checksums
+    from wl_xpreproc.nwb.publish import copy_verified
 
     source = _file(tmp_path, "built.nwb", [1.0, 2.0])
     target = tmp_path / "share" / "f.nwb"
@@ -59,7 +59,7 @@ def test_a_copy_the_share_cannot_hold_leaves_nothing(tmp_path, monkeypatch):
     assert list(target.parent.iterdir()) == []
 
 def test_the_description_is_written_beside_the_file(tmp_path):
-    from wl_preproc.nwb.publish import description_path, write_description
+    from wl_xpreproc.nwb.publish import description_path, write_description
 
     nwb = tmp_path / "x.nwb"
     write_description(nwb, {"schema_version": 1})
@@ -71,7 +71,7 @@ def test_a_share_names_the_path_relative_to_itself_and_keeps_its_headroom(tmp_pa
     import collections
     import shutil
 
-    from wl_preproc.nwb.publish import Share
+    from wl_xpreproc.nwb.publish import Share
 
     usage = collections.namedtuple("usage", "total used free")
 
@@ -84,7 +84,7 @@ def test_a_share_names_the_path_relative_to_itself_and_keeps_its_headroom(tmp_pa
 
 
 def test_an_activation_key_compares_whatever_carried_it():
-    from wl_preproc.nwb.publish import activation_tuple
+    from wl_xpreproc.nwb.publish import activation_tuple
 
     naive = {"subject": "s", "session_datetime": datetime.datetime(2027, 1, 12, 9), "montage_id": 0, "activation_id": 1}
     aware = {**naive, "session_datetime": datetime.datetime(2027, 1, 12, 10, tzinfo=datetime.timezone(datetime.timedelta(hours=1)))}
@@ -98,7 +98,7 @@ def test_the_fast_share_keeps_a_tenth_of_itself_free_by_default(tmp_path, monkey
     import collections
     import shutil
 
-    from wl_preproc.nwb.publish import Share
+    from wl_xpreproc.nwb.publish import Share
 
     usage = collections.namedtuple("usage", "total used free")
     share = Share(tier="fast", mount=tmp_path, host="wl-serv-nas0", name="nvme")
@@ -110,7 +110,7 @@ def test_a_description_that_cannot_be_written_leaves_nothing(tmp_path, monkeypat
     """The final review's M14: a failed write leaves no `.json.partial`."""
     import os
 
-    from wl_preproc.nwb.publish import write_description
+    from wl_xpreproc.nwb.publish import write_description
 
     def refused(src, dst):
         raise OSError(28, "No space left on device")

@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 
 from tests.timebase.strobe_streams import StrobeScenario, periodic, simulate_with_reference_id
-from wl_preproc.timebase.strobes import RESIDUAL_BLOCK_PAIRS, StrobeMatch, Unanchored, match_strobes
+from wl_xpreproc.timebase.strobes import RESIDUAL_BLOCK_PAIRS, StrobeMatch, Unanchored, match_strobes
 
 
 def _wrong(match: StrobeMatch, true_id: np.ndarray, reference_id: np.ndarray) -> np.ndarray:
@@ -295,7 +295,7 @@ def test_fewer_than_ten_edges_refuses():
 
 def test_a_refusal_never_rounds_a_fraction_up_to_the_limit():
     # 94.96% is below 95%, so no sentence may print it as 95%.
-    from wl_preproc.timebase.strobes import _refusal
+    from wl_xpreproc.timebase.strobes import _refusal
 
     assert _refusal(0.9496, 0.0) == "no anchor matched 95% of Intan's edges: the best matched 94%"
     assert _refusal(0.97, 0.8796).startswith("the strobes' pattern is ambiguous: the best anchor matched 97% and "
@@ -305,7 +305,7 @@ def test_a_refusal_never_rounds_a_fraction_up_to_the_limit():
 
 
 def test_the_whole_recording_sentence_never_rounds_up_to_the_limit(monkeypatch):
-    from wl_preproc.timebase import strobes
+    from wl_xpreproc.timebase import strobes
 
     ni_s, intan_s, _, _, _ = simulate_with_reference_id(StrobeScenario(hours=0.1))
     monkeypatch.setattr(strobes, "_fraction_matched", lambda *_: 0.9496)

@@ -4,7 +4,7 @@ from datetime import datetime
 import pytest
 
 from tests.montage.test_edges import RUNS, T0
-from wl_preproc.montage.derive import (
+from wl_xpreproc.montage.derive import (
     DerivationInput,
     DerivedMontage,
     DerivedProbe,
@@ -13,7 +13,7 @@ from wl_preproc.montage.derive import (
     RunSelection,
     derive,
 )
-from wl_preproc.montage.edges import RunSpan
+from wl_xpreproc.montage.edges import RunSpan
 
 
 def M(h, m):

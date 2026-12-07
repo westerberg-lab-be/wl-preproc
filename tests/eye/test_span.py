@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from wl_preproc.eye.span import clip_to_span, inside_span, rows_inside
+from wl_xpreproc.eye.span import clip_to_span, inside_span, rows_inside
 
 
 def test_none_is_the_whole_recording():
@@ -41,8 +41,8 @@ def test_a_gap_inside_the_span_is_counted_from_its_first_row():
     """`schema/detect.py::_gaps_inside`: a gap between two rows inside the
     slice keeps its size, its row counted from the slice's first; a gap before
     the slice, or one between its last row and the next, is no gap inside."""
-    from wl_preproc.eye.ohdpi import FrameGap
-    from wl_preproc.schema.detect import _gaps_inside
+    from wl_xpreproc.eye.ohdpi import FrameGap
+    from wl_xpreproc.schema.detect import _gaps_inside
 
     gaps = (FrameGap(row=5, n_missing=2), FrameGap(row=20, n_missing=3), FrameGap(row=29, n_missing=1))
     assert _gaps_inside(gaps, slice(10, 30)) == (FrameGap(row=10, n_missing=3),)
@@ -50,7 +50,7 @@ def test_a_gap_inside_the_span_is_counted_from_its_first_row():
 
 def test_a_value_made_inside_the_span_is_zero_outside_it():
     """`schema/detect.py::_inside`: computed over the slice alone, zero around it."""
-    from wl_preproc.schema.detect import _inside
+    from wl_xpreproc.schema.detect import _inside
 
     values = np.arange(10.0).reshape(5, 2)
     out = _inside(values, slice(1, 3), lambda inside: inside + 100.0)

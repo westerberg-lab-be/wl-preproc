@@ -4,8 +4,8 @@ import pytest
 
 @pytest.fixture(scope="module")
 def daemon_env(dj_conn, prefix):
-    from wl_preproc import daemon
-    from wl_preproc.schema import core, pipeline, request
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import core, pipeline, request
 
     pipeline.activate(prefix=prefix)
     core.activate(prefix=prefix)
@@ -162,7 +162,7 @@ def test_reaper_frees_a_stale_reservation_not_a_fresh_one(daemon_env, dj_conn, p
     reintroduce unnoticed — or any other change that frees a reservation
     that is not actually stale.
     """
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     # Read from the real tuple, not copied into the sentence above: the probe
     # is only reachable by the reaper because `core` is one of the modules it
@@ -260,9 +260,9 @@ def test_run_once_reports_what_it_did(daemon_env, prefix, tmp_path):
     """
     import datetime
 
-    from wl_preproc.schema import core, ingest, pipeline
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import core, ingest, pipeline
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     # Whatever earlier tests landed is not this test's subject: drain it, then
     # measure the steady state twice to establish that it IS steady.
@@ -342,7 +342,7 @@ def test_run_once_reports_what_it_did(daemon_env, prefix, tmp_path):
 
 def test_daemon_cli_still_works_with_no_archival_flags(prefix, dj_conn, capsys):
     """Controller ruling F: `--nas-root`/`--host`/`--share` are OPTIONAL on
-    `wlpp daemon` -- the NAS this pipeline would publish to does not exist
+    `wlxpp daemon` -- the NAS this pipeline would publish to does not exist
     yet, so a daemon that REQUIRED them would be unrunnable today. Calls the
     real CLI entry point, not `run_once` directly: the two are independent
     claims. `run_once`'s own Python defaults could be perfectly correct while
@@ -356,7 +356,7 @@ def test_daemon_cli_still_works_with_no_archival_flags(prefix, dj_conn, capsys):
     test file for the identical reason -- proving a CLI flag actually flows
     through, not just that the function under it accepts a keyword.
     """
-    from wl_preproc.cli.main import main
+    from wl_xpreproc.cli.main import main
 
     exit_code = main(["daemon", "--prefix", prefix])
     out = capsys.readouterr().out
@@ -392,7 +392,7 @@ def test_run_once_counts_keys_computed_not_tables_attempted(
     loop), so one table computing three keys reported 1 and a table computing
     none also reported 1. 1c-2's daily report is specified to be built on this
     dict."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     @core.schema
     class RunOnceOkSource(dj.Manual):
@@ -446,7 +446,7 @@ def test_run_once_reports_the_per_key_failures_populate_swallows(
     A stage failing on every one of its keys printed `errors: none`. Same class
     as the doctor's hardcoded `ok=True` already ruled Important.
     """
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     @core.schema
     class RunOnceBoomSource(dj.Manual):
@@ -495,7 +495,7 @@ def test_the_montage_stage_runs_before_the_link_stage(daemon_env, monkeypatch, p
     `ClockReference`, so it runs after the computed tables, and before the
     link stage, the listing and the NWB stages, which read its rows. What it
     writes counts into `populated`, and its failures into `errors`."""
-    import wl_preproc.listing.stage
+    import wl_xpreproc.listing.stage
 
     order = []
 
@@ -512,7 +512,7 @@ def test_the_montage_stage_runs_before_the_link_stage(daemon_env, monkeypatch, p
     monkeypatch.setattr(daemon_env, "_computed_tables", lambda: [])
     monkeypatch.setattr(daemon_env, "_montage_stage", montages)
     monkeypatch.setattr(daemon_env, "_link_stage", links)
-    monkeypatch.setattr(wl_preproc.listing.stage, "run_stage", lambda: (0, []))
+    monkeypatch.setattr(wl_xpreproc.listing.stage, "run_stage", lambda: (0, []))
 
     report = daemon_env.run_once(prefix=prefix)
 
@@ -524,7 +524,7 @@ def test_the_montage_stage_runs_before_the_link_stage(daemon_env, monkeypatch, p
 def test_doctor_reports_each_stale_job_state_and_reaps_nothing(
     daemon_env, dj_conn, monkeypatch, capsys, prefix
 ):
-    """`wlpp doctor`'s three stale-job states, and its read-only guarantee.
+    """`wlxpp doctor`'s three stale-job states, and its read-only guarantee.
 
     A previous fix round established all of this — the shipped check called
     `reap_stale_jobs` directly, so running the diagnostic deleted and re-pended
@@ -534,8 +534,8 @@ def test_doctor_reports_each_stale_job_state_and_reaps_nothing(
     monkeypatched counter, so `count_stale_jobs`'s real 24 h default decides
     it.
     """
-    from wl_preproc.cli import doctor
-    from wl_preproc.schema import core
+    from wl_xpreproc.cli import doctor
+    from wl_xpreproc.schema import core
 
     @core.schema
     class DoctorProbeSource(dj.Manual):
@@ -587,7 +587,7 @@ def test_doctor_reports_each_stale_job_state_and_reaps_nothing(
         assert daemon_env.count_stale_jobs(prefix=prefix, older_than_s=0) == 1
 
         # State: not checked. `count_stale_jobs` returns None -- not 0 -- when no
-        # schema is activated in this process, which is every bare `wlpp doctor`
+        # schema is activated in this process, which is every bare `wlxpp doctor`
         # today. Produced through the real mechanism, by making the activation
         # probe report what a bare invocation would.
         monkeypatch.setattr(daemon_env, "_any_schema_activated", lambda: False)
@@ -608,7 +608,7 @@ def test_computed_tables_is_no_longer_empty():
     """1c-1 left this returning [] with a comment naming 1c-4 as what extends
     it. The ordering lives there so later phases extend one list rather than
     inventing their own traversal."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     assert daemon._computed_tables() != []
 
@@ -630,8 +630,8 @@ def test_computed_tables_are_in_dependency_order():
     `test_the_daemon_path_alone_lifts_a_good_session_off_tier_d` is what
     actually proves.
     """
-    from wl_preproc import daemon
-    from wl_preproc.schema import core, coverage, timebase
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import core, coverage, timebase
 
     names = [table.__name__ for table in daemon._computed_tables()]
 
@@ -685,7 +685,7 @@ def test_every_computed_table_is_a_daemon_stage():
     them by direct insert rather than by `populate()`, and `schema/events.py`'s
     module docstring records why. Neither is a claim this test makes.
     """
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     short_name = {module.__name__: name for name, module in daemon._project_schema_modules()}
 
@@ -730,12 +730,12 @@ def test_every_schema_module_is_swept_for_job_tables():
     """
     import pkgutil
 
-    import wl_preproc.schema
-    from wl_preproc import daemon
+    import wl_xpreproc.schema
+    from wl_xpreproc import daemon
 
     expected = {
         name
-        for _finder, name, _ispkg in pkgutil.iter_modules(wl_preproc.schema.__path__)
+        for _finder, name, _ispkg in pkgutil.iter_modules(wl_xpreproc.schema.__path__)
         if not name.startswith("_") and name != "pipeline"
     }
     assert {name for name, _schema in daemon._project_schemas()} == expected
@@ -762,7 +762,7 @@ def test_every_schema_module_that_declares_default_paramsets_is_registered():
     it is checking. It never CALLS what it discovers, so it writes no row
     and needs no database.
     """
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     discovered = {
         name
@@ -800,19 +800,19 @@ import os
 
 import datajoint as dj
 
-from wl_preproc.schema._compat import apply_datajoint_compat
+from wl_xpreproc.schema._compat import apply_datajoint_compat
 
 apply_datajoint_compat()
-dj.config["database.host"] = os.environ["WLPP_PROBE_HOST"]
-dj.config["database.port"] = int(os.environ["WLPP_PROBE_PORT"])
-dj.config["database.user"] = os.environ["WLPP_PROBE_USER"]
-dj.config["database.password"] = os.environ["WLPP_PROBE_PASSWORD"]
+dj.config["database.host"] = os.environ["WLXPP_PROBE_HOST"]
+dj.config["database.port"] = int(os.environ["WLXPP_PROBE_PORT"])
+dj.config["database.user"] = os.environ["WLXPP_PROBE_USER"]
+dj.config["database.password"] = os.environ["WLXPP_PROBE_PASSWORD"]
 dj.logger.setLevel("ERROR")
 
-from wl_preproc.cli.main import main
-from wl_preproc.schema import paramset
+from wl_xpreproc.cli.main import main
+from wl_xpreproc.schema import paramset
 
-prefix = os.environ["WLPP_PROBE_PREFIX"]
+prefix = os.environ["WLXPP_PROBE_PREFIX"]
 counts = []
 for _attempt in range(2):
     assert main(["daemon", "--prefix", prefix]) == 0
@@ -824,8 +824,8 @@ print("PROBE " + json.dumps(counts))
 """
 
 
-def test_a_real_wlpp_daemon_invocation_registers_the_detection_paramsets(dj_conn):
-    """Finding H1's own acceptance test: `wlpp daemon`, the real CLI entry
+def test_a_real_wlxpp_daemon_invocation_registers_the_detection_paramsets(dj_conn):
+    """Finding H1's own acceptance test: `wlxpp daemon`, the real CLI entry
     point, against a database where nothing has ever registered a paramset.
 
     **This test registers nothing itself, which is the whole point.** Every
@@ -837,9 +837,9 @@ def test_a_real_wlpp_daemon_invocation_registers_the_detection_paramsets(dj_conn
     exactly why a whole subsystem shipped inert. This one fails if the
     `register_default_paramsets()` call is removed from `daemon.run_once`.
 
-    Runs `python -c` rather than `python -m wl_preproc.cli.main` so the child
+    Runs `python -c` rather than `python -m wl_xpreproc.cli.main` so the child
     can report what the database holds AFTER the CLI returns; it still calls
-    `wl_preproc.cli.main.main(["daemon", ...])`, the same function the
+    `wl_xpreproc.cli.main.main(["daemon", ...])`, the same function the
     console script dispatches to, so nothing about the production path is
     simulated. See `_PARAMSET_PROBE` above for why a subprocess is
     unavoidable here.
@@ -855,9 +855,9 @@ def test_a_real_wlpp_daemon_invocation_registers_the_detection_paramsets(dj_conn
     import subprocess
     import sys
 
-    from wl_preproc.eye.detect.registry import DETECTORS, OPT_IN
+    from wl_xpreproc.eye.detect.registry import DETECTORS, OPT_IN
 
-    # A bare `wlpp daemon` subprocess runs the default set, BMD left out (scaling design spec section 5): the
+    # A bare `wlxpp daemon` subprocess runs the default set, BMD left out (scaling design spec section 5): the
     # suite's own request for BMD (`tests/conftest.py`) does not reach it.
     n_default = len(DETECTORS) - len(OPT_IN)
     result = subprocess.run(
@@ -866,13 +866,13 @@ def test_a_real_wlpp_daemon_invocation_registers_the_detection_paramsets(dj_conn
         text=True,
         env={
             **os.environ,
-            "WLPP_PROBE_HOST": str(dj.config["database.host"]),
-            "WLPP_PROBE_PORT": str(dj.config["database.port"]),
-            "WLPP_PROBE_USER": str(dj.config["database.user"]),
-            "WLPP_PROBE_PASSWORD": str(dj.config["database.password"]),
+            "WLXPP_PROBE_HOST": str(dj.config["database.host"]),
+            "WLXPP_PROBE_PORT": str(dj.config["database.port"]),
+            "WLXPP_PROBE_USER": str(dj.config["database.user"]),
+            "WLXPP_PROBE_PASSWORD": str(dj.config["database.password"]),
             # Its own prefix, never the suite's `t_`: this must start from a
             # database in which nothing has registered anything.
-            "WLPP_PROBE_PREFIX": "h1_",
+            "WLXPP_PROBE_PREFIX": "h1_",
             "PYTHONDONTWRITEBYTECODE": "1",
         },
     )
@@ -885,15 +885,15 @@ def test_a_real_wlpp_daemon_invocation_registers_the_detection_paramsets(dj_conn
 
     # One shared validity mask paramset, and one detection paramset per
     # registered detector -- `detect.register_default_paramsets`'s own
-    # completeness claim, here observed through `wlpp daemon` instead of
+    # completeness claim, here observed through `wlxpp daemon` instead of
     # through a direct call.
     assert first_pass == {"eye_validity": 1, "eye_detection": n_default}, (
-        "wlpp daemon left the detection paramsets unregistered, so "
+        "wlxpp daemon left the detection paramsets unregistered, so "
         "EyeValidity.key_source and EyeDetection.key_source name zero "
         "candidates and the whole subsystem is inert in production"
     )
     assert second_pass == first_pass, (
-        "a second wlpp daemon pass registered more rows; registration must be "
+        "a second wlxpp daemon pass registered more rows; registration must be "
         "idempotent by content hash (paramset.register)"
     )
 
@@ -909,8 +909,8 @@ def test_count_stale_jobs_sees_the_jobs_tables_it_reads(dj_conn, prefix, tmp_pat
     `count_stale_jobs` AND visible in `job_tables()` — the accessor the report's
     snapshot now uses. Counted but invisible is the exact shape of the gap.
     """
-    from wl_preproc import daemon
-    from wl_preproc.schema import timebase
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import timebase
 
     timebase.activate(prefix=prefix)
 
@@ -970,7 +970,7 @@ def test_the_daemon_path_alone_lifts_a_good_session_off_tier_d(
     `events.populate_session` BY HAND first -- `tests/schema/test_coverage.py`,
     `tests/schema/test_events.py`, and `tests/schema/test_timebase.py`'s
     `provenance_session` fixture all do -- which is exactly why nothing caught
-    that production called it nowhere: `wl_preproc.schema.events.
+    that production called it nowhere: `wl_xpreproc.schema.events.
     populate_session` had zero non-test callers, and `coverage.TrialCoverage`
     was absent from `daemon._computed_tables()`.
 
@@ -1001,9 +1001,9 @@ def test_the_daemon_path_alone_lifts_a_good_session_off_tier_d(
     """
     import datetime
 
-    from wl_preproc.schema import core, coverage, ingest, pipeline, timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import core, coverage, ingest, pipeline, timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     daemon_env.activate_all(prefix=prefix)
 

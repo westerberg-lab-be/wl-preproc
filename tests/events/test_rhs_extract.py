@@ -23,7 +23,7 @@ def test_the_rhs_witness_counts_edges_rather_than_merely_finding_them():
     """
     import numpy as np
 
-    from wl_preproc.events.extract import StrobeWitness
+    from wl_xpreproc.events.extract import StrobeWitness
 
     # Three 500 us pulses at 1 ms spacing, 30 kHz: 15 samples high, 15 low.
     fs = 30_000.0
@@ -51,7 +51,7 @@ def test_rhs_witness_matches_the_emitted_word_count(tmp_path):
     cross-validated by its own `_coherent()`), and the timeline builder is
     `build_timeline`. `STIM_RECIPE` is used rather than a hand-built
     `SessionRecipe` because it is already this repo's "standalone Intan:
-    syncbox + rhs, tier B" fixture (`wl_preproc/synth/recipe.py`) -- the same
+    syncbox + rhs, tier B" fixture (`wl_xpreproc/synth/recipe.py`) -- the same
     recipe `tests/synth/test_rhs.py::test_every_code_word_gets_a_strobe_edge_in_the_rhs_digital_line`
     uses for the identical strobe-count regression one layer down, against
     `digitalin.dat` directly rather than through this module's extractor.
@@ -65,10 +65,10 @@ def test_rhs_witness_matches_the_emitted_word_count(tmp_path):
     and exactly what `extract_rhs_witness` expects, without threading the
     return value through.
     """
-    from wl_preproc.events import extract
-    from wl_preproc.synth.recipe import STIM_RECIPE
-    from wl_preproc.synth.rhs import write_rhs
-    from wl_preproc.synth.timeline import build_timeline
+    from wl_xpreproc.events import extract
+    from wl_xpreproc.synth.recipe import STIM_RECIPE
+    from wl_xpreproc.synth.rhs import write_rhs
+    from wl_xpreproc.synth.timeline import build_timeline
 
     truth = build_timeline(STIM_RECIPE)
     out = tmp_path / "rhs"

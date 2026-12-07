@@ -17,7 +17,7 @@ import pytest
 
 from tests.cli.test_detect_report import _detection_row, _land_session, _line_for, _section, _subsection
 from tests.identities import new_animal
-from wl_preproc.cli.report import build_report
+from wl_xpreproc.cli.report import build_report
 
 _LONG_AGO = datetime.datetime(2025, 1, 1)
 _HEADING = "Agreement across the detectors that ran, per session per eye (24 h)"
@@ -28,8 +28,8 @@ _VOCABULARY = "saccade,fixation"
 def quality_schema(dj_conn, prefix):
     from dataclasses import asdict
 
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
-    from wl_preproc.schema import consensus, detect, ingest, main_sequence, paramset, timebase
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.schema import consensus, detect, ingest, main_sequence, paramset, timebase
 
     consensus.activate(prefix=prefix)
     main_sequence.activate(prefix=prefix)
@@ -50,7 +50,7 @@ def _detect(schema, session, trace, *, status="computed"):
     daemon pass in the suite tries to fit it. One detector is no pair, and
     not every registered one, so `DetectorAgreement` and `DetectionQuality`
     never take it up."""
-    from wl_preproc.schema import detect, main_sequence
+    from wl_xpreproc.schema import detect, main_sequence
 
     row = _detection_row(session.subject, session.session_datetime, trace, schema.validity, schema.detection,
                          status=status, n_samples=100 if status == "computed" else None,
@@ -70,7 +70,7 @@ def _quality(schema, session, trace, as_saccade, as_fixation, *, metric="krippen
     """`DetectionQuality`'s two rows for `trace`, one per glissade
     convention, each over `compared` samples; a value of None is an
     undefined score."""
-    from wl_preproc.schema import consensus
+    from wl_xpreproc.schema import consensus
 
     consensus.DetectionQuality.insert(
         ({**session.key, "trace": trace, "validity_paramset_type": "eye_validity",
@@ -172,8 +172,8 @@ def test_the_history_is_earlier_sessions_scored_alike(quality_schema, tmp_path, 
     it."""
     from dataclasses import asdict
 
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
-    from wl_preproc.schema import paramset
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.schema import paramset
 
     animal = new_animal()
 

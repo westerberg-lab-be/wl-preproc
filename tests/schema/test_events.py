@@ -7,7 +7,7 @@ import itertools
 
 import pytest
 
-from wl_preproc.schema import events
+from wl_xpreproc.schema import events
 
 
 @pytest.fixture(scope="module")
@@ -21,8 +21,8 @@ def test_event_types_are_projected_from_the_frozen_marker_enum(events_activated)
     second list. A marker added to the frozen contract must appear here by
     construction -- a hand-listed copy is the shape that has been missed three
     times in this repository (ingest, timebase, ephys)."""
-    from wl_preproc.contracts.events import Marker
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.contracts.events import Marker
+    from wl_xpreproc.schema import pipeline
 
     events.sync_event_types()
     stored = set(pipeline.event.EventType.to_arrays("event_type"))
@@ -35,7 +35,7 @@ def test_behavior_recording_is_one_per_session_by_construction(events_activated)
     what makes 'relative to recording start' the same number as session time
     (t=0 at the first barcode) -- and a second recording per session is
     unrepresentable rather than merely discouraged."""
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     assert pipeline.event.BehaviorRecording.primary_key == [
         "subject",
@@ -54,9 +54,9 @@ def ci_session(events_activated, dj_conn, prefix, tmp_path):
     """A landed CI-recipe session, with Lab/Subject/Session in place and its
     files on disk, but nothing from this module populated yet.
     """
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = RECIPES["ci"]
     generate_session(tmp_path, recipe)
@@ -91,7 +91,7 @@ def test_populate_session_builds_the_canonical_trial_and_block_lists(ci_session)
     block-to-trial associations `synth/timeline.py` planted, recovered purely
     from the sync box's own decoded code stream.
     """
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     session_key, session_dir, recipe = ci_session
 
@@ -154,7 +154,7 @@ def test_populate_session_is_idempotent(ci_session):
     duplicate rows -- every insert carries skip_duplicates=True so a retried
     ingest, or a second daemon pass, does not fail or double the trial list.
     """
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     session_key, session_dir, _recipe = ci_session
 
@@ -171,10 +171,10 @@ def test_populate_session_writes_the_measured_times(ci_session):
     copy is the same value rounded to float32 (design spec `2026-11-17-full-precision-trial-times-design.md`)."""
     import numpy as np
 
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.events.runs import stored_doubles
-    from wl_preproc.schema import core, pipeline
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.events.runs import stored_doubles
+    from wl_xpreproc.schema import core, pipeline
+    from wl_xpreproc.timebase.clock import clock_for
 
     session_key, session_dir, _recipe = ci_session
     events.populate_session(session_key, session_dir)
@@ -198,7 +198,7 @@ def test_no_array_is_ever_written_to_event_attribute_blob(ci_session):
     """Constraint: scalars only into Event. attribute_blob is never touched by
     this module -- every attribute row it builds carries a stringified scalar
     in attribute_value, and attribute_blob is left NULL throughout."""
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     session_key, session_dir, _recipe = ci_session
 
@@ -219,9 +219,9 @@ def test_a_genuinely_truncated_trial_falls_back_to_the_last_stream_event():
     `AssembledTrial` -- a stream that ends right after `TRIAL_START`, with no
     `TRIAL_NUMBER` payload, no outcome, and no `TRIAL_END` at all.
     """
-    from wl_preproc.contracts.events import Escape, Marker, decode_stream, encode_payload
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.schema.events import _trial_stop_time
+    from wl_xpreproc.contracts.events import Escape, Marker, decode_stream, encode_payload
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.schema.events import _trial_stop_time
 
     words = [(0.0, Marker.SESSION_START.value), (1.0, Marker.TRIAL_START.value)]
     # The TRIAL_NUMBER payload must actually land -- assemble() matches
@@ -279,15 +279,15 @@ def test_an_abandoned_trial_whose_block_closed_prefers_the_block_boundary():
     strictly greater than block_one.end_s, tripping the very invariant this
     round adds.
     """
-    from wl_preproc.contracts.events import (
+    from wl_xpreproc.contracts.events import (
         Escape,
         Marker,
         decode_stream,
         encode_payload,
     )
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.schema.events import _containing_block, _trial_stop_time
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.schema.events import _containing_block, _trial_stop_time
 
     words = []
     words.extend(encode_payload(Escape.BLOCK_START, [1, int(SyntheticTask.RF_MAP)]))
@@ -341,15 +341,15 @@ def test_an_abandoned_trial_whose_block_never_closed_falls_to_the_next_trial():
     (checked by hand before writing this comment; see fix round 2's report),
     which is a different, later value than trial 2's start here.
     """
-    from wl_preproc.contracts.events import (
+    from wl_xpreproc.contracts.events import (
         Escape,
         Marker,
         decode_stream,
         encode_payload,
     )
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.schema.events import _containing_block, _trial_stop_time
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.schema.events import _containing_block, _trial_stop_time
 
     words = []
     words.extend(encode_payload(Escape.BLOCK_START, [1, int(SyntheticTask.RF_MAP)]))
@@ -398,15 +398,15 @@ def test_a_trial_whose_real_end_arrives_after_its_block_closed():
     strictly after block 1's own end -- exactly the shape round 2's
     un-narrowed assertion would have crashed a real session's ingest on.
     """
-    from wl_preproc.contracts.events import (
+    from wl_xpreproc.contracts.events import (
         Escape,
         Marker,
         decode_stream,
         encode_payload,
     )
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.schema.events import _containing_block, _trial_stop_time
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.schema.events import _containing_block, _trial_stop_time
 
     words = []
     words.extend(encode_payload(Escape.BLOCK_START, [1, int(SyntheticTask.RF_MAP)]))
@@ -449,7 +449,7 @@ def test_a_trial_whose_real_end_arrives_after_its_block_closed():
 def _faulted_run_stream():
     """Run 1: trial 1 complete, trial 2 faults (number, then nothing) and
     the run sends no BLOCK_END. Run 2: trial 3 complete, closed."""
-    from wl_preproc.contracts.events import Escape, Marker, decode_stream, encode_payload
+    from wl_xpreproc.contracts.events import Escape, Marker, decode_stream, encode_payload
 
     words = [*encode_payload(Escape.BLOCK_START, [1, 0]),
              Marker.TRIAL_START.value, *encode_payload(Escape.TRIAL_NUMBER, [0, 1]),
@@ -465,8 +465,8 @@ def test_an_unclosed_block_keeps_its_own_trials_and_no_later_ones():
     """Today the open block reaches the end of the stream and takes trial 3,
     which is block 2's. It ends, for containment, where block 2 starts. Each
     run here has one block."""
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.schema.events import _containing_block
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.schema.events import _containing_block
 
     decoded = _faulted_run_stream()
     assembly = assemble(decoded)
@@ -478,8 +478,8 @@ def test_a_faulted_trial_stops_inside_its_own_block():
     """Its inferred stop is capped at its block's stop, the block's last
     event, rather than reaching across the gap to the next run's first
     trial."""
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.schema.events import _block_stop_time, _containing_block, _trial_stop_time
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.schema.events import _block_stop_time, _containing_block, _trial_stop_time
 
     decoded = _faulted_run_stream()
     assembly = assemble(decoded)
@@ -497,9 +497,9 @@ def test_populate_session_stores_a_faulted_run_and_its_trial_with_no_outcome(eve
     """Through the generator and the database: block 1 sends no BLOCK_END
     and its last trial (trial 3) faults. Each block keeps its own trials,
     and the faulted trial stores with no outcome, stopping inside block 1."""
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import CI_RECIPE, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import CI_RECIPE, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "subject": "rtfault1",
                                            "unclosed_blocks": [1], "faulted_trials": [3]})
@@ -524,9 +524,9 @@ def test_populate_session_stores_a_faulted_run_and_its_trial_with_no_outcome(eve
 def test_a_hang_stores_with_no_outcome_and_its_recorded_end():
     """wl-xcon's hang: no outcome marker, then TRIAL_END (design spec
     `2026-10-01-runs-and-trials-design.md` section 3.1)."""
-    from wl_preproc.contracts.events import Escape, Marker, decode_stream, encode_payload
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.schema.events import _trial_stop_time
+    from wl_xpreproc.contracts.events import Escape, Marker, decode_stream, encode_payload
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.schema.events import _trial_stop_time
 
     words = [Marker.TRIAL_START.value, *encode_payload(Escape.TRIAL_NUMBER, [0, 1]), Marker.TRIAL_END.value]
     decoded = decode_stream(_stream_at_1ms(words))
@@ -541,9 +541,9 @@ def test_populate_session_stores_the_first_of_a_repeated_number_and_none_too_lar
     stored and its repeat is not; a number above element-event's smallint is
     left out rather than failing the session; every strobed number stays in
     `Event`, so both are recoverable for the file's notes."""
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import CI_RECIPE, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import CI_RECIPE, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "subject": "rtnums1",
                                            "trial_numbers": [1, 2, 2, 40000]})
@@ -570,9 +570,9 @@ def test_populate_session_measures_each_run_into_core_run(events_activated, dj_c
     element-event has no run level, so `core.Run` holds each measured run.
     Run 1's block is unclosed, so run 1 faulted: no RUN_END, and its stop is
     its last event, before run 2 starts."""
-    from wl_preproc.schema import core, pipeline
-    from wl_preproc.synth.recipe import CI_RECIPE, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import core, pipeline
+    from wl_xpreproc.synth.recipe import CI_RECIPE, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "subject": "rtruns1", "runs": True,
                                            "unclosed_blocks": [1], "faulted_trials": [3]})
@@ -606,9 +606,9 @@ def test_a_faulted_trial_stops_inside_its_own_run_when_runs_are_marked():
     runs: run 1's block never closes and its trial 2 faults. The block's stop
     and the trial's are run 1's last event, never run 2's RUN_START (final
     review C1)."""
-    from wl_preproc.contracts.events import Escape, Marker, decode_stream, encode_payload
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.schema.events import _block_stop_time, _containing_block, _trial_stop_time
+    from wl_xpreproc.contracts.events import Escape, Marker, decode_stream, encode_payload
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.schema.events import _block_stop_time, _containing_block, _trial_stop_time
 
     run_one = [*encode_payload(Escape.RUN_START, [1, 0]), *encode_payload(Escape.BLOCK_START, [1, 0]),
                Marker.TRIAL_START.value, *encode_payload(Escape.TRIAL_NUMBER, [0, 1]),
@@ -635,9 +635,9 @@ def _populate_generated(tmp_path, subject, when, mutate=None, clock=None, **upda
     """Generate a session, `mutate` its folder, land it by hand and stage its
     events. `clock`, where given, is recorded as its clock first, as one
     chosen before the folder changed stands (amendment 3)."""
-    from wl_preproc.schema import pipeline, timebase
-    from wl_preproc.synth.recipe import CI_RECIPE, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import pipeline, timebase
+    from wl_xpreproc.synth.recipe import CI_RECIPE, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = SessionRecipe.model_validate({**CI_RECIPE.model_dump(), "subject": subject, **update})
     generate_session(tmp_path, recipe)
@@ -657,7 +657,7 @@ def _populate_generated(tmp_path, subject, when, mutate=None, clock=None, **upda
 
 
 def _block_attributes(key, name):
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     rows = (pipeline.trial.Block.Attribute & key & {"attribute_name": name}).to_dicts()
     return {row["block_id"]: row["attribute_value"] for row in rows}
@@ -668,7 +668,7 @@ def test_populate_session_keeps_the_rig_record_of_each_run_and_each_blocks_facts
     """Run 1 faulted (its block unclosed), and wl-xcon's end row says so; run
     2 finished. Each block keeps whether it closed and the block type its
     trials' lines name."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     recipe, key = _populate_generated(tmp_path, "slrig1", datetime.datetime(2027, 7, 20, 9, 0),
                                       runs=True, unclosed_blocks=[1])
@@ -693,7 +693,7 @@ def test_a_block_whose_trials_name_two_types_has_none(events_activated, dj_conn,
 
     _recipe, key = _populate_generated(tmp_path, "slrig2", datetime.datetime(2027, 7, 21, 9, 0), mutate=rename_one)
     assert _block_attributes(key, "block_type") == {2: "block-2"}
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     assert len(core.RunRecordProblem & key) == 0  # no runs measured, so no run record is missing
 
@@ -703,7 +703,7 @@ def test_a_rig_value_longer_than_its_column_is_cut_not_a_failed_session(events_a
     stage on every pass, so it is cut to the column."""
     import json
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def long_task(session_dir):
         path = session_dir / "xcon" / "runs.jsonl"
@@ -720,7 +720,7 @@ def test_a_rig_value_longer_than_its_column_is_cut_not_a_failed_session(events_a
 def test_problems_reading_the_rigs_run_record_are_kept(events_activated, dj_conn, tmp_path):
     """A line the reader cannot use, and a session with measured runs and no
     run record at all, are kept for the listing (final review M2)."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def one_bad_line(session_dir):
         path = session_dir / "xcon" / "runs.jsonl"
@@ -746,7 +746,7 @@ _MEMBER = {"kind": "member", "name": "J. W.", "account": "acct-1", "issuer": "ht
 
 
 def _rig_record(**update):
-    from wl_preproc.synth.recipe import RigRecordSpec, RigWarningSpec
+    from wl_xpreproc.synth.recipe import RigRecordSpec, RigWarningSpec
 
     return RigRecordSpec(**{"session_kind": "training", "warnings": (
         RigWarningSpec(code="default-calibration"),
@@ -758,7 +758,7 @@ def test_populate_session_keeps_the_rigs_kind_calibration_and_accepted_warnings(
     """The session's kind and calibration, each measured run's calibration,
     and each accepted warning as wl-xcon wrote it, its run joined to the
     measured run's number: wl-xcon's run 1, from 0, is run number 2."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     recipe, key = _populate_generated(tmp_path, "slkind1", datetime.datetime(2027, 7, 26, 9, 0), runs=True,
                                       rig_record=_rig_record())
@@ -766,7 +766,7 @@ def test_populate_session_keeps_the_rigs_kind_calibration_and_accepted_warnings(
     record = (core.SessionRecord & key).fetch1()
     assert (record["session_kind"], record["calibration_id"], record["calibration_standard"],
             record["calibration_measured_on"]) == ("training", calibration, 0, "2027-03-01")
-    from wl_preproc.synth.peripherals import RIG_CONES
+    from wl_xpreproc.synth.peripherals import RIG_CONES
 
     assert record["calibration_cones"] == RIG_CONES  # a nested record, its nulls included, read back unchanged
     assert [(row["run_number"], row["calibration_id"]) for row in
@@ -789,8 +789,8 @@ def test_a_warning_for_a_run_the_recording_did_not_measure_has_no_run_number(eve
     rig's line for run 3 is read."""
     import json
 
-    from wl_preproc.schema import core
-    from wl_preproc.synth.recipe import RigWarningSpec
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.recipe import RigWarningSpec
 
     def a_third_run(session_dir):
         path = session_dir / "xcon" / "runs.jsonl"
@@ -809,7 +809,7 @@ def test_problems_reading_the_rigs_session_record_are_kept_with_the_runs(events_
     the listing as its `rig_record_problem` flags."""
     import json
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def unknown_kind(session_dir):
         path = session_dir / "xcon" / "config.json"
@@ -828,7 +828,7 @@ def test_problems_reading_the_rigs_session_record_are_kept_with_the_runs(events_
 def test_a_session_read_again_keeps_one_record_of_its_kind_and_warnings(events_activated, dj_conn, tmp_path):
     """The event stage reads a session again when asked; it adds nothing
     twice (design spec section 8, item 2)."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     recipe, key = _populate_generated(tmp_path, "slkind4", datetime.datetime(2027, 7, 29, 9, 0), runs=True,
                                       rig_record=_rig_record())
@@ -840,7 +840,7 @@ def test_a_session_read_again_keeps_one_record_of_its_kind_and_warnings(events_a
 def test_a_session_without_a_rig_record_keeps_no_kind(events_activated, dj_conn, tmp_path):
     """A recording wl-xcon did not run has no `config.json`: no row, and no
     problem for it."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     _recipe, key = _populate_generated(tmp_path, "slkind5", datetime.datetime(2027, 7, 30, 9, 0))
     assert (len(core.SessionRecord & key), len(core.AcceptedWarning & key), len(core.RunRecordProblem & key)) == (
@@ -850,8 +850,8 @@ def test_a_session_without_a_rig_record_keeps_no_kind(events_activated, dj_conn,
 def test_a_warning_for_a_run_with_no_start_row_has_no_run_number(events_activated, dj_conn, tmp_path):
     """Review Focus 1: wl-xcon's run 7 has no row in `runs.jsonl`, so no number
     to join it by."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.recipe import RigWarningSpec
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.recipe import RigWarningSpec
 
     _recipe, key = _populate_generated(tmp_path, "slkind6", datetime.datetime(2027, 7, 31, 9, 0), runs=True,
                                        rig_record=_rig_record(warnings=(RigWarningSpec(code="head-free", run=7,
@@ -865,7 +865,7 @@ def test_a_record_without_its_runs_keeps_the_kind_and_unjoined_warnings(events_a
     the kind and the warnings are kept, and no warning names a run, since
     nothing joins wl-xcon's runs to the measured ones; the missing run record
     is the one problem, as before."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def no_runs(session_dir):
         (session_dir / "xcon" / "runs.jsonl").unlink()
@@ -884,7 +884,7 @@ def test_a_warnings_sentence_in_any_script_is_kept_as_written(events_activated, 
     """Review Focus 4: a sentence beyond ASCII is stored as written."""
     import json
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     sentence = "Gamma Δ ≠ 2.2 — ¿calibración? 校准"
 
@@ -905,7 +905,7 @@ def test_a_record_of_another_animal_keeps_no_kind_and_no_warnings(events_activat
     (the session kind's deferred minor 1)."""
     import json
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def another_animal(session_dir):
         path = session_dir / "xcon" / "config.json"
@@ -916,7 +916,7 @@ def test_a_record_of_another_animal_keeps_no_kind_and_no_warnings(events_activat
     assert (len(core.SessionRecord & key), len(core.AcceptedWarning & key)) == (0, 0)
     # So its NWB file has no `rig_record` module: the builder writes one only
     # for what this returns (the minors' review, Minor 4).
-    from wl_preproc.nwb.gather import _rig_record as gathered
+    from wl_xpreproc.nwb.gather import _rig_record as gathered
 
     assert gathered(key, {1, 2}) is None
     assert "config.json names subject 'zorro', not 'slkind9', so its kind, calibration and warnings are not this " \
@@ -926,8 +926,8 @@ def test_a_record_of_another_animal_keeps_no_kind_and_no_warnings(events_activat
 def test_a_warnings_run_that_will_not_fit_is_a_problem_and_names_no_run(events_activated, dj_conn, tmp_path):
     """Stored with no run, and flagged, so it is not taken silently for one
     accepted at the session's open (the session kind's deferred minor 2)."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.recipe import RigWarningSpec
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.recipe import RigWarningSpec
 
     _recipe, key = _populate_generated(tmp_path, "slkind10", datetime.datetime(2027, 8, 4, 9, 0), runs=True,
                                        rig_record=_rig_record(warnings=(RigWarningSpec(code="head-free", run=70000,
@@ -942,8 +942,8 @@ def test_a_lone_surrogate_in_a_warnings_text_is_kept_and_the_stage_completes(eve
     """The training records' final review's I1, in ask 5's columns: a name
     typed at the rig with half an emoji is kept as its escape rather than
     failing the session's events stage on every pass."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.recipe import RigWarningSpec
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.recipe import RigWarningSpec
 
     _recipe, key = _populate_generated(tmp_path, "slsurr1", datetime.datetime(2027, 9, 1, 9, 0), runs=True,
                                        rig_record=_rig_record(warnings=(
@@ -955,8 +955,8 @@ def test_populate_session_keeps_the_rigs_display_setup(events_activated, dj_conn
     """Each eye's visible field, where the session's `config.json` records
     one (design spec `2026-11-06-eye-lost-data-and-region-design.md`
     section 7); a session whose config records none has no row."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.peripherals import RIG_SETUP
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.peripherals import RIG_SETUP
 
     _recipe, key = _populate_generated(tmp_path / "with", "slsetup1", datetime.datetime(2027, 7, 27, 9, 0), runs=True)
     _recipe, bare = _populate_generated(tmp_path / "without", "slsetup2", datetime.datetime(2027, 7, 27, 9, 0),
@@ -972,7 +972,7 @@ def test_the_run_record_keeps_the_task_hash(events_activated, dj_conn, tmp_path)
     naming a path (wl-xcon before its engine build C1) stores null."""
     import json
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     digest = "sha256:" + "ab12" * 16
 
@@ -1000,7 +1000,7 @@ def test_a_recorded_task_code_the_stream_contradicts_is_said_and_each_new_form_r
     5 and section 2a item 5)."""
     import json
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     def miscode(session_dir):
         path = session_dir / "xcon" / "runs.jsonl"

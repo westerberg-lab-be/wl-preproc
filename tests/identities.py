@@ -41,7 +41,7 @@ import dataclasses
 import datetime
 import itertools
 
-from wl_preproc.ingest.landing import SUBJECT_MAX_LEN
+from wl_xpreproc.ingest.landing import SUBJECT_MAX_LEN
 
 if __name__ != "tests.identities":
     # Under another name it would be a second module counting again from one,

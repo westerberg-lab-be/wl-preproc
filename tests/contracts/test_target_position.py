@@ -1,6 +1,6 @@
 import pytest
 
-from wl_preproc.contracts.events import (
+from wl_xpreproc.contracts.events import (
     DVA_OFFSET,
     PAYLOAD_WORD_COUNTS,
     Escape,
@@ -99,7 +99,7 @@ def test_task_codes_one_to_seven_are_retired():
     (wl-xcon's paradigm design section 3.2, answer 5b): every task takes a
     code 100-255 from wl-xtasks, and wl-xcon never strobed one but 0. The
     class mirrors only what wl-xtasks allocates, and none is yet."""
-    from wl_preproc.contracts import events
+    from wl_xpreproc.contracts import events
 
     assert list(TaskTypeCode) == []
     assert events.GAZE_CALIBRATION_TASK_CODE is None

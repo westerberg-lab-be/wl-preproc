@@ -2,7 +2,7 @@
 
 
 def test_all_four_elements_activate(dj_conn, prefix):
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     pipeline.activate(prefix=prefix)
     for name in ("lab", "subject", "session", "event"):
@@ -27,7 +27,7 @@ def test_all_four_elements_activate(dj_conn, prefix):
 
 
 def test_session_table_exists_and_is_keyed_as_elements_expects(dj_conn, prefix):
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     pipeline.activate(prefix=prefix)
     assert set(pipeline.session.Session.primary_key) == {"subject", "session_datetime"}
@@ -37,7 +37,7 @@ def test_experimenter_is_supplied_to_element_session(dj_conn):
     """element-session references `Experimenter`; element-lab provides `User`.
     Supplying the name is exactly what a linking module is for, and without it
     activation fails with an unresolved foreign key."""
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     assert pipeline.Experimenter is pipeline.lab.User
 
@@ -46,22 +46,22 @@ def test_array_ephys_is_not_activated(dj_conn):
     """Phase 2 precondition: element-array-ephys declares 14 longblob attributes
     that silently destroy array data under DataJoint 2.x (upstream issue #230).
     It must not appear until that is fixed."""
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     assert not hasattr(pipeline, "ephys")
     assert not hasattr(pipeline, "probe")
 
 
 def test_the_default_prefix_builds_the_schema_names_the_spec_names(monkeypatch):
-    """Design spec section 3 names `wlpp_lab`, `wlpp_subject`, `wlpp_session`,
-    `wlpp_event`, `wlpp_coverage`, `wlpp_request`, `wlpp_paramset`.
+    """Design spec section 3 names `wlxpp_lab`, `wlxpp_subject`, `wlxpp_session`,
+    `wlxpp_event`, `wlxpp_coverage`, `wlxpp_request`, `wlxpp_paramset`.
 
     Every `activate()` interpolates `f"{prefix}lab"` with **no separator in the
     f-string**, so the prefix has to carry one. It did not until 2026-08-14 —
-    the default was `"wlpp"`, which builds `wlpplab`, `wlppsubject`,
-    `wlppcore` and six more. Nothing on this branch could see it: the whole
+    the default was `"wlxpp"`, which builds `wlxpplab`, `wlxppsubject`,
+    `wlxppcore` and six more. Nothing on this branch could see it: the whole
     suite runs at `prefix="t_"`, which supplies its own separator, so the
-    production default was never once exercised. The first `wlpp daemon` in the
+    production default was never once exercised. The first `wlxpp daemon` in the
     lab would have created nine wrongly-named databases, and renaming a schema
     after that is a migration on live foreign-keyed tables.
 
@@ -71,9 +71,9 @@ def test_the_default_prefix_builds_the_schema_names_the_spec_names(monkeypatch):
     reaches is replaced by a recorder, so the database names below are the f-
     strings the production code actually builds, not a restatement of them.
     """
-    from wl_preproc.schema import DEFAULT_PREFIX, core, coverage, paramset, pipeline, request
+    from wl_xpreproc.schema import DEFAULT_PREFIX, core, coverage, paramset, pipeline, request
 
-    assert DEFAULT_PREFIX == "wlpp_", (
+    assert DEFAULT_PREFIX == "wlxpp_", (
         "the prefix must carry its own separator; the f-strings in each "
         "activate() do not supply one"
     )
@@ -110,20 +110,20 @@ def test_the_default_prefix_builds_the_schema_names_the_spec_names(monkeypatch):
 
     assert set(built) == {
         # Spec section 3, exactly.
-        "wlpp_lab",
-        "wlpp_subject",
-        "wlpp_session",
-        "wlpp_event",
-        "wlpp_coverage",
-        "wlpp_request",
-        "wlpp_paramset",
+        "wlxpp_lab",
+        "wlxpp_subject",
+        "wlxpp_session",
+        "wlxpp_event",
+        "wlxpp_coverage",
+        "wlxpp_request",
+        "wlxpp_paramset",
         # Two the spec's table does not list by these names, pinned so that the
-        # full set is asserted rather than a convenient subset: `wlpp_trial` is
+        # full set is asserted rather than a convenient subset: `wlxpp_trial` is
         # element-event's second schema (its `trial` submodule activates
-        # separately from `event`), and `wlpp_core` consolidates the spec's
+        # separately from `event`), and `wlxpp_core` consolidates the spec's
         # `block.py`/`montage.py`/`sync.py` rows into one module, as built.
-        "wlpp_trial",
-        "wlpp_core",
+        "wlxpp_trial",
+        "wlxpp_core",
     }
 
 
@@ -149,7 +149,7 @@ def test_activation_is_idempotent(dj_conn, monkeypatch, prefix):
     dying with "The schema is already activated for schema u_lab" -- exactly
     the trap the consolidation exists to prevent, in the file it touched most.
     """
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     pipeline.activate(prefix=prefix)  # real activation, or already done -- either is fine
 

@@ -19,7 +19,7 @@ def _rig(session_s: float, jitter: float = 0.0) -> float:
 
 
 def _change(line, code=4130, coded=True):
-    from wl_preproc.events.rigrecords import ParameterChange
+    from wl_xpreproc.events.rigrecords import ParameterChange
 
     return ParameterChange(line=line, sequence=line, name="reward_ml", was="0.2", now="0.25", run_index=0,
                            event_code=code, coded=coded, by_kind="box", by_name="rig-a", by_account=None,
@@ -27,7 +27,7 @@ def _change(line, code=4130, coded=True):
 
 
 def _control(line, kind="pause", code=4131, at=None, coded=True):
-    from wl_preproc.events.rigrecords import Control
+    from wl_xpreproc.events.rigrecords import Control
 
     return Control(line=line, kind=kind, at=at, at_local=None, trial_index=line, run_index=0, event_code=code,
                    coded=coded, detail="{}", by_kind="box", by_name="rig-a", by_account=None, by_issuer=None,
@@ -35,7 +35,7 @@ def _control(line, kind="pause", code=4131, at=None, coded=True):
 
 
 def _records(changes=(), controls=()):
-    from wl_preproc.events.rigrecords import RigRecords
+    from wl_xpreproc.events.rigrecords import RigRecords
 
     return RigRecords(changes=tuple(changes), controls=tuple(controls), problems=())
 
@@ -44,8 +44,8 @@ def test_the_sessions_codes_are_its_simple_events_by_number_not_a_payloads_words
     """A payload word equal to a framework code's number is not that code:
     `decode_stream` reads payloads by position, and only its simple events
     are codes a row can have strobed."""
-    from wl_preproc.contracts.events import Escape, decode_stream, encode_payload
-    from wl_preproc.events.rigtiming import code_times
+    from wl_xpreproc.contracts.events import Escape, decode_stream, encode_payload
+    from wl_xpreproc.events.rigtiming import code_times
 
     words = [(1.0, 4130), *((2.0 + 0.001 * i, word) for i, word in enumerate(encode_payload(
         Escape.TRIAL_NUMBER, [0, 4130]))), (3.0, 4131), (4.0, 4130)]
@@ -55,7 +55,7 @@ def test_the_sessions_codes_are_its_simple_events_by_number_not_a_payloads_words
 def test_each_row_takes_the_time_of_its_numbers_occurrence_in_order():
     """The n-th row of a file carrying a number takes the n-th occurrence of
     that number; each file's rows are counted alone."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     codes = {4130: [10.0, 20.0], 4131: [12.0, 30.0], 4132: [14.0], 4134: [13.0]}
     timing = time_records(_records(
@@ -70,7 +70,7 @@ def test_a_count_that_disagrees_leaves_that_numbers_rows_untimed_and_names_both_
     """A code the recording lost, or one strobed with no row (wl-xcon's
     corrections 2 and 3), leaves that number's rows untimed; the other
     numbers' rows are timed."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     codes = {4130: [10.0, 20.0, 25.0], 4131: [12.0], 4134: [13.0, 15.0]}
     timing = time_records(_records(
@@ -89,7 +89,7 @@ def test_a_tasks_own_code_with_a_framework_codes_number_untimes_that_numbers_row
     number (wl-xcon's XC-382, a load-time warning there) is one more such
     code than the change log has rows, so no change is timed by it; the
     pause, another number, still is."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     timing = time_records(_records(changes=[_change(1), _change(2)], controls=[_control(1)]),
                           {4130: [5.0, 10.0, 20.0], 4131: [12.0]}, [])
@@ -101,7 +101,7 @@ def test_a_tasks_own_code_with_a_framework_codes_number_untimes_that_numbers_row
 def test_a_row_that_does_not_say_its_code_is_untimed():
     """Amendment 2: written before wl-xcon carried `event_code`, it is
     unknown, so neither joined nor fitted; one problem per file."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     timing = time_records(_records(changes=[_change(1, None, coded=False), _change(2, None, coded=False)],
                                    controls=[_control(1, "note", None, at=_rig(5.0), coded=False)]),
@@ -117,7 +117,7 @@ def test_a_control_that_strobed_nothing_is_timed_through_the_rigs_clock():
     """The run rows' instants and the coded controls' instants, against
     their codes, fit the rig's clock; a note, which strobes nothing, is
     timed through it."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     timing = time_records(_records(controls=[_control(1, at=_rig(12.0)), _control(2, "note", None, at=_rig(40.0))]),
                           {4131: [12.0]}, [(_rig(0.0), 0.0), (_rig(60.0), 60.0)])
@@ -135,7 +135,7 @@ def test_the_rigs_clock_is_fitted_within_its_stated_jitter():
     their codes (`synth/peripherals.py`'s `RIG_STAMP_JITTER_S`), over a short
     session and an hour, fit within the limit, the drift found to the ppm
     the jitter allows."""
-    from wl_preproc.events.rigtiming import RIG_CLOCK_LIMIT_S, fit_rig_clock
+    from wl_xpreproc.events.rigtiming import RIG_CLOCK_LIMIT_S, fit_rig_clock
 
     generator = random.Random(20271018)
     for duration_s, n in ((15.0, 4), (3600.0, 60)):
@@ -149,7 +149,7 @@ def test_a_rig_clock_re_anchored_mid_session_has_no_fit():
     """A resumed session's process anchors the rig's clock again; one line
     cannot follow the step, so there is no fit, and the controls that needed
     it say why."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     step = 2.0
     instants = [(_rig(0.0), 0.0), (_rig(30.0), 30.0), (_rig(40.0) + step, 40.0), (_rig(90.0) + step, 90.0)]
@@ -168,7 +168,7 @@ def test_a_rig_whose_instants_do_not_advance_or_run_backwards_has_no_fit():
     of zero, failing the session's events stage on every pass; two that run
     backwards, as two killed processes across a backward re-anchor leave,
     timed a note 100 s before the session. Neither is a clock."""
-    from wl_preproc.events.rigtiming import fit_rig_clock
+    from wl_xpreproc.events.rigtiming import fit_rig_clock
 
     assert fit_rig_clock([(ZERO, 0.0), (ZERO, 10.0), (ZERO, 20.0)]) == (
         "its instants do not advance with the recording's")
@@ -178,14 +178,14 @@ def test_a_rig_whose_instants_do_not_advance_or_run_backwards_has_no_fit():
 def test_a_rate_no_clock_runs_at_has_no_fit():
     """Two instants always fit exactly, so a step in the rig's clock between
     them shows as a rate, not a miss: 3 s over 10 s is 300,000 ppm."""
-    from wl_preproc.events.rigtiming import fit_rig_clock
+    from wl_xpreproc.events.rigtiming import fit_rig_clock
 
     assert fit_rig_clock([(_rig(0.0), 0.0), (_rig(10.0) + 3.0, 10.0)]) == (
         "its instants run +300,020 ppm against the recording's, past the 1,000 ppm a clock may")
 
 
 def test_fewer_than_two_matched_instants_is_no_fit():
-    from wl_preproc.events.rigtiming import fit_rig_clock
+    from wl_xpreproc.events.rigtiming import fit_rig_clock
 
     assert fit_rig_clock([]) == "none of its instants matched a code"
     assert fit_rig_clock([(_rig(3.0), 3.0)]) == "only 1 of its instants matched a code, and a fit needs 2"
@@ -197,8 +197,8 @@ def test_the_measured_runs_give_the_rigs_start_and_end_instants():
     """Each run's start row against its measured `RUN_START`; its end row
     against its `RUN_END`, only when the run closed: a run that faulted sent
     none, and its stop is its last event."""
-    from wl_preproc.events.rigruns import RigRun
-    from wl_preproc.events.rigtiming import run_instants
+    from wl_xpreproc.events.rigruns import RigRun
+    from wl_xpreproc.events.rigtiming import run_instants
 
     runs = [RigRun(number=1, task=None, stopped_because=None, stop_kind=None, start_at=_rig(0.5), end_at=_rig(9.5)),
             RigRun(number=2, task=None, stopped_because=None, stop_kind=None, start_at=_rig(10.0),
@@ -222,7 +222,7 @@ def test_a_change_that_strobed_nothing_is_timed_through_the_rigs_clock():
     """Design spec `2026-11-07-rig-record-fields-design.md` section 7: a clear
     or a switch, written to the change log since C3, strobes nothing, and is
     timed as such a control is."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     instants = [(_rig(0.0), 0.0), (_rig(100.0), 100.0)]
     timing = time_records(_records(changes=[_c3_change(1, code=None, at=_rig(40.0))]), {}, instants)
@@ -238,7 +238,7 @@ def test_a_coded_change_joins_the_clock_fit_unless_with_it_the_fit_would_fail():
     """Its instant and its code are one more pair, as a coded control's are;
     a change whose instant misses its code past the fit's limit is left out
     of the fit, never leaving untimed what was timed before."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     instants = [(_rig(0.0), 0.0), (_rig(100.0), 100.0)]
     joined = time_records(_records(changes=[_c3_change(1, at=_rig(50.0))]), {4130: [50.0]}, instants)
@@ -256,7 +256,7 @@ def test_when_neither_fit_holds_the_reason_given_is_the_sessions_own():
     too: the reason a clear's row is left untimed is the fit the session
     would have had alone, never the one the change rows broke (the rig
     record fields' final review, M8)."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     changes = [_c3_change(1, at=_rig(50.0) + 1.0), _c3_change(2, at=_rig(60.0)), _c3_change(3, at=_rig(70.0)),
                _c3_change(4, code=None, at=_rig(65.0))]
@@ -275,7 +275,7 @@ def test_when_neither_fit_holds_the_reason_given_is_the_sessions_own():
 def test_a_form_is_timed_by_its_code_and_a_shaping_or_withdrawn_row_by_the_rigs_clock():
     """Timing joins a row by its `event_code`, never by kind: a form strobed 4130, a shaping or withdrawn row
     strobed nothing."""
-    from wl_preproc.events.rigtiming import time_records
+    from wl_xpreproc.events.rigtiming import time_records
 
     instants = [(_rig(0.0), 0.0), (_rig(100.0), 100.0)]
     changes = [_c3_change(1, at=_rig(50.0)), _c3_change(2, code=None, at=_rig(40.0)),
@@ -290,7 +290,7 @@ def test_instants_that_are_all_one_time_do_not_advance():
     """The older minors' a5 (wl-xcon's finding): rig instants that are all one
     float give a rate of about 1e-22, not 0, so the fit used to report a miss
     of about 1e15 s; they do not advance, and the reason says so."""
-    from wl_preproc.events.rigtiming import fit_rig_clock
+    from wl_xpreproc.events.rigtiming import fit_rig_clock
 
     # Found by search: the mean of these three floats is not the float itself.
     at = 1738120423.7688212

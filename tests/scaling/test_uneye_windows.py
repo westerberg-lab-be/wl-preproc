@@ -9,7 +9,7 @@ import pytest
 from tests.eye.detect._uneye_traces import FS_HZ, all_usable, planted
 from tests.eye.detect.test_nslr_validation import recording  # noqa: F401 -- the reference fixture
 from tests.scaling import _oracles
-from wl_preproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, _network
+from wl_xpreproc.eye.detect.uneye import DEFAULT_UNEYE_PARAMS, _network
 
 RELIABILITY_TOLERANCE = 1e-5
 
@@ -32,7 +32,7 @@ def _walk(n, seed):
 
 
 def _equal_to_the_single_call(network, x, y):
-    from wl_preproc.eye.detect.uneye import _predict_windowed
+    from wl_xpreproc.eye.detect.uneye import _predict_windowed
 
     labels, probability = _predict_windowed(network, x, y)
     whole_labels, whole_probability = network.predict(x, y)
@@ -54,7 +54,7 @@ def test_the_overlap_covers_the_receptive_field(network):
     """Perturb one input sample mid-stretch: every output it changes lies within the overlap (measured at +-89)."""
     import torch
 
-    from wl_preproc.eye.detect.uneye import OVERLAP_SAMPLES, _unet
+    from wl_xpreproc.eye.detect.uneye import OVERLAP_SAMPLES, _unet
 
     unet = _unet(network)
     n, mid = 5_000, 2_500
@@ -77,7 +77,7 @@ def _runs_equal(got, expected):
 
 
 def test_detect_uneye_runs_unchanged():
-    from wl_preproc.eye.detect.uneye import detect_uneye
+    from wl_xpreproc.eye.detect.uneye import detect_uneye
 
     gaze, _onsets = planted((0.5, 2.0, 5.0, 10.0) * 40)
     available = all_usable(len(gaze))
@@ -88,7 +88,7 @@ def test_detect_uneye_runs_unchanged():
 
 def test_detect_uneye_runs_unchanged_on_the_reference_recording(recording):
     """The OpenIris reference recording, both eyes as the validation suites offer them (skipped without it)."""
-    from wl_preproc.eye.detect.uneye import detect_uneye
+    from wl_xpreproc.eye.detect.uneye import detect_uneye
 
     rec, eyes = recording
     for gaze, velocity, mask in eyes.values():
@@ -99,7 +99,7 @@ def test_detect_uneye_runs_unchanged_on_the_reference_recording(recording):
 def test_the_network_never_sees_more_than_a_window(network, monkeypatch):
     """The activations, not the input, are what grew to 8.4 GB, and torch's allocator is invisible to `tracemalloc`:
     so the bound is held where it is made. Every evaluation is at most a window and both overlaps long."""
-    from wl_preproc.eye.detect import uneye
+    from wl_xpreproc.eye.detect import uneye
 
     unet = uneye._unet(network)
     lengths = []

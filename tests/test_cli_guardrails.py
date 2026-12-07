@@ -5,11 +5,11 @@ import pathlib
 
 # `socket` — imported HERE, in the tests, by the same file whose guardrail
 # below bans `import socket` outright. Not a contradiction and not an
-# exception: the guardrail's scan root is `wl_preproc/` (see `_SCAN_ROOT`),
+# exception: the guardrail's scan root is `wl_xpreproc/` (see `_SCAN_ROOT`),
 # the shipped package. The property is that the SERVER never initiates a
 # connection; a test that proves the server reports a busy port properly has
 # to make the port busy, and holding a listening socket is how. If this
-# import ever moved into `wl_preproc/`, the guardrail would flag it.
+# import ever moved into `wl_xpreproc/`, the guardrail would flag it.
 import socket
 import subprocess
 import sys
@@ -18,7 +18,7 @@ import pytest
 
 
 def _run(*args, env=None):
-    # `timeout=30`, added 2026-08-16. This helper now drives `wlpp responder`,
+    # `timeout=30`, added 2026-08-16. This helper now drives `wlxpp responder`,
     # a subcommand whose success path BLOCKS FOREVER in `serve_forever()`, so
     # a regression that lets a refusal path fall through to `serve()` does not
     # fail here — it hangs here. That already happened once and was recorded as
@@ -37,7 +37,7 @@ def _run(*args, env=None):
     # not 300x -- still ample margin, just a stale multiplier for this
     # helper's current callers.
     return subprocess.run(
-        [sys.executable, "-m", "wl_preproc.cli.main", *args],
+        [sys.executable, "-m", "wl_xpreproc.cli.main", *args],
         capture_output=True,
         text=True,
         env=env,
@@ -85,7 +85,7 @@ def _a_busy_port():
 
 
 def test_delete_defaults_to_a_dry_run():
-    """Section 10: wlpp delete prints the full cascade, defaults to --dry-run,
+    """Section 10: wlxpp delete prints the full cascade, defaults to --dry-run,
     and requires explicit confirmation."""
     result = _run("delete", "--session", "2027-03-14_01", "--from-stage", "Segment")
     assert "dry run" in (result.stdout + result.stderr).lower()
@@ -138,7 +138,7 @@ def test_doctor_runs_and_reports_checks():
 
 def test_ingest_requires_a_root_argument():
     """`--root` has no default, and proving that needs no database: argparse
-    rejects the missing argument before `wlpp ingest` ever tries to connect to
+    rejects the missing argument before `wlxpp ingest` ever tries to connect to
     one — the same reasoning `test_delete_refuses_without_explicit_confirmation`
     above relies on for `delete`'s own refusal path."""
     result = _run("ingest")
@@ -148,7 +148,7 @@ def test_ingest_requires_a_root_argument():
 
 
 def test_report_requires_a_root_argument():
-    """The mirror of `test_ingest_requires_a_root_argument` for `wlpp report`:
+    """The mirror of `test_ingest_requires_a_root_argument` for `wlxpp report`:
     `--root` has no default there either (the stalled-transfers section walks
     it directly), and argparse rejects the missing argument before `report`
     ever tries to connect to a database — no DB needed to prove it."""
@@ -175,7 +175,7 @@ def test_help_exits_zero(argv):
     `main()` caught argparse's `SystemExit` as `int(exc.code or 2)`, and
     argparse exits **0** for `--help` — so `0 or 2` returned 2 for every
     subcommand, the same status a genuine usage error returns. That is enough
-    to fail a wrapper or a CI step written `wlpp --help || exit 1`, and it is
+    to fail a wrapper or a CI step written `wlxpp --help || exit 1`, and it is
     indistinguishable from the real refusals the protocol document's exit-code
     table describes.
 
@@ -193,7 +193,7 @@ def test_help_exits_zero(argv):
 
 
 # ---------------------------------------------------------------------------
-# Task 9: `wlpp responder`
+# Task 9: `wlxpp responder`
 # ---------------------------------------------------------------------------
 
 
@@ -203,7 +203,7 @@ def test_responder_requires_a_port_argument(tmp_path):
     document (Task 10) and whatever wl.works is configured with, and a
     default invites two of those three to disagree silently. Proving it
     needs no database: argparse rejects the missing argument before
-    `wlpp responder` ever reads WLPP_RESPONDER_TOKEN or calls `serve()` —
+    `wlxpp responder` ever reads WLXPP_RESPONDER_TOKEN or calls `serve()` —
     the same reasoning `test_ingest_requires_a_root_argument` relies on."""
     result = _run("responder", "--root", str(tmp_path))
     combined = (result.stdout + result.stderr).lower()
@@ -240,33 +240,33 @@ def test_responder_refuses_to_start_without_a_token(tmp_path):
     """Section 11.1 aside, a responder with no token is a responder with no
     boundary at all. `--port 0` and a `tmp_path` root are both accepted by
     argparse, but the refusal below happens before `serve()` is ever
-    imported or called — WLPP_RESPONDER_TOKEN is explicitly removed from
+    imported or called — WLXPP_RESPONDER_TOKEN is explicitly removed from
     the child's environment rather than trusted to be absent from the
     ambient one, so this test is not hostage to whatever happens to be set
     in whatever shell runs the suite."""
-    env = {k: v for k, v in os.environ.items() if k != "WLPP_RESPONDER_TOKEN"}
+    env = {k: v for k, v in os.environ.items() if k != "WLXPP_RESPONDER_TOKEN"}
     result = _run("responder", "--port", "0", "--root", str(tmp_path), env=env)
     combined = (result.stdout + result.stderr).lower()
     assert result.returncode != 0, f"expected a refusal, got exit 0: {combined}"
-    assert "wlpp_responder_token" in combined
+    assert "wlxpp_responder_token" in combined
     assert "traceback" not in combined
 
 
 def test_responder_refuses_to_start_with_an_empty_token(tmp_path):
     """Controller override 2, the half a bare `if token is None` would miss:
-    `os.environ.get("WLPP_RESPONDER_TOKEN")` returns `""` for
-    `WLPP_RESPONDER_TOKEN=` in a systemd unit — a realistic way to get here,
+    `os.environ.get("WLXPP_RESPONDER_TOKEN")` returns `""` for
+    `WLXPP_RESPONDER_TOKEN=` in a systemd unit — a realistic way to get here,
     not a contrived one — and `""` passes `str.isascii()` exactly like any
     other ASCII string, so a `None`-only check would let it through into a
     responder that then 401s every request, correct token included, for as
     long as the process runs (see handler.py's own docstring for that exact
     failure mode with a non-ASCII token; an empty one reaches the identical
     dead end from the other direction)."""
-    env = {**os.environ, "WLPP_RESPONDER_TOKEN": ""}
+    env = {**os.environ, "WLXPP_RESPONDER_TOKEN": ""}
     result = _run("responder", "--port", "0", "--root", str(tmp_path), env=env)
     combined = (result.stdout + result.stderr).lower()
     assert result.returncode != 0, f"expected a refusal, got exit 0: {combined}"
-    assert "wlpp_responder_token" in combined
+    assert "wlxpp_responder_token" in combined
     assert "traceback" not in combined
 
 
@@ -281,7 +281,7 @@ def test_responder_reports_a_non_ascii_token_without_a_traceback(tmp_path):
     catch it actually does, rather than letting the raise propagate past
     `main()` as a bare traceback with exit code 1.
     """
-    env = {**os.environ, "WLPP_RESPONDER_TOKEN": "en–dash-token"}
+    env = {**os.environ, "WLXPP_RESPONDER_TOKEN": "en–dash-token"}
     result = _run("responder", "--port", "0", "--root", str(tmp_path), env=env)
     combined = (result.stdout + result.stderr).lower()
     assert result.returncode != 0, f"expected a refusal, got exit 0: {combined}"
@@ -300,7 +300,7 @@ def test_responder_rejects_an_out_of_range_port_at_parse_time(tmp_path):
     stop at `ValueError`.
 
     Validated by `--port`'s own `type=`, so the refusal is argparse's, at
-    parse time, before `WLPP_RESPONDER_TOKEN` is read at all — hence the
+    parse time, before `WLXPP_RESPONDER_TOKEN` is read at all — hence the
     token deliberately left set in the child environment here: it proves
     the rejection happens upstream of everything the token gates. Both ends
     of the range, because `-1` reaches argparse by a different path than
@@ -308,7 +308,7 @@ def test_responder_rejects_an_out_of_range_port_at_parse_time(tmp_path):
     negative-number options) and a `type=` that only checked the top would
     pass it straight through to the same `OverflowError`."""
     for bad in ("99999", "-1", "65536"):
-        env = {**os.environ, "WLPP_RESPONDER_TOKEN": "abc"}
+        env = {**os.environ, "WLXPP_RESPONDER_TOKEN": "abc"}
         result = _run("responder", "--port", bad, "--root", str(tmp_path), env=env)
         combined = (result.stdout + result.stderr).lower()
         assert result.returncode == 2, f"--port {bad}: expected 2, got {result.returncode}"
@@ -338,7 +338,7 @@ def test_responder_reports_a_busy_port_without_a_traceback(tmp_path):
     the port" — verified by deleting the `except OSError` branch, under
     which the exit code still matched and both of those failed."""
     with _a_busy_port() as port:
-        env = {**os.environ, "WLPP_RESPONDER_TOKEN": "abc"}
+        env = {**os.environ, "WLXPP_RESPONDER_TOKEN": "abc"}
         result = _run("responder", "--port", str(port), "--root", str(tmp_path), env=env)
     combined = (result.stdout + result.stderr).lower()
     assert result.returncode == 1, f"expected exit 1, got {result.returncode}: {combined}"
@@ -348,7 +348,7 @@ def test_responder_reports_a_busy_port_without_a_traceback(tmp_path):
 
 
 def test_responder_refuses_to_start_with_a_missing_root(tmp_path):
-    """Fix round 2: `wlpp responder --root /no/such/dir` used to bind and
+    """Fix round 2: `wlxpp responder --root /no/such/dir` used to bind and
     serve happily. `build_health` only reads `root` on the request path (via
     `gather_readings`), so a typo'd root previously failed per request,
     forever, rather than once at startup -- and Task 10 has just shipped a
@@ -363,7 +363,7 @@ def test_responder_refuses_to_start_with_a_missing_root(tmp_path):
     uses that trap -- with `--port 0`, deleting the check under test made this
     red by 30-second timeout instead of by its own assertion."""
     missing = tmp_path / "does-not-exist"
-    env = {**os.environ, "WLPP_RESPONDER_TOKEN": "abc"}
+    env = {**os.environ, "WLXPP_RESPONDER_TOKEN": "abc"}
     with _a_busy_port() as port:
         result = _run("responder", "--port", str(port), "--root", str(missing), env=env)
     combined = (result.stdout + result.stderr).lower()
@@ -382,7 +382,7 @@ def test_responder_refuses_to_start_when_root_is_not_a_directory(tmp_path):
     `_a_busy_port` gives in full."""
     not_a_dir = tmp_path / "a-file"
     not_a_dir.write_text("not a directory")
-    env = {**os.environ, "WLPP_RESPONDER_TOKEN": "abc"}
+    env = {**os.environ, "WLXPP_RESPONDER_TOKEN": "abc"}
     with _a_busy_port() as port:
         result = _run("responder", "--port", str(port), "--root", str(not_a_dir), env=env)
     combined = (result.stdout + result.stderr).lower()
@@ -398,8 +398,8 @@ def test_responder_refuses_to_start_with_an_empty_root():
     reached `serve()`, with the root handed to it equal to the cwd.
 
     The identical trap the token check guards against and names in its own
-    docstring: `os.environ.get` returns `""` for `WLPP_RESPONDER_TOKEN=` in a
-    systemd unit. `ExecStart=... --root=${WLPP_ROOT}` with `WLPP_ROOT` unset
+    docstring: `os.environ.get` returns `""` for `WLXPP_RESPONDER_TOKEN=` in a
+    systemd unit. `ExecStart=... --root=${WLXPP_ROOT}` with `WLXPP_ROOT` unset
     expands to exactly `--root=`, in the systemd document Task 10 shipped and
     which the missing-root refusal above cites as its own motivation.
 
@@ -416,7 +416,7 @@ def test_responder_refuses_to_start_with_an_empty_root():
     that binds and SERVES THE WORKING DIRECTORY forever. Measured with
     `--port 0`: 32.49s to red, by `_run`'s timeout. With the port already
     taken: ~0.4s, by the assertion below."""
-    env = {**os.environ, "WLPP_RESPONDER_TOKEN": "abc"}
+    env = {**os.environ, "WLXPP_RESPONDER_TOKEN": "abc"}
     with _a_busy_port() as port:
         result = _run("responder", "--port", str(port), "--root", "", env=env)
     combined = (result.stdout + result.stderr).lower()
@@ -436,7 +436,7 @@ def test_responder_accepts_a_relative_root():
     called -- which a refusal (exit 2, that message) could not produce, and
     which a passing `--port 0` run would prove by blocking forever. A
     monkeypatched `serve` would say nothing about the real one."""
-    env = {**os.environ, "WLPP_RESPONDER_TOKEN": "abc"}
+    env = {**os.environ, "WLXPP_RESPONDER_TOKEN": "abc"}
     with _a_busy_port() as port:
         for relative in (".", "./"):
             result = _run("responder", "--port", str(port), "--root", relative, env=env)
@@ -455,16 +455,16 @@ def test_responder_accepts_a_relative_root():
 # ---------------------------------------------------------------------------
 
 # Resolved from `__file__`, never relative to the working directory, and the
-# WHOLE package rather than `wl_preproc/responder` — two separate corrections
+# WHOLE package rather than `wl_xpreproc/responder` — two separate corrections
 # made 2026-08-16, both of which had turned this guardrail into a test that
 # reported a pass without checking anything.
 #
-# 1. `pathlib.Path("wl_preproc/responder")` was relative. `rglob` on a
+# 1. `pathlib.Path("wl_xpreproc/responder")` was relative. `rglob` on a
 #    directory that does not exist yields nothing and raises nothing, so with
 #    `import requests` and `import aiohttp` planted in the responder, the
 #    same tree gave opposite verdicts: "1 passed, 11 deselected in 0.00s"
 #    invoked from `/`, "1 failed" invoked from the repo root. The `0.00s` was
-#    the tell — it scanned zero files. Renaming `wl_preproc/responder`
+#    the tell — it scanned zero files. Renaming `wl_xpreproc/responder`
 #    disabled the guardrail permanently and silently by the same mechanism.
 #    `tests/schema/test_guardrails.py:24`, which this test's docstring cites
 #    as "the same shape as", already resolved from `__file__`; this now does
@@ -472,11 +472,11 @@ def test_responder_accepts_a_relative_root():
 #
 # 2. The scope is the package, because the property is not a property of a
 #    directory. `responder/health.py`'s `build_health` calls
-#    `wl_preproc.cli.report.gather_readings` ON THE REQUEST PATH, so a
+#    `wl_xpreproc.cli.report.gather_readings` ON THE REQUEST PATH, so a
 #    callback added in `cli/report.py` runs inside a request the responder
 #    is serving while sitting outside a `responder/`-only scan. Measured
 #    before widening (2026-08-16): the rules below, socket ban included,
-#    find ZERO offenders across all 47 files of `wl_preproc/` — nothing in
+#    find ZERO offenders across all 47 files of `wl_xpreproc/` — nothing in
 #    the package legitimately needs a forbidden module, `doctor`'s database
 #    check included, which reaches MySQL through DataJoint's own connection
 #    rather than a socket of its own. So the wider root costs nothing and
@@ -486,16 +486,16 @@ def test_responder_accepts_a_relative_root():
 #   * Third-party code. DataJoint really does open an outbound TCP
 #     connection to MySQL, every run. That is deliberate and out of scope:
 #     the rule is about what THIS repo's source reaches for by hand, and
-#     only `wl_preproc/**/*.py` is scanned.
+#     only `wl_xpreproc/**/*.py` is scanned.
 #   * `tests/`. This very file imports `socket` at the top, and says why
 #     there.
 #   * Anything that is not a file on disk in this package: the running
 #     process, a plugin loaded at runtime, a string `exec`'d from a config.
-# For the shapes inside `wl_preproc/**/*.py` that this walk still cannot
-# see, the list is in `test_nothing_in_wl_preproc_opens_an_outbound_
+# For the shapes inside `wl_xpreproc/**/*.py` that this walk still cannot
+# see, the list is in `test_nothing_in_wl_xpreproc_opens_an_outbound_
 # connection`'s docstring, where it is stated as a boundary that will not be
 # chased — not as a backlog.
-_SCAN_ROOT = pathlib.Path(__file__).resolve().parents[1] / "wl_preproc"
+_SCAN_ROOT = pathlib.Path(__file__).resolve().parents[1] / "wl_xpreproc"
 
 # Fully-qualified module paths that put an outbound socket in this process,
 # compared against the CANONICAL name `ast.Import`/`ast.ImportFrom` carry —
@@ -543,7 +543,7 @@ _FORBIDDEN_IMPORTS = frozenset(
         # You cannot use the module without naming it in an import
         # statement, so banning the import closes the whole class at one
         # node type — and it is free: measured across all 47 files of
-        # `wl_preproc/`, no module imports `socket` at all. The INBOUND
+        # `wl_xpreproc/`, no module imports `socket` at all. The INBOUND
         # socket this responder does hold comes from `http.server`, which
         # binds and listens without the responder's own source ever
         # touching `socket`.
@@ -573,7 +573,7 @@ _FORBIDDEN_IMPORTS = frozenset(
         # as a CALL. It is not out of reach as an IMPORT, and banning the
         # import closes the whole class at a node type already visited, the
         # same argument that carries the flat `socket` ban. Measured free:
-        # nothing in `wl_preproc/` imports `importlib`. `__import__` has no
+        # nothing in `wl_xpreproc/` imports `importlib`. `__import__` has no
         # import statement to ban and stays in the honest-boundary list.
         "importlib",
     }
@@ -609,7 +609,7 @@ _FORBIDDEN_IMPORTS = frozenset(
 # both this rule and the `sys.modules` entry above.
 #
 # `from X.Z import W` stays legal — it binds `W`, never `X` — and that is
-# what makes the rule free. Measured across all 47 files of `wl_preproc/`
+# what makes the rule free. Measured across all 47 files of `wl_xpreproc/`
 # before and after: nothing binds `http`, `urllib` or `sys` at all, and the
 # package's only two `http` imports are `from http.server import
 # ThreadingHTTPServer` (server.py:141) and `from http.server import
@@ -630,7 +630,7 @@ _FORBIDDEN_IMPORTS = frozenset(
 # `http.server` does `import socket` internally and `hs.socket` is therefore
 # the socket module at runtime. That belongs to the boundary this guardrail
 # now DOCUMENTS rather than chases; see
-# `test_nothing_in_wl_preproc_opens_an_outbound_connection`'s docstring.
+# `test_nothing_in_wl_xpreproc_opens_an_outbound_connection`'s docstring.
 _FORBIDDEN_PARENTS = frozenset(
     module.split(".")[0] for module in _FORBIDDEN_IMPORTS if "." in module
 )
@@ -650,7 +650,7 @@ def _is_forbidden(dotted: str | None) -> bool:
 
     The dot in `f + "."` is load-bearing in the other direction:
     `socketserver` must NOT match the `socket` ban, and `startswith("socket")`
-    would match it. `wl_preproc/responder/handler.py` inherits from
+    would match it. `wl_xpreproc/responder/handler.py` inherits from
     `socketserver`'s machinery by name in its docstrings today.
     """
     return bool(dotted) and any(
@@ -666,7 +666,7 @@ class _OutboundScan(ast.NodeVisitor):
     THREE node types, and deliberately no more. Round 3's ruling is that the
     set stops growing here and the rules change instead: see
     `_FORBIDDEN_PARENTS`, and see
-    `test_nothing_in_wl_preproc_opens_an_outbound_connection` for the list of
+    `test_nothing_in_wl_xpreproc_opens_an_outbound_connection` for the list of
     shapes this therefore does not see, which is now stated as a boundary
     rather than as a to-do list.
 
@@ -855,7 +855,7 @@ class _OutboundScan(ast.NodeVisitor):
         `socket.foo()`) resolves as though it were the module and is
         flagged. That is a false positive, it fails loudly, and it is the
         same direction of error the `socket` ban chooses deliberately.
-        Measured: it fires on none of `wl_preproc/`'s 47 files.
+        Measured: it fires on none of `wl_xpreproc/`'s 47 files.
         """
         if isinstance(node, ast.Name):
             return self._aliases.get(node.id, node.id)
@@ -935,7 +935,7 @@ class _OutboundScan(ast.NodeVisitor):
         #
         # Measured, not assumed: this method catches all six of round 2's
         # escape variants in `_CAUGHT` below, breaks zero `_ALLOWED` rows,
-        # and adds zero offenders across all 47 files of `wl_preproc/` — see
+        # and adds zero offenders across all 47 files of `wl_xpreproc/` — see
         # the module comment on `_SCAN_ROOT` for that count's provenance. An
         # attribute access on a module this file legitimately reaches
         # (`urlencode(...)` from `urllib.parse`, `socketserver.ThreadingMixIn`)
@@ -960,7 +960,7 @@ def _outbound_offenders(paths: list[pathlib.Path]) -> list[str]:
     return offenders
 
 
-def test_nothing_in_wl_preproc_opens_an_outbound_connection():
+def test_nothing_in_wl_xpreproc_opens_an_outbound_connection():
     """Section 11.1: wl.works opens every connection and this host never
     initiates one. That is a property of the code, not an intention, so it
     is a test — the same shape as `tests/schema/test_guardrails.py::
@@ -974,7 +974,7 @@ def test_nothing_in_wl_preproc_opens_an_outbound_connection():
     and the Task 4 precedent for where a regex-chasing version of this test
     ends up.
 
-    Scanned: every `.py` file under `wl_preproc/` — see `_SCAN_ROOT` for
+    Scanned: every `.py` file under `wl_xpreproc/` — see `_SCAN_ROOT` for
     why the whole package and not `responder/` alone, and for what falls
     outside the scan entirely.
 
@@ -1061,7 +1061,7 @@ def test_nothing_in_wl_preproc_opens_an_outbound_connection():
 
     offenders = _outbound_offenders(files)
     assert not offenders, (
-        "nothing in wl_preproc may initiate an outbound connection (design "
+        "nothing in wl_xpreproc may initiate an outbound connection (design "
         f"spec section 11.1): {offenders}"
     )
 
@@ -1252,7 +1252,7 @@ _CAUGHT = {
     # that does. Measured: deleting that method's flagging puts this row and
     # the one above to MISS, and nothing else in the battery.
     "a forbidden name arriving through a first-party star re-export": (
-        "from wl_preproc.util import *\nsocket.create_connection(('h', 1))\n"
+        "from wl_xpreproc.util import *\nsocket.create_connection(('h', 1))\n"
     ),
 }
 
@@ -1261,7 +1261,7 @@ _ALLOWED = {
     # "socket.create_connection" fails all three; this walk cannot see any
     # of them, because none is a node it inspects. The third — a STRING
     # LITERAL — was the one the previous round's report never actually
-    # tested, and it is the likeliest of the three: `wl_preproc/responder/
+    # tested, and it is the likeliest of the three: `wl_xpreproc/responder/
     # handler.py` already discusses `socket.timeout` in prose today.
     "a comment naming aiohttp": "# we deliberately do not use aiohttp here\nx = 1\n",
     "a docstring naming requests and socket": (
@@ -1293,7 +1293,7 @@ _ALLOWED = {
     # `socketserver`, NOT `socket` — the near-miss the ban must not eat.
     # NB `socketserver.socket` IS the socket module at runtime, and this walk
     # does not see it: that is a documented boundary, not an oversight. See
-    # `test_nothing_in_wl_preproc_opens_an_outbound_connection`'s docstring.
+    # `test_nothing_in_wl_xpreproc_opens_an_outbound_connection`'s docstring.
     "import socketserver": "import socketserver\nsocketserver.ThreadingMixIn\n",
     "a local named request": "def f(request):\n    return request.session_id\n",
 }

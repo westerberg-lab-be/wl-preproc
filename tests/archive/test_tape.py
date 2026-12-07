@@ -1,4 +1,4 @@
-from wl_preproc.archive.tape import TapeEntry, staging_manifest
+from wl_xpreproc.archive.tape import TapeEntry, staging_manifest
 
 
 def test_the_manifest_names_every_entry_with_its_digest():

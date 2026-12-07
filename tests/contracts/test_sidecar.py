@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from wl_preproc.contracts.sidecar import BehaviorCameraSidecar
+from wl_xpreproc.contracts.sidecar import BehaviorCameraSidecar
 
 VALID = """
 schema_version: 1

@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from tests.identities import new_animal
-from wl_preproc.eye.detect.engbert_kliegl import EngbertKlieglParams
+from wl_xpreproc.eye.detect.engbert_kliegl import EngbertKlieglParams
 
 _SMALL_PACKET = 256 * 1024
 
@@ -37,7 +37,7 @@ def _packet_limit(conn, limit: int):
 def _alternating(gaze_deg, velocity_deg_s, available, fs_hz, params: EngbertKlieglParams):
     """Engbert-Kliegl's place in the registry: a three-sample saccade at every other three samples of what is
     available, the stretches between left unlabelled -- thousands of runs from a short trace."""
-    from wl_preproc.eye.detect.labels import Label, Run
+    from wl_xpreproc.eye.detect.labels import Label, Run
 
     runs, start = [], None
     usable = np.array([value is None for value in available])
@@ -55,7 +55,7 @@ def _alternating(gaze_deg, velocity_deg_s, available, fs_hz, params: EngbertKlie
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -63,8 +63,8 @@ def daemon_module(dj_conn, prefix):
 
 def test_rows_beyond_one_statement_are_all_stored(daemon_module, dj_conn, prefix, tmp_path_factory, monkeypatch):
     from tests.schema.test_detect_populate import _build_stepped_session
-    from wl_preproc.eye.detect import registry
-    from wl_preproc.schema import detect
+    from wl_xpreproc.eye.detect import registry
+    from wl_xpreproc.schema import detect
 
     animal = new_animal().session()
     session_key, _segment, _onsets = _build_stepped_session(
@@ -93,7 +93,7 @@ def test_rows_beyond_one_statement_are_all_stored(daemon_module, dj_conn, prefix
 def test_a_batch_fits_the_tighter_default_limit():
     """`INSERT_CHUNK_ROWS` of the widest `EyeDetection.Run` row -- 21 columns, every one a double at its longest
     text -- fits pymysql's 16 MB, the tighter of its default and MySQL 8's 64 MB."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     widest = len(repr(tuple([-1.2345678901234567e-308] * 21)))
     assert detect.INSERT_CHUNK_ROWS * widest < 16 * 2**20

@@ -8,7 +8,7 @@ import pytest
 
 
 def test_equal_times_do_not_end_before_start():
-    from wl_preproc.listing.order import ends_before_start
+    from wl_xpreproc.listing.order import ends_before_start
 
     assert ends_before_start(5.0, 5.0) is False
     assert ends_before_start(5.0, 4.999) is True
@@ -17,7 +17,7 @@ def test_equal_times_do_not_end_before_start():
 
 @pytest.mark.parametrize("where", ["listing", "file"])
 def test_the_messages(where):
-    from wl_preproc.listing.order import block_message, run_message, segment_message
+    from wl_xpreproc.listing.order import block_message, run_message, segment_message
 
     tail = f"left out of this {where}"
     assert run_message(3, 101.3, 101.25, where=where) == (
@@ -31,7 +31,7 @@ def test_the_messages(where):
 
 
 def test_a_message_for_anywhere_else_is_refused():
-    from wl_preproc.listing.order import block_message, run_message, segment_message
+    from wl_xpreproc.listing.order import block_message, run_message, segment_message
 
     for message in (lambda: run_message(3, 2.0, 1.0, where="nwb"),
                     lambda: block_message(4, 3, 2.0, 1.0, where="Listing"),

@@ -14,7 +14,7 @@ from tests.identities import new_animal
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -28,7 +28,7 @@ _LANDED: list[dict] = []
 @pytest.fixture(scope="module", autouse=True)
 def _delete_the_sessions(daemon_module):
     yield
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     for key in _LANDED:
         (pipeline.Session & key).delete(prompt=False)
@@ -38,8 +38,8 @@ def _land(daemon_module, prefix, tmp_path_factory, mutate=None):
     """`LAB_TIME_RECIPE` for a new animal, generated, `mutate`d, landed by hand
     and passed; returns `(recipe, truth, key, session_dir)`."""
     from tests.schema.test_eye_populate import _land as land
-    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import LAB_TIME_RECIPE
+    from wl_xpreproc.synth.session import generate_session
 
     session = new_animal().session()
     recipe = LAB_TIME_RECIPE.model_copy(update={"subject": session.subject, "session_id": session.session_id})
@@ -59,7 +59,7 @@ def lab(daemon_module, prefix, tmp_path_factory):
 
 
 def test_lab_time_keeps_the_session(lab):
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     _recipe, _truth, key, _dir = lab
     source, reason = (timebase.SessionClock & key).fetch1("source", "reason")
@@ -74,9 +74,9 @@ def test_its_trials_are_assembled_at_the_timelines_times(lab):
     timeline's over the session (amendment 20: behaviour, to milliseconds).
     A trial starts at its marker word, a few words after its planned start,
     as under every clock."""
-    from wl_preproc.contracts.events import decode_stream
-    from wl_preproc.events.assemble import assemble
-    from wl_preproc.schema import core
+    from wl_xpreproc.contracts.events import decode_stream
+    from wl_xpreproc.events.assemble import assemble
+    from wl_xpreproc.schema import core
 
     _recipe, truth, key, _dir = lab
     planted = {trial.trial_id: trial.start_s for trial in assemble(decode_stream(list(truth.code_words))).trials}
@@ -86,7 +86,7 @@ def test_its_trials_are_assembled_at_the_timelines_times(lab):
 
 
 def test_it_is_tier_l(lab):
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     _recipe, _truth, key, _dir = lab
     assert (timebase.TimingProvenance & key).fetch1("tier") == "L"
@@ -95,13 +95,13 @@ def test_it_is_tier_l(lab):
 def test_its_wall_clock_t0_is_the_rigs_open(lab):
     import datetime
 
-    from wl_preproc.schema import timebase
-    from wl_preproc.synth.peripherals import RIG_CLOCK_LEAD_S
-    from wl_preproc.synth.recipe import SYNTH_EPOCH
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.synth.peripherals import RIG_CLOCK_LEAD_S
+    from wl_xpreproc.synth.recipe import SYNTH_EPOCH
 
     _recipe, _truth, key, _dir = lab
     reference_time, source = (timebase.ClockReference & key).fetch1("reference_time", "reference_source")
-    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
+    from wl_xpreproc.synth.recipe import LAB_TIME_RECIPE
 
     shift = LAB_TIME_RECIPE.rig_clock_shift_s
     expected = (SYNTH_EPOCH + datetime.timedelta(seconds=RIG_CLOCK_LEAD_S + shift)).replace(tzinfo=None)
@@ -110,7 +110,7 @@ def test_its_wall_clock_t0_is_the_rigs_open(lab):
 
 
 def test_the_listing_says_lab_time_and_tier_l(lab):
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     _recipe, _truth, key, _dir = lab
     entry = session_entry(key)
@@ -120,7 +120,7 @@ def test_the_listing_says_lab_time_and_tier_l(lab):
 def test_a_loss_in_the_log_is_tier_d(daemon_module, prefix, tmp_path_factory):
     """Any loss sends the session to D, as a sync box's lost words in a
     measured run do (the plan's Global Constraints)."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     def lose(session_dir):
         path = session_dir / "xcon" / "words.jsonl"
@@ -128,7 +128,7 @@ def test_a_loss_in_the_log_is_tier_d(daemon_module, prefix, tmp_path_factory):
         rows.insert(10, json.dumps({"after_n": 9, "lost": 1, "process": 0}, sort_keys=True))
         path.write_text("\n".join(rows) + "\n")
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     _recipe, _truth, key, _dir = _land(daemon_module, prefix, tmp_path_factory, mutate=lose)
     assert (timebase.SessionClock & key).fetch1("source") == "lab"
@@ -146,9 +146,9 @@ def test_a_sync_box_that_recorded_part_is_tier_d_until_its_cross_check(daemon_mo
     from tests.identities import new_animal as animal
     from tests.schema.test_eye_populate import _land as land
     from tests.timebase.test_clock import _cut_the_sync_box_log
-    from wl_preproc.schema import timebase
-    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.synth.recipe import LAB_TIME_RECIPE
+    from wl_xpreproc.synth.session import generate_session
 
     session = animal().session()
     recipe = LAB_TIME_RECIPE.model_copy(update={"subject": session.subject, "session_id": session.session_id,
@@ -169,7 +169,7 @@ def built(daemon_module, prefix, lab, tmp_path_factory):
     """The lab-time session's canonical, built: no probe, so its montage
     needs no positions (`not_needed`) and is the session's (Task 5)."""
     from tests.schema.test_nwb_probes import _canonical
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     _recipe, _truth, key, _dir = lab
     canonical = _canonical(daemon_module, prefix, key, f"{key['subject']}-lab-k1", [])
@@ -181,8 +181,8 @@ def test_its_file_is_written_on_lab_time(built, lab):
 
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.synth.peripherals import RIG_CLOCK_LEAD_S
-    from wl_preproc.synth.recipe import SYNTH_EPOCH
+    from wl_xpreproc.synth.peripherals import RIG_CLOCK_LEAD_S
+    from wl_xpreproc.synth.recipe import SYNTH_EPOCH
 
     assert built.status == "written", (built.reason, built.findings)
     with NWBHDF5IO(str(built.path), "r") as handle:
@@ -190,7 +190,7 @@ def test_its_file_is_written_on_lab_time(built, lab):
         start = nwb.session_start_time
         module = nwb.processing["timebase"].description
         source = nwb.processing["timebase"]["clock_reference"].to_dataframe()["source"].tolist()
-    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
+    from wl_xpreproc.synth.recipe import LAB_TIME_RECIPE
 
     expected = SYNTH_EPOCH + datetime.timedelta(seconds=RIG_CLOCK_LEAD_S + LAB_TIME_RECIPE.rig_clock_shift_s)
     assert abs((start - expected).total_seconds()) < 1e-3
@@ -210,9 +210,9 @@ def test_its_eye_tracker_and_camera_are_left_out_named_and_hold_it_at_d(daemon_m
     (amendment 51); its clock's reason says so first."""
     from tests.identities import new_animal as animal
     from tests.schema.test_eye_populate import _land as land
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.synth.recipe import LAB_TIME_RECIPE
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.synth.recipe import LAB_TIME_RECIPE
+    from wl_xpreproc.synth.session import generate_session
 
     session = animal().session()
     recipe = LAB_TIME_RECIPE.model_copy(update={"subject": session.subject, "session_id": session.session_id,

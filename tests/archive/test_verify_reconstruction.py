@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 import zarr
 
-from wl_preproc.archive.verify import (
+from wl_xpreproc.archive.verify import (
     hash_reconstruction,
     iter_reconstruct,
     reconstruct,
@@ -25,10 +25,10 @@ from wl_preproc.archive.verify import (
     verify_against,
     verify_store,
 )
-from wl_preproc.archive.store import write_store
-from wl_preproc.contracts.paths import DONE_MARKER_FILENAME
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.archive.store import write_store
+from wl_xpreproc.contracts.paths import DONE_MARKER_FILENAME
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 def _archived(tmp_path):
@@ -109,7 +109,7 @@ def test_the_roundtrip_holds_for_intan_too(tmp_path):
     not only SpikeGLX". Intan reaches `layout.py` by a different route -- its
     channel count is derived from time.dat rather than read from a sidecar -- so
     SpikeGLX passing says nothing about it."""
-    from wl_preproc.synth.recipe import STIM_RECIPE
+    from wl_xpreproc.synth.recipe import STIM_RECIPE
 
     generate_session(tmp_path / "in", STIM_RECIPE)
     session = tmp_path / "in" / STIM_RECIPE.session_id

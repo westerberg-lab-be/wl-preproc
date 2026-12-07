@@ -10,13 +10,13 @@ rather than being a formality:
     disagreement ... it looks like exactly the finding this subsystem exists
     to surface."
 
-**Against the real recording, gated on `WLPP_OHDPI_REFERENCE`**, following
+**Against the real recording, gated on `WLXPP_OHDPI_REFERENCE`**, following
 `tests/eye/test_bhv2.py`'s own env-var idiom and `tests/schema/test_detect_
 populate.py::test_the_run_count_measured_against_the_reference_recording`'s
 shape. CI never has the file; these tests skip there and nowhere else.
 
 **This file lives in `tests/eye/`, so it imports nothing from
-`wl_preproc.schema`.** That tier is cross-checked on 3.13 with
+`wl_xpreproc.schema`.** That tier is cross-checked on 3.13 with
 `--noconftest tests/eye tests/contracts`, in a venv with no DataJoint, and one
 schema import would make the whole tier require it -- the same constraint
 `tests/eye/detect/test_otero_millan.py` records. Two consequences, both
@@ -70,8 +70,8 @@ import numpy as np
 import pytest
 
 from tests.eye.detect._offered import offered
-from wl_preproc.eye.detect.geometry import PER_AXIS
-from wl_preproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.geometry import PER_AXIS
+from wl_xpreproc.eye.detect.labels import Label
 
 # --------------------------------------------------------------------------
 # What Otero-Millan et al. (2014) actually reports, read on 2026-09-02 from
@@ -201,7 +201,7 @@ _SCALE_P99_AT_DEG = 15.0
 
 def _skip_reason() -> str:
     return (
-        "WLPP_OHDPI_REFERENCE is not set. Point it at a real OpenIrisDPI "
+        "WLXPP_OHDPI_REFERENCE is not set. Point it at a real OpenIrisDPI "
         "recording's raw .txt file to run these tests -- the reference "
         "recording this repository's design spec measures against is "
         "OpenIris-2024Jul31-114628.txt (633 MB, 1,177,799 rows, ~39.4 "
@@ -216,7 +216,7 @@ def _scaled_affine_map(scale: float):
 
     A `CalibrationMap` rather than a bare tuple, so `apply_map` is exercised
     exactly as every real caller exercises it."""
-    from wl_preproc.eye.calibration import CalibrationMap, CalibrationModel
+    from wl_xpreproc.eye.calibration import CalibrationMap, CalibrationModel
 
     return CalibrationMap(model=CalibrationModel.AFFINE, x=(0.0, scale, 0.0), y=(0.0, 0.0, scale))
 
@@ -226,7 +226,7 @@ def _gaze_velocity_mask(raw_xy, loss, fs_hz, frame_gaps, scale):
     three real functions `EyeValidity.make()` itself calls, run without a
     database. Returns the mask's `labels` array, which is what a detector
     takes."""
-    from wl_preproc.eye.calibration import apply_map
+    from wl_xpreproc.eye.calibration import apply_map
 
     return offered(apply_map(_scaled_affine_map(scale), raw_xy), loss, frame_gaps, fs_hz)
 
@@ -239,7 +239,7 @@ def _measured(runs, gaze, v, fs_hz):
     sequence from the stored `amplitude_deg`/`peak_velocity_deg_s` columns, so
     a main-sequence check computed from anything else would be checking a
     quantity this pipeline never writes down."""
-    from wl_preproc.eye.detect.measure import measure
+    from wl_xpreproc.eye.detect.measure import measure
 
     rows = [measure(gaze, v, run.start, run.stop, fs_hz, geometry=PER_AXIS) for run in runs]
     return (
@@ -326,7 +326,7 @@ def _random_span_control(gaze, v, mask, durations, fs_hz, seed=0):
     reported figure irreproducible, which is the same objection this
     subsystem raises to `sklearn`'s random k-means initialisation.
     """
-    from wl_preproc.eye.detect.measure import measure
+    from wl_xpreproc.eye.detect.measure import measure
 
     segments = _usable_segments(mask, minimum=int(durations.max()) + 2)
     if not segments:
@@ -360,9 +360,9 @@ class _Trace:
     """One eye, detected by both methods, with everything measured once."""
 
     def __init__(self, name, gaze, v, mask, fs_hz):
-        from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
-        from wl_preproc.eye.detect.otero_millan import DEFAULT_OM_PARAMS
-        from wl_preproc.eye.detect.registry import get_detector
+        from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
+        from wl_xpreproc.eye.detect.otero_millan import DEFAULT_OM_PARAMS
+        from wl_xpreproc.eye.detect.registry import get_detector
 
         self.name, self.gaze, self.v, self.mask, self.fs_hz = name, gaze, v, mask, fs_hz
         self.om_detector = get_detector("otero_millan")
@@ -395,7 +395,7 @@ class _Trace:
         return len(self.om_runs) / self.usable_s
 
     def f1_against_baseline(self):
-        from wl_preproc.eye.detect.consensus import (
+        from wl_xpreproc.eye.detect.consensus import (
             DEFAULT_EVENT_F1_TOLERANCE_SAMPLES,
             PSO_AS_SACCADE,
             comparison_mask,
@@ -425,12 +425,12 @@ def reference():
     risk three tests reporting three different numbers, which is the failure
     mode this whole file exists to guard against one level up.
     """
-    sample = os.environ.get("WLPP_OHDPI_REFERENCE")
+    sample = os.environ.get("WLXPP_OHDPI_REFERENCE")
     if not sample:
         pytest.skip(_skip_reason())
 
-    from wl_preproc.eye.gaze import purkinje_vector
-    from wl_preproc.eye.ohdpi import read_ohdpi, read_tracker_loss
+    from wl_xpreproc.eye.gaze import purkinje_vector
+    from wl_xpreproc.eye.ohdpi import read_ohdpi, read_tracker_loss
 
     started = time.monotonic()
     recording = read_ohdpi(sample)
@@ -766,7 +766,7 @@ def test_otero_millan_and_engbert_kliegl_agree_substantially_without_collapsing(
     the whole reason design spec section 3.2 asks for paper statistics as
     well, and the reason this file has three tests rather than one.
     """
-    from wl_preproc.eye.detect.consensus import DEFAULT_EVENT_F1_TOLERANCE_SAMPLES
+    from wl_xpreproc.eye.detect.consensus import DEFAULT_EVENT_F1_TOLERANCE_SAMPLES
 
     scored = {trace.name: trace.f1_against_baseline() for trace in reference["traces"]}
 

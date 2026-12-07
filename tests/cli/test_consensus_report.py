@@ -38,7 +38,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from wl_preproc.cli.report import build_report
+from wl_xpreproc.cli.report import build_report
 
 # One vocabulary per test, so no two tests share a group in
 # `_agreement_rows`' `GROUP BY` and none of them shares one with the real
@@ -153,8 +153,8 @@ def agreement_schema(dj_conn, prefix):
     """
     from dataclasses import asdict
 
-    from wl_preproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
-    from wl_preproc.schema import consensus, detect, ingest, paramset, timebase
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+    from wl_xpreproc.schema import consensus, detect, ingest, paramset, timebase
 
     consensus.activate(prefix=prefix)
     detect.activate(prefix=prefix)
@@ -198,7 +198,7 @@ def _land_session(subject: str, session_datetime: datetime.datetime) -> None:
     name; see that file's own docstring for the full reasoning, confirmed the
     hard way in its fix round rather than re-derived here.
     """
-    from wl_preproc.schema import ingest, pipeline, timebase
+    from wl_xpreproc.schema import ingest, pipeline, timebase
 
     pipeline.lab.Lab.insert1(
         {"lab": "wl", "lab_name": "Westerberg", "address": "y", "time_zone": "UTC"},
@@ -641,7 +641,7 @@ def test_the_counts_come_back_as_ints_rather_than_as_decimals(
     `test_detect_report.py::test_an_empty_pipeline_reports_zero_unusable_
     rather_than_a_wrong_number` does the same, for the same reason.
     """
-    from wl_preproc.cli.report import _agreement_rows
+    from wl_xpreproc.cli.report import _agreement_rows
 
     key = _plant_pair(
         agreement_schema, "cnsr0008", datetime.datetime(2027, 6, 11, 16, 0), "left"
@@ -685,7 +685,7 @@ def test_the_subsection_says_none_rather_than_vanishing_when_nothing_is_scored(
     the pure helper directly; this branch lives inline in `build_report`, so
     the stub goes one level out.
     """
-    from wl_preproc.cli import report as report_module
+    from wl_xpreproc.cli import report as report_module
 
     root = tmp_path / "scratch"
     root.mkdir()

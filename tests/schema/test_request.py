@@ -116,25 +116,25 @@ import time
 
 import datajoint as dj
 
-dj.config["database.host"] = os.environ["WLPP_HOST"]
-dj.config["database.port"] = int(os.environ["WLPP_PORT"])
-dj.config["database.user"] = os.environ["WLPP_USER"]
-dj.config["database.password"] = os.environ["WLPP_PASSWORD"]
+dj.config["database.host"] = os.environ["WLXPP_HOST"]
+dj.config["database.port"] = int(os.environ["WLXPP_PORT"])
+dj.config["database.user"] = os.environ["WLXPP_USER"]
+dj.config["database.password"] = os.environ["WLXPP_PASSWORD"]
 dj.config["safemode"] = False
 
-from wl_preproc.schema import core, pipeline, request
+from wl_xpreproc.schema import core, pipeline, request
 
-prefix = os.environ["WLPP_PREFIX"]
+prefix = os.environ["WLXPP_PREFIX"]
 pipeline.activate(prefix=prefix)
 core.activate(prefix=prefix)
 request.activate(prefix=prefix)
 
-selection = json.loads(os.environ["WLPP_SELECTION"])
+selection = json.loads(os.environ["WLXPP_SELECTION"])
 selection["session_datetime"] = datetime.datetime.fromisoformat(selection["session_datetime"])
 
-barrier_dir = os.environ["WLPP_BARRIER_DIR"]
-worker_id = os.environ["WLPP_WORKER_ID"]
-n_workers = int(os.environ["WLPP_N_WORKERS"])
+barrier_dir = os.environ["WLXPP_BARRIER_DIR"]
+worker_id = os.environ["WLXPP_WORKER_ID"]
+n_workers = int(os.environ["WLXPP_N_WORKERS"])
 with open(os.path.join(barrier_dir, "ready-" + worker_id), "w") as f:
     f.write("1")
 deadline = time.monotonic() + 20
@@ -145,8 +145,8 @@ while time.monotonic() < deadline:
 
 try:
     result = request.submit_derivative(
-        idempotency_key=os.environ["WLPP_KEY"], task_type="neural", origin="wl_works",
-        selection=selection, run_numbers=json.loads(os.environ["WLPP_RUN_NUMBERS"]), payload={},
+        idempotency_key=os.environ["WLXPP_KEY"], task_type="neural", origin="wl_works",
+        selection=selection, run_numbers=json.loads(os.environ["WLXPP_RUN_NUMBERS"]), payload={},
     )
     print("OK " + str(result["activation_id"]))
 except Exception as e:  # noqa: BLE001 -- must report ANY exception type back
@@ -158,7 +158,7 @@ except Exception as e:  # noqa: BLE001 -- must report ANY exception type back
 
 @pytest.fixture(scope="module")
 def req(dj_conn, prefix):
-    from wl_preproc.schema import core, pipeline, request
+    from wl_xpreproc.schema import core, pipeline, request
 
     pipeline.activate(prefix=prefix)
     core.activate(prefix=prefix)
@@ -168,7 +168,7 @@ def req(dj_conn, prefix):
 
 @pytest.fixture
 def selection(req):
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc.schema import core, pipeline
 
     pipeline.lab.Lab.insert1(
         # element-lab's Lab is (lab, lab_name, address, time_zone). There is no
@@ -377,7 +377,7 @@ def test_reusing_an_idempotency_key_for_a_different_selection_is_refused(req, se
     so it is checked against the activations the key actually produced."""
     import datajoint as dj
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     payload = {"raw": "same payload, different session"}
     req.submit("k-12", "neural", "wl_works", selection, payload, "jake")
@@ -501,7 +501,7 @@ def test_submit_before_activate_raises_a_clear_error(req, selection, monkeypatch
     but useless to whoever is debugging a misordered startup."""
     import datajoint as dj
 
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     monkeypatch.setattr(request.schema, "is_activated", lambda: False)
     with pytest.raises(dj.DataJointError, match="activate"):
@@ -512,13 +512,13 @@ def test_selection_hash_is_order_independent():
     """The run set is a set. Two requests naming the same runs in a
     different order are the same selection, and if they hash differently the
     dedupe in section 11.3 silently starts a second run."""
-    from wl_preproc.schema.request import selection_hash
+    from wl_xpreproc.schema.request import selection_hash
 
     assert selection_hash("neural", [3, 1, 2]) == selection_hash("neural", [1, 2, 3])
 
 
 def test_selection_hash_separates_task_types():
-    from wl_preproc.schema.request import selection_hash
+    from wl_xpreproc.schema.request import selection_hash
 
     assert selection_hash("neural", [1, 2]) != selection_hash("export", [1, 2])
 
@@ -533,7 +533,7 @@ def test_selection_hash_deduplicates_repeated_run_numbers():
     `sorted()` alone would not catch this: `[1, 1, 2]` is already sorted and
     stays three elements long, so de-duplication has to be a deliberate
     `set(...)`, not a side effect of sorting."""
-    from wl_preproc.schema.request import selection_hash
+    from wl_xpreproc.schema.request import selection_hash
 
     assert selection_hash("neural", [1, 1, 2]) == selection_hash("neural", [1, 2])
 
@@ -542,7 +542,7 @@ def test_canonical_activations_leave_selection_hash_null(selection, prefix):
     """A canonical activation's identity is (session, montage) per section 8.3.
     Giving it a selection hash would create a second identity for the same
     thing."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     key = request.submit(
         idempotency_key="sel-null-1",
@@ -574,7 +574,7 @@ def test_submit_refuses_to_run_inside_a_transaction(req, selection):
 
 
 def test_a_derivative_gets_its_own_activation_id(selection, prefix):
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     canonical = request.submit(
         idempotency_key="dv-1", task_type="neural", origin="cli",
@@ -606,7 +606,7 @@ def test_the_same_selection_returns_the_running_one(selection, prefix):
     actually means (no second Activation for THIS selection) rather than a
     global count this file's own header comment already explains cannot be
     test-order-independent (see `_montage_ids`)."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     first = request.submit_derivative(
         idempotency_key="dv-3", task_type="neural", origin="wl_works",
@@ -622,7 +622,7 @@ def test_the_same_selection_returns_the_running_one(selection, prefix):
 
 
 def test_a_different_run_set_is_a_different_activation(selection, prefix):
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     a = request.submit_derivative(
         idempotency_key="dv-5", task_type="neural", origin="wl_works",
@@ -644,7 +644,7 @@ def test_a_derivative_before_any_canonical_does_not_claim_activation_id_zero(sel
     an existing row at that key as "already done" -- and hand its caller a
     key that names somebody else's derivative under the role it asked for,
     instead of ever inserting a canonical row at all."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     derivative = request.submit_derivative(
         idempotency_key="dv-7", task_type="neural", origin="wl_works",
@@ -666,7 +666,7 @@ def test_a_retry_of_a_derivative_idempotency_key_returns_the_running_activation(
     run_set_is_refused below): the identical key, resubmitted with the
     identical run set, is still a retry and returns the same activation
     rather than being refused."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     first = request.submit_derivative(
         idempotency_key="dv-10", task_type="neural", origin="wl_works",
@@ -700,7 +700,7 @@ def test_reusing_a_derivative_idempotency_key_for_a_different_run_set_is_refused
     alone."""
     import datajoint as dj
 
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     first = request.submit_derivative(
         idempotency_key="dv-9", task_type="neural", origin="wl_works",
@@ -730,7 +730,7 @@ def test_reusing_a_submit_key_for_a_derivative_is_refused(selection, prefix):
     and explicit on both sides rather than true by accident on one."""
     import datajoint as dj
 
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     canonical = request.submit(
         idempotency_key="asym-1", task_type="neural", origin="cli",
@@ -765,7 +765,7 @@ def test_reusing_a_derivative_key_for_submit_is_refused(selection, prefix):
     them is refused, symmetrically, in both directions."""
     import datajoint as dj
 
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     derivative = request.submit_derivative(
         idempotency_key="asym-2", task_type="neural", origin="wl_works",
@@ -800,7 +800,7 @@ def test_a_concurrent_identical_selection_returns_the_rival_not_a_collision(sele
     its own insert attempt," not merely "already fully committed before this
     transaction even started" (the ordinary, sequential case every other
     dedupe test in this file already covers)."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     request.Request.insert1(
         {
@@ -858,7 +858,7 @@ def test_a_concurrent_different_selection_retries_to_a_fresh_id(selection, prefi
     paramset_idx, and section 11.3 protects a losing-but-distinct submission
     exactly as much as an identical one -- "concurrent runs are legitimate
     and expected."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     request.Request.insert1(
         {
@@ -915,7 +915,7 @@ def test_derivative_allocation_gives_up_after_sustained_contention(selection, pr
     paramset for this)."""
     import datajoint as dj
 
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     def always_collide(row):
         raise dj.errors.DuplicateError("simulated sustained contention")
@@ -955,7 +955,7 @@ def test_locking_read_one_takes_a_record_only_lock_no_gap(selection, prefix):
     verification (see the report)."""
     import datajoint as dj
 
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     seed = request.submit_derivative(
         idempotency_key="lock-shape-seed", task_type="neural", origin="wl_works",
@@ -1043,14 +1043,14 @@ def test_three_concurrent_derivative_submissions_do_not_deadlock(selection, pref
     n_workers = 3
     env_base = {
         **os.environ,
-        "WLPP_HOST": str(dj.config["database.host"]),
-        "WLPP_PORT": str(dj.config["database.port"]),
-        "WLPP_USER": str(dj.config["database.user"]),
-        "WLPP_PASSWORD": str(dj.config["database.password"]),
-        "WLPP_PREFIX": prefix,
-        "WLPP_BARRIER_DIR": str(barrier_dir),
-        "WLPP_N_WORKERS": str(n_workers),
-        "WLPP_SELECTION": json.dumps(
+        "WLXPP_HOST": str(dj.config["database.host"]),
+        "WLXPP_PORT": str(dj.config["database.port"]),
+        "WLXPP_USER": str(dj.config["database.user"]),
+        "WLXPP_PASSWORD": str(dj.config["database.password"]),
+        "WLXPP_PREFIX": prefix,
+        "WLXPP_BARRIER_DIR": str(barrier_dir),
+        "WLXPP_N_WORKERS": str(n_workers),
+        "WLXPP_SELECTION": json.dumps(
             {**selection, "session_datetime": selection["session_datetime"].isoformat()}
         ),
     }
@@ -1059,9 +1059,9 @@ def test_three_concurrent_derivative_submissions_do_not_deadlock(selection, pref
     for i in range(n_workers):
         env = {
             **env_base,
-            "WLPP_WORKER_ID": str(i),
-            "WLPP_KEY": f"deadlock-{i}",
-            "WLPP_RUN_NUMBERS": json.dumps([i + 1]),  # three genuinely distinct selections
+            "WLXPP_WORKER_ID": str(i),
+            "WLXPP_KEY": f"deadlock-{i}",
+            "WLXPP_RUN_NUMBERS": json.dumps([i + 1]),  # three genuinely distinct selections
         }
         processes.append(
             subprocess.Popen(
@@ -1117,7 +1117,7 @@ def test_activation_run_gets_one_row_per_distinct_run_number(selection, prefix):
     just presence: the written rows must mirror what selection_hash itself
     canonicalises run_numbers to (sorted(set(...))), or the two could
     silently disagree about what "this selection" even contains."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     key = request.submit_derivative(
         idempotency_key="ab-1", task_type="neural", origin="wl_works",
@@ -1138,7 +1138,7 @@ def test_an_empty_run_set_is_refused(selection, prefix):
     before the transaction opens, so nothing is written at all."""
     import datajoint as dj
 
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     with pytest.raises(dj.DataJointError, match="at least one run number"):
         request.submit_derivative(
@@ -1157,7 +1157,7 @@ def test_submit_derivative_before_activate_raises_a_clear_error(req, selection, 
     activate_raises_a_clear_error."""
     import datajoint as dj
 
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     monkeypatch.setattr(request.schema, "is_activated", lambda: False)
     with pytest.raises(dj.DataJointError, match="activate"):
@@ -1194,7 +1194,7 @@ def test_locking_read_one_rejects_an_incomplete_key(req):
     to take on trust rather than see verified. Pins the guard directly: a
     key missing activation_id must be refused before ever reaching a query,
     with no live montage or collision needed to exercise it."""
-    from wl_preproc.schema import request
+    from wl_xpreproc.schema import request
 
     with pytest.raises(ValueError, match="primary_key"):
         request._locking_read_one(
@@ -1447,7 +1447,7 @@ def test_a_derivatives_identity_is_its_task_type_and_run_set():
     import hashlib
     import json
 
-    from wl_preproc.schema.request import selection_hash
+    from wl_xpreproc.schema.request import selection_hash
 
     assert selection_hash("neural", [1, 2]) == selection_hash("neural", [2, 1, 2])
     assert selection_hash("neural", [1, 2]) != selection_hash("neural", [1])
@@ -1459,7 +1459,7 @@ def test_a_derivatives_identity_is_its_task_type_and_run_set():
 def test_first_accepted_request_reads_both_kinds(req):
     """Plan decision D8 over D11: a session is frozen by its earliest accepted request, by `created_at`, whether
     a montage's activation or a shared group's."""
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc.schema import core, pipeline
 
     pipeline.subject.Subject.insert1({"subject": "picoboth", "sex": "M", "subject_description": "",
                                       "subject_birth_date": datetime.date(2020, 1, 1)}, skip_duplicates=True)

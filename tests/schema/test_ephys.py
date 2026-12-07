@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from wl_preproc.schema import ephys
+from wl_xpreproc.schema import ephys
 
 
 @pytest.fixture(scope="module")
@@ -109,7 +109,7 @@ def test_no_ephys_table_declares_a_bare_longblob(ephys_activated):
         obj = getattr(ephys, name)
         if not (hasattr(obj, "heading") and hasattr(obj, "definition")):
             continue
-        for _, table_name, table in _iter_tables_recursive("wl_preproc.schema.ephys", obj):
+        for _, table_name, table in _iter_tables_recursive("wl_xpreproc.schema.ephys", obj):
             for attr in table.heading.names:
                 if _is_bare_longblob(table.heading[attr]):
                     offenders.append(f"{table_name}.{attr}")
@@ -154,7 +154,7 @@ def test_a_realistic_waveform_set_survives_insert_and_fetch(ephys_activated, dj_
     round-trips 'fine' through the very declaration that destroys a real one.
     """
     from tests.schema.test_guardrails import _build_parents, _synthetic_row
-    from wl_preproc.schema import ephys as e
+    from wl_xpreproc.schema import ephys as e
 
     arr = np.arange(384 * 82, dtype=np.float32).reshape(384, 82)
 
@@ -244,7 +244,7 @@ def test_an_unknown_probe_type_fails_registration_loudly(ephys_activated):
     that raises -- so the exception fired having already created exactly the
     zero-electrode ProbeType its docstring says it exists to prevent.
     """
-    from wl_preproc.ephys.geometry import UnknownProbeType
+    from wl_xpreproc.ephys.geometry import UnknownProbeType
 
     with pytest.raises(UnknownProbeType):
         ephys.register_probe_type("NP9999")

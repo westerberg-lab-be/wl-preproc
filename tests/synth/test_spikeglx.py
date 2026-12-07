@@ -1,15 +1,15 @@
 import numpy as np
 import pytest
 
-from wl_preproc.ephys.geometry import electrode_rows
-from wl_preproc.synth.recipe import CI_RECIPE, SPATIAL_RECIPE
-from wl_preproc.synth.spikeglx import (
+from wl_xpreproc.ephys.geometry import electrode_rows
+from wl_xpreproc.synth.recipe import CI_RECIPE, SPATIAL_RECIPE
+from wl_xpreproc.synth.spikeglx import (
     LF_SAMPLE_RATE_HZ,
     LFP_FREQ_HZ,
     SPIKEGLX_PRE_ROLL_S,
     write_spikeglx,
 )
-from wl_preproc.synth.timeline import build_timeline
+from wl_xpreproc.synth.timeline import build_timeline
 
 spikeinterface = pytest.importorskip("spikeinterface.extractors")
 
@@ -60,7 +60,7 @@ def test_the_nidq_word_carries_decodable_barcodes(tmp_path):
     """
     from wl_sync.barcode import decode_edges, edges_from_samples
 
-    from wl_preproc.synth.spikeglx import (
+    from wl_xpreproc.synth.spikeglx import (
         NIDQ_BARCODE_XD_LINE,
         NIDQ_N_DIGITAL_WORDS,
         NIDQ_SAMPLE_RATE_HZ,
@@ -104,7 +104,7 @@ def test_spikeinterface_can_open_the_nidq_stream(tmp_path):
     and spikeinterface's reader counts one channel per declared digital word.
     """
     _, _, directory = emit(tmp_path)
-    from wl_preproc.synth.spikeglx import NIDQ_N_DIGITAL_WORDS, NIDQ_SAMPLE_RATE_HZ
+    from wl_xpreproc.synth.spikeglx import NIDQ_N_DIGITAL_WORDS, NIDQ_SAMPLE_RATE_HZ
 
     recording = spikeinterface.read_spikeglx(directory, stream_id="nidq")
     assert recording.get_num_channels() == NIDQ_N_DIGITAL_WORDS
@@ -117,7 +117,7 @@ def test_spikeinterface_can_open_the_nidq_stream(tmp_path):
 def test_spikeglx_pre_roll_differs_from_the_sync_box(tmp_path):
     """Different tick origins per system is the point: identical ones would let
     a pipeline that never computes an offset pass every alignment test."""
-    from wl_preproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
+    from wl_xpreproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
 
     assert SPIKEGLX_PRE_ROLL_S != SYNCBOX_PRE_ROLL_S
 
@@ -206,9 +206,9 @@ def test_nidq_carries_the_code_words_not_only_the_barcode(tmp_path):
     produce or test. That left NP+NI, the lab's main recording configuration,
     at the one tier nothing exercised.
     """
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
-    from wl_preproc.synth.spikeglx import write_spikeglx
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
+    from wl_xpreproc.synth.spikeglx import write_spikeglx
 
     recipe = SessionRecipe(
         session_id="synth-ni-codes",
@@ -230,7 +230,7 @@ def test_nidq_carries_the_code_words_not_only_the_barcode(tmp_path):
     out.mkdir()
     write_spikeglx(out, recipe, truth)
 
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
 
     meta = read_nidq_meta(out / f"{recipe.session_id}.nidq.meta")
     assert meta.n_digital_words == 2, (
@@ -261,7 +261,7 @@ def test_the_last_code_words_strobe_falls_before_the_file_ends(tmp_path, runs):
     SESSION_END kept its edge only by rounding, and wrapping its blocks in
     runs moved SESSION_END to 15.002 s, dropped it, and took a tier-A session
     to D on an `event_code_agreement` of 49/50."""
-    from wl_preproc.events.extract import extract_nidq_words
+    from wl_xpreproc.events.extract import extract_nidq_words
 
     recipe = CI_RECIPE.model_copy(update={"systems": ("syncbox", "spikeglx"), "runs": runs})
     truth = build_timeline(recipe)
@@ -400,7 +400,7 @@ def test_the_imro_header_names_the_type_or_the_part_number(tmp_path, part_number
     header, and from it the part number (design spec
     `2026-11-19-spikeglx-pn-header-design.md`). The generator had written the
     channel count there, which no SpikeGLX writes."""
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PROBE_TYPE
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PROBE_TYPE
 
     recipe = SPATIAL_RECIPE.model_copy(update={"probe_part_number": part_number, "imro_header": imro_header})
     write_spikeglx(tmp_path, recipe, build_timeline(recipe))
@@ -421,9 +421,9 @@ def test_a_part_number_without_a_spikeglx_type_is_refused(tmp_path):
 
 
 def test_without_the_sync_box_no_device_carries_a_barcode(tmp_path):
-    from wl_preproc.events.extract import extract_nidq_words
-    from wl_preproc.synth.recipe import NI_CLOCK_RECIPE
-    from wl_preproc.timebase.segments import scan_system
+    from wl_xpreproc.events.extract import extract_nidq_words
+    from wl_xpreproc.synth.recipe import NI_CLOCK_RECIPE
+    from wl_xpreproc.timebase.segments import scan_system
 
     truth = build_timeline(NI_CLOCK_RECIPE)
     assert truth.barcodes == ()

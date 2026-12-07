@@ -2,7 +2,7 @@
 
 **How wl.works talks to a lab host, and what a lab host answers.**
 
-This document is written by **wl-preproc**, which implements the host half, and is
+This document is written by **wl-xpreproc**, which implements the host half, and is
 **proposed to wl.works** rather than written into that repository. Seven documents there
 name `docs/ops/lab-host-protocol.md` — Plan 10 §2 makes it the host-side contract, §4.1
 puts a specific sentence at the top of it, and `waiting-on.md` lists writing it as
@@ -11,7 +11,7 @@ explicitly not blocked — and neither repository had written it. This is that f
 Its two readers are the person installing the responder on the lab host, and whoever
 maintains the client in wl.works. Neither should have to re-derive anything, so every
 status code, header and number below is stated rather than implied, and each was taken
-from the shipped implementation in `wl_preproc/responder/` rather than from a design
+from the shipped implementation in `wl_xpreproc/responder/` rather than from a design
 document. Where the two disagreed, the code won and the design document was corrected.
 
 ---
@@ -67,14 +67,14 @@ ones a client written against Plan 10 as it stands today would get wrong.
 | `Server` | present, with a single-space value (`Server:  ` on the wire) — never a version |
 
 **This host never initiates a connection**, and that is not merely an intention. Plan 10
-§11 rules out push and heartbeats from the app's side; the parent wl-preproc design §3.1
+§11 rules out push and heartbeats from the app's side; the parent wl-xpreproc design §3.1
 says the same from this side (*"Never opens a connection outward"*). It is enforced by
-`tests/test_cli_guardrails.py::test_nothing_in_wl_preproc_opens_an_outbound_connection`,
-an AST walk over **every** `.py` file in the `wl_preproc` package — not only
-`wl_preproc/responder/` — which fails the build if any module imports `requests`,
+`tests/test_cli_guardrails.py::test_nothing_in_wl_xpreproc_opens_an_outbound_connection`,
+an AST walk over **every** `.py` file in the `wl_xpreproc` package — not only
+`wl_xpreproc/responder/` — which fails the build if any module imports `requests`,
 `httpx`, `aiohttp`, `urllib.request`, `http.client` or `socket`. The scope is the whole
 package because the property is not a property of a directory: `GET /health` calls
-`wl_preproc.cli.report.gather_readings` on the request path, so an outbound call added in
+`wl_xpreproc.cli.report.gather_readings` on the request path, so an outbound call added in
 `cli/report.py` would run inside a request the responder is serving while sitting outside
 a `responder/`-only scan. The inbound listening socket comes from `http.server`, which
 binds without this repository's source naming `socket` at all.
@@ -139,10 +139,10 @@ either.
 
 | | |
 |---|---|
-| Source | the environment variable `WLPP_RESPONDER_TOKEN`, read at process start |
+| Source | the environment variable `WLXPP_RESPONDER_TOKEN`, read at process start |
 | Default | **none.** There is no built-in, no fallback, and no value in this repository |
-| Unset or empty | `wlpp responder` prints an error and exits **2** without binding a socket |
-| Non-ASCII | `wlpp responder` prints an error and exits **2** without binding a socket |
+| Unset or empty | `wlxpp responder` prints an error and exits **2** without binding a socket |
+| Non-ASCII | `wlxpp responder` prints an error and exits **2** without binding a socket |
 
 The non-ASCII refusal is not pedantry. `hmac.compare_digest` raises `TypeError` when
 either `str` operand contains a non-ASCII character, and that exception escapes the
@@ -278,8 +278,8 @@ renders every published action as a button any lab member can press, so a button
 queues work no stage will pick up for six months teaches people to distrust the surface.
 
 An entry appears when **two hardcoded lists are extended in the same commit**: a computed
-table is added to `wl_preproc/daemon.py::_computed_tables()`, and that table's name is
-mapped to one of the five domains in `wl_preproc/responder/actions.py::_TABLE_DOMAINS`.
+table is added to `wl_xpreproc/daemon.py::_computed_tables()`, and that table's name is
+mapped to one of the five domains in `wl_xpreproc/responder/actions.py::_TABLE_DOMAINS`.
 **This is a mapping, not a discovery** — nothing introspects a schema, a dependency graph,
 or `populate()`'s key source, and a table present in `_computed_tables()` with no mapping
 entry is silently excluded rather than raising, so a bookkeeping gap fails toward
@@ -431,7 +431,7 @@ than something one side can do quietly.
     nothing for it. A canonical's NWB description notes that its electrodes shared with other montages at one
     position are also sorted in shared-group files, which name the montages they span (see `GET /nwb`).
 - **`metadata`** is the bundle this host needs from the ELN, and it is the reason this
-  protocol works pull-only: everything wl-preproc needs arrives inbound with the request,
+  protocol works pull-only: everything wl-xpreproc needs arrives inbound with the request,
   because this host cannot call wl.works to ask. **`montage_boundaries` is retired**
   (the field `metadata.montage_boundaries`, since 2026-11-24): this host derives a session's montages from the
   positions sent to `PUT /positions` and lists them in `GET /sessions`, and a request names one in
@@ -759,7 +759,7 @@ deleted**, and an invalid file of a retired montage is not discarded when its de
 - The daemon writes one `superseded` change for each such file, so the cursor carries the mark: a file already
   superseded by a replacement before the reopen is listed again with both fields set. A file of a montage the
   reopen kept is untouched, and its description is not rewritten.
-- **An activation of a retired montage that was never built is never built**, and `wlpp nwb build` refuses it:
+- **An activation of a retired montage that was never built is never built**, and `wlxpp nwb build` refuses it:
   *retired by the positions correction at seq `N`: an activation of a retired montage is not built*. It has no
   entry in `GET /nwb`; `GET /sessions` names it in `retired_montages[].activation_ids`.
 - A shared group retired by a reopen has no file to mark: nothing builds a shared activation yet.
@@ -1147,26 +1147,26 @@ Authorization: Bearer <token>
 ### `t0_datetime` is fixed when it is stored: re-timing a session
 
 A session's t = 0 wall time is fixed when a daemon pass stores its `timebase.ClockReference` row,
-with the NI machine's time zone that pass had (`wlpp daemon --nidq-timezone <IANA name>`, such as
+with the NI machine's time zone that pass had (`wlxpp daemon --nidq-timezone <IANA name>`, such as
 `America/New_York`; unset, an NI file's creation time places nothing). That row is what
 `GET /sessions` lists as `t0_datetime` and `t0_source`, and what every NWB file of the session
 starts at. Starting the daemon later with another zone, or with one where it had none, changes no
-session already stored. `wlpp nwb build` takes no zone at all: it reads the stored row.
+session already stored. `wlxpp nwb build` takes no zone at all: it reads the stored row.
 
 **To re-time a session**, delete its row, then run a daemon pass with the zone set:
 
-    python -c "from wl_preproc.daemon import activate_all; activate_all(prefix='wlpp_'); \
-      from wl_preproc.schema import timebase; \
+    python -c "from wl_xpreproc.daemon import activate_all; activate_all(prefix='wlxpp_'); \
+      from wl_xpreproc.schema import timebase; \
       (timebase.ClockReference & {'subject': '<subject>', 'session_datetime': '<session_datetime>'}).delete_quick()"
-    wlpp daemon --nidq-timezone America/New_York …
+    wlxpp daemon --nidq-timezone America/New_York …
 
-**Since 2026-12-06 the daemon can free a session's scratch copy itself** (`wlpp daemon --auto-reclaim`, design spec
+**Since 2026-12-06 the daemon can free a session's scratch copy itself** (`wlxpp daemon --auto-reclaim`, design spec
 `2026-12-06-auto-reclaim-design.md`). It is off unless asked, and needs `--nas-root`. It frees
 at most five sessions a pass, each only where every reclamation condition passes unforced (no hold, not tier D) and
 every current montage's canonical has been published for seven days, the longest-published first, through the same
-checks `wlpp reclaim` makes; each is recorded as freed by the daemon. The daily report lists what it freed and what
+checks `wlxpp reclaim` makes; each is recorded as freed by the daemon. The daily report lists what it freed and what
 waits on its grace. A session whose scratch copy was freed is skipped by the daemon, so rehydrate it first with
-`wlpp rehydrate --session <session folder> --nas-root <mount>`, then delete the row and run the pass.
+`wlxpp rehydrate --session <session folder> --nas-root <mount>`, then delete the row and run the pass.
 
 Until that pass, the session lists `t0_datetime` and `t0_source` as null and its NWB files wait.
 Once it has run, the session's entry changes, so `GET /sessions` lists it again. **Files already
@@ -1451,16 +1451,16 @@ observation.
 ## Running the responder
 
 ```
-wlpp responder --port PORT --root ROOT [--prefix PREFIX]
+wlxpp responder --port PORT --root ROOT [--prefix PREFIX]
 ```
 
 | Flag | Required | Default | Meaning |
 |---|---|---|---|
 | `--port` | **yes** | **none** | TCP port to bind, 0–65535. An out-of-range value is refused by argument parsing, not forty frames deep in the socket layer. `0` is legal and asks the OS for an ephemeral port — useful in tests, never in a unit file. |
 | `--root` | **yes** | **none** | The storage root holding session directories. `GET /health` reads it — the disk, stall and scan readings are all about this directory. |
-| `--prefix` | no | `wlpp_` | The schema prefix. |
+| `--prefix` | no | `wlxpp_` | The schema prefix. |
 
-`WLPP_RESPONDER_TOKEN` must be set in the environment. There is no `--token` flag, so the
+`WLXPP_RESPONDER_TOKEN` must be set in the environment. There is no `--token` flag, so the
 token never appears in a process listing or a shell history.
 
 ### The port must be written identically in three places
@@ -1486,15 +1486,15 @@ where the port and the token come from.
 
 ```ini
 [Unit]
-Description=wl-preproc responder for wl.works
+Description=wl-xpreproc responder for wl.works
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=wlpp
-EnvironmentFile=/etc/wlpp/responder.env
-ExecStart=/opt/wlpp/venv/bin/wlpp responder --port 8420 --root /srv/sessions
+User=wlxpp
+EnvironmentFile=/etc/wlxpp/responder.env
+ExecStart=/opt/wlxpp/venv/bin/wlxpp responder --port 8420 --root /srv/sessions
 Restart=on-failure
 RestartSec=5s
 
@@ -1502,12 +1502,12 @@ RestartSec=5s
 WantedBy=multi-user.target
 ```
 
-`/etc/wlpp/responder.env` holds `WLPP_RESPONDER_TOKEN=…` and should be mode `0600`, owned
+`/etc/wlxpp/responder.env` holds `WLXPP_RESPONDER_TOKEN=…` and should be mode `0600`, owned
 by root. Use `EnvironmentFile=`, **not** `Environment=`: values written inline in a unit
 file are visible to any local user through `systemctl show`.
 
 The responder also needs whatever DataJoint configuration the rest of the pipeline uses;
-`wlpp doctor` is what checks that the database is reachable from this host at all.
+`wlxpp doctor` is what checks that the database is reachable from this host at all.
 
 ### Exit codes
 
@@ -1519,17 +1519,17 @@ reach it in practice.
 
 | Code | Cause | What the journal shows |
 |---|---|---|
-| `2` | `WLPP_RESPONDER_TOKEN` unset, or empty (`WLPP_RESPONDER_TOKEN=` in the unit file) | `error: WLPP_RESPONDER_TOKEN is not set (or is empty); refusing to start a responder with no token -- there is no default.` |
-| `2` | `WLPP_RESPONDER_TOKEN` containing a non-ASCII character | `error: refusing to start: the configured bearer token contains a non-ASCII character; …` — it would fail every request, the correct one included |
+| `2` | `WLXPP_RESPONDER_TOKEN` unset, or empty (`WLXPP_RESPONDER_TOKEN=` in the unit file) | `error: WLXPP_RESPONDER_TOKEN is not set (or is empty); refusing to start a responder with no token -- there is no default.` |
+| `2` | `WLXPP_RESPONDER_TOKEN` containing a non-ASCII character | `error: refusing to start: the configured bearer token contains a non-ASCII character; …` — it would fail every request, the correct one included |
 | `2` | `--root` naming a path that does not exist, names a file, or is only whitespace | `error: --root '/srv/sesions' does not exist or is not a directory; refusing to start a responder with a broken storage root.` |
-| `2` | `--root=` with nothing after it — `--root=${WLPP_ROOT}` with `WLPP_ROOT` unset expands to exactly this | the same message, with `''` — **not** the working directory, which is what an earlier version silently served |
-| `2` | `--port` outside 0–65535 | `wlpp responder: error: argument --port: 99999 is not a TCP port (must be 0-65535)` |
-| `2` | `--port` not an integer | `wlpp responder: error: argument --port: invalid tcp_port value: 'abc'` |
-| `2` | `--port` or `--root` absent | `wlpp responder: error: the following arguments are required: --port` (or `--root`) |
-| `2` | No subcommand at all — including `wlpp --nope`, where the missing subcommand is reported and the unrecognised flag is not | `wlpp: error: the following arguments are required: group` |
-| `2` | An unrecognised flag *after* a valid subcommand | `wlpp: error: unrecognized arguments: --nope` (from `wlpp doctor --nope`). Prefixed `wlpp:` rather than `wlpp responder:` because the top-level parser collects the leftovers |
+| `2` | `--root=` with nothing after it — `--root=${WLXPP_ROOT}` with `WLXPP_ROOT` unset expands to exactly this | the same message, with `''` — **not** the working directory, which is what an earlier version silently served |
+| `2` | `--port` outside 0–65535 | `wlxpp responder: error: argument --port: 99999 is not a TCP port (must be 0-65535)` |
+| `2` | `--port` not an integer | `wlxpp responder: error: argument --port: invalid tcp_port value: 'abc'` |
+| `2` | `--port` or `--root` absent | `wlxpp responder: error: the following arguments are required: --port` (or `--root`) |
+| `2` | No subcommand at all — including `wlxpp --nope`, where the missing subcommand is reported and the unrecognised flag is not | `wlxpp: error: the following arguments are required: group` |
+| `2` | An unrecognised flag *after* a valid subcommand | `wlxpp: error: unrecognized arguments: --nope` (from `wlxpp doctor --nope`). Prefixed `wlxpp:` rather than `wlxpp responder:` because the top-level parser collects the leftovers |
 | `1` | The bind failed | `error: responder failed on port 8420: <the OS's own errno text>` — measured as `[Errno 48] Address already in use` on the development machine; Linux reports that same condition as errno 98. A restart racing the previous process is the usual cause; a privileged port with no capability to bind it arrives on this same path |
-| `0` | `--help`, on any subcommand or on `wlpp` itself | argparse's own help text on stdout. Measured across all 11 `--help` forms this CLI has; every one exits `0` |
+| `0` | `--help`, on any subcommand or on `wlxpp` itself | argparse's own help text on stdout. Measured across all 11 `--help` forms this CLI has; every one exits `0` |
 | `0` | Otherwise only if `serve_forever()` returns, which nothing in this CLI asks it to | — in practice a running responder ends on a signal instead |
 
 **The order the checks run in, which decides what you see when two things are wrong at
@@ -1538,9 +1538,9 @@ once.** There are **four** gates, not three, and the two token checks are not ad
 1. **Argument parsing** (argparse: `--port` range and type, required flags, unknown flags,
    the subcommand itself). Wins over everything below — measured, a bad `--port` *and* an
    unset token *and* a missing `--root` together report only the `--port` error.
-2. **`WLPP_RESPONDER_TOKEN` unset or empty.** Measured, this beats a broken `--root`.
+2. **`WLXPP_RESPONDER_TOKEN` unset or empty.** Measured, this beats a broken `--root`.
 3. **`--root`.**
-4. **A non-ASCII `WLPP_RESPONDER_TOKEN`** — raised from inside `make_handler`, which
+4. **A non-ASCII `WLXPP_RESPONDER_TOKEN`** — raised from inside `make_handler`, which
    `serve()` calls, so it runs **after** `--root` has already passed. Measured: a non-ASCII
    token together with a `--root` that does not exist reports the **`--root`** error, not
    the token one. It is still before any socket is bound, and it is still exit `2`.
@@ -1588,7 +1588,7 @@ discovering an option.
 
 ## Machine-readable schemas
 
-`wlpp schemas export` writes JSON Schema for every wire contract, and CI diffs the
+`wlxpp schemas export` writes JSON Schema for every wire contract, and CI diffs the
 directory so a drifted export fails the build:
 
 - [`docs/schemas/health_response.json`](../schemas/health_response.json)
@@ -1607,9 +1607,9 @@ raw recordings.
 
 ## Provenance
 
-Written 2026-08-16 against the shipped responder in `wl_preproc/responder/`
+Written 2026-08-16 against the shipped responder in `wl_xpreproc/responder/`
 (`handler.py`, `server.py`, `health.py`, `actions.py`, `jobs.py`),
-`wl_preproc/contracts/protocol.py`, and `wl_preproc/cli/main.py`. Every status code, header
+`wl_xpreproc/contracts/protocol.py`, and `wl_xpreproc/cli/main.py`. Every status code, header
 and error body above was measured against a real `ThreadingHTTPServer` running the shipped
 handler, not read off a design document. Design: [Phase 1c-3
 §7](../superpowers/specs/2026-08-15-phase-1c3-responder-design.md).

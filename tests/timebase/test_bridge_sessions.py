@@ -13,12 +13,12 @@ import os
 
 import pytest
 
-from wl_preproc.synth.recipe import SyntheticTask
-from wl_preproc.events.rigtiming import RIG_CLOCK_LIMIT_S
-from wl_preproc.synth.recipe import CI_RECIPE, BlockSpec, MontageSpec, SyncBoxRestartSpec
-from wl_preproc.synth.session import generate_session
-from wl_preproc.timebase import bridges, clock, segments
-from wl_preproc.timebase.bridges import (
+from wl_xpreproc.synth.recipe import SyntheticTask
+from wl_xpreproc.events.rigtiming import RIG_CLOCK_LIMIT_S
+from wl_xpreproc.synth.recipe import CI_RECIPE, BlockSpec, MontageSpec, SyncBoxRestartSpec
+from wl_xpreproc.synth.session import generate_session
+from wl_xpreproc.timebase import bridges, clock, segments
+from wl_xpreproc.timebase.bridges import (
     BRIDGE_DEVICE,
     BRIDGE_NONE,
     BRIDGE_TASK_PC,
@@ -36,7 +36,7 @@ from wl_preproc.timebase.bridges import (
     device_recordings,
     place_clocks,
 )
-from wl_preproc.timebase.strobes import RESIDUAL_LIMIT_S
+from wl_xpreproc.timebase.strobes import RESIDUAL_LIMIT_S
 
 RESTART = CI_RECIPE.model_copy(update={"syncbox_restart": SyncBoxRestartSpec(at_s=7.5, gap_s=1.2)})
 
@@ -263,7 +263,7 @@ def test_an_ni_first_file_that_shares_no_barcode_has_no_line(tmp_path, monkeypat
     """SpikeGLX restarted at 3.0 s: its second file fits the NI's rate and
     places the box's restart, and its first, every value foreign, shares no
     barcode with session time, so the fill has no line for it."""
-    from wl_preproc.synth.recipe import RestartSpec
+    from wl_xpreproc.synth.recipe import RestartSpec
 
     session_dir, _truth = _generated(tmp_path, runs=True, spikeglx_restart=RestartSpec(at_s=3.0),
                                      syncbox_restart=SyncBoxRestartSpec(at_s=8.5, gap_s=1.2))
@@ -365,7 +365,7 @@ def test_an_unreadable_first_ni_file_fills_nothing_though_a_later_one_places_the
     """SpikeGLX restarted at 3.0 s, so its second file records through the
     box's restart and places it. The fill reads the first file alone (R7),
     and an unreadable one leaves no NI record to fill from: `FILL_NO_NI`."""
-    from wl_preproc.synth.recipe import RestartSpec
+    from wl_xpreproc.synth.recipe import RestartSpec
 
     session_dir, _truth = _generated(tmp_path, runs=True, spikeglx_restart=RestartSpec(at_s=3.0),
                                      syncbox_restart=SyncBoxRestartSpec(at_s=8.5, gap_s=1.2))
@@ -392,7 +392,7 @@ def test_an_unreadable_first_ni_file_fills_nothing_though_a_later_one_places_the
 def test_every_device_records_the_barcodes_the_box_emits_after_its_restart(tmp_path):
     """The NI, Intan, the eye tracker and the behaviour camera each render
     every barcode the box emits, the ones after its restart included."""
-    from wl_preproc.timebase.extract import find_recordings
+    from wl_xpreproc.timebase.extract import find_recordings
 
     session_dir, truth = _generated(tmp_path, systems=("syncbox", "spikeglx", "rhs", "ohdpi", "bcam"),
                                     syncbox_restart=RESTART.syncbox_restart)

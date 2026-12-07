@@ -28,8 +28,8 @@ from tests.eye.detect._remodnav_traces import (
     signals_from_oracle,
     two_point_speed,
 )
-from wl_preproc.eye.detect import remodnav as module
-from wl_preproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, classify
+from wl_xpreproc.eye.detect import remodnav as module
+from wl_xpreproc.eye.detect.remodnav import DEFAULT_REMODNAV_PARAMS, classify
 
 remodnav = pytest.importorskip("remodnav")
 

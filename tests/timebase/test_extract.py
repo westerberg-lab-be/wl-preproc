@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 from wl_sync.barcode import BIT_SLOT_US, decode_edges
 
-from wl_preproc.synth.recipe import RECIPES
-from wl_preproc.synth.session import generate_session
-from wl_preproc.contracts.paths import SYSTEMS
-from wl_preproc.timebase.extract import (
+from wl_xpreproc.synth.recipe import RECIPES
+from wl_xpreproc.synth.session import generate_session
+from wl_xpreproc.contracts.paths import SYSTEMS
+from wl_xpreproc.timebase.extract import (
     EXTRACTORS,
     BitStream,
     find_recordings,
@@ -60,7 +60,7 @@ def test_the_sync_box_scan_carries_every_ground_truth_barcode_from_its_records(t
     Checked against GroundTruth rather than against a re-decode of the same
     file, because a reader that mis-parses consistently agrees with itself.
     """
-    from wl_preproc.timebase.segments import scan_system
+    from wl_xpreproc.timebase.segments import scan_system
 
     truth = generate_session(tmp_path, RECIPES["ci"])
     session_dir = next(p for p in tmp_path.iterdir() if p.is_dir())
@@ -102,9 +102,9 @@ def test_rhs_rate_is_read_from_the_header_not_assumed(tmp_path: Path):
     happens to carry that rate. The only version of this test that can fail is
     one whose header declares something else.
     """
-    from wl_preproc.synth.recipe import STIM_RECIPE
-    from wl_preproc.synth.rhs import RHS_SAMPLE_RATE_HZ, STIM_STEP_SIZE_A
-    from wl_preproc.synth.rhs_header import write_rhs_header
+    from wl_xpreproc.synth.recipe import STIM_RECIPE
+    from wl_xpreproc.synth.rhs import RHS_SAMPLE_RATE_HZ, STIM_STEP_SIZE_A
+    from wl_xpreproc.synth.rhs_header import write_rhs_header
 
     unusual_rate_hz = 20_000.0
     assert unusual_rate_hz != RHS_SAMPLE_RATE_HZ
@@ -130,7 +130,7 @@ def test_rhs_edges_are_in_native_time_not_session_time(tmp_path: Path):
     silently rebased to its own first edge would recover every value and land
     them all at the wrong native time — which no value-set assertion can see.
     """
-    from wl_preproc.synth.rhs import RHS_PRE_ROLL_S
+    from wl_xpreproc.synth.rhs import RHS_PRE_ROLL_S
 
     generate_session(tmp_path, RECIPES["stim"])
     session_dir = next(p for p in tmp_path.iterdir() if p.is_dir())
@@ -170,7 +170,7 @@ def test_spikeglx_edges_are_in_native_time_not_session_time(tmp_path: Path):
     clock would still recover every value and land them all at the wrong native
     time — which no value-set assertion can see.
     """
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
 
     generate_session(tmp_path, RECIPES["ci"])
 
@@ -220,7 +220,7 @@ def test_spikeglx_reshapes_by_the_declared_channel_count(tmp_path: Path):
     Two analog channels are prepended to a real session's NI stream and the
     census is corrected to match. The barcodes must still come out.
     """
-    from wl_preproc.synth.spikeglx import NIDQ_BARCODE_XD_LINE, NIDQ_N_DIGITAL_WORDS
+    from wl_xpreproc.synth.spikeglx import NIDQ_BARCODE_XD_LINE, NIDQ_N_DIGITAL_WORDS
 
     truth = generate_session(tmp_path, RECIPES["ci"])
     bin_path = _spikeglx_nidq(tmp_path)
@@ -262,7 +262,7 @@ def test_ohdpi_extraction_recovers_ground_truth_barcodes(tmp_path: Path):
     """At 500 Hz this is 2.5 samples per 5 ms bit — the thinnest margin in the
     design (design spec section 3), so it is the case most likely to lose a
     barcode to sample placement rather than to a bug."""
-    from wl_preproc.synth.ohdpi import FILENAME
+    from wl_xpreproc.synth.ohdpi import FILENAME
 
     truth = generate_session(tmp_path, RECIPES["eye"])
     session_dir = next(p for p in tmp_path.iterdir() if p.is_dir())
@@ -286,7 +286,7 @@ def test_ohdpi_rate_is_derived_from_the_files_own_timestamps(tmp_path: Path):
     NUMBERS spanned rather than the row count (`read_ohdpi`), so altering them
     would change the very quantity under test.
     """
-    from wl_preproc.synth.ohdpi import FILENAME, HEADER, OHDPI_FPS
+    from wl_xpreproc.synth.ohdpi import FILENAME, HEADER, OHDPI_FPS
 
     generate_session(tmp_path, RECIPES["eye"])
     session_dir = next(p for p in tmp_path.iterdir() if p.is_dir())
@@ -375,8 +375,8 @@ def test_decode_reliability_is_measured_on_every_system(tmp_path: Path, capsys):
     number that moved, in the suite's own output, rather than as a test that
     started failing intermittently for no visible reason.
     """
-    from wl_preproc.synth.ohdpi import FILENAME
-    from wl_preproc.timebase.segments import scan_system
+    from wl_xpreproc.synth.ohdpi import FILENAME
+    from wl_xpreproc.timebase.segments import scan_system
 
     measured: dict[str, tuple[int, int]] = {}
     for profile, cases in (

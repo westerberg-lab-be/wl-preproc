@@ -13,7 +13,7 @@ from tests.identities import new_animal
 def default_set():
     """The detectors as a daemon started without `--with-detector` has them. The suite as a whole asks for BMD
     (`tests/conftest.py`), so this clears that request and puts it back."""
-    from wl_preproc.eye.detect import registry
+    from wl_xpreproc.eye.detect import registry
 
     held = registry.requested()
     registry.clear_requests()
@@ -44,10 +44,10 @@ def test_an_unknown_request_is_refused(default_set):
 
 
 def test_daemon_takes_with_detector(default_set, monkeypatch, capsys):
-    """`wlpp daemon --with-detector bmd` asks for BMD before the pass, and before the check that every detector
+    """`wlxpp daemon --with-detector bmd` asks for BMD before the pass, and before the check that every detector
     that runs can run here; a detector on by default cannot be asked for."""
-    from wl_preproc import daemon
-    from wl_preproc.cli.main import main
+    from wl_xpreproc import daemon
+    from wl_xpreproc.cli.main import main
 
     seen = {}
 
@@ -71,7 +71,7 @@ def test_an_unrequested_detector_does_not_stop_the_daemon(default_set, monkeypat
     refuses nothing."""
     import dataclasses
 
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     missing = dataclasses.replace(DETECTORS["bmd"], unavailable=lambda: "BMD's libraries are missing")
     monkeypatch.setitem(DETECTORS, "bmd", missing)
@@ -82,7 +82,7 @@ def test_an_unrequested_detector_does_not_stop_the_daemon(default_set, monkeypat
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -93,8 +93,8 @@ def test_an_old_bmd_paramset_is_not_run_unasked(default_set, daemon_module, pref
     `EyeDetection` key with it, `DetectionQuality` blends the default set, and the NWB file neither waits for nor
     reads it."""
     from tests.schema.test_detect_populate import _build_stepped_session
-    from wl_preproc.nwb import gather
-    from wl_preproc.schema import consensus, detect, paramset
+    from wl_xpreproc.nwb import gather
+    from wl_xpreproc.schema import consensus, detect, paramset
 
     bmd_idx = paramset.register("eye_detection", detect._eye_detection_params(default_set.DETECTORS["bmd"]))
     animal = new_animal().session()

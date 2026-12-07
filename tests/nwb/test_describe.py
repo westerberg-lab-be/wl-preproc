@@ -35,7 +35,7 @@ CHECKSUM = {"dataset_path": "/intervals/trials/start_time", "dtype": "float64", 
 
 
 def _gathered(eye=None, notes=(), probes=(), probe_notes=(), trial_notes=(), runs=(RUN,), rig_record=None):
-    from wl_preproc.nwb.gather import Gathered
+    from wl_xpreproc.nwb.gather import Gathered
 
     return Gathered(session=SESSION, systems=["ohdpi"], runs=list(runs), blocks=[BLOCK], trials=[{"trial_id": 1}],
                     events=[{}, {}], timebase={}, eye=eye, conditions=[CONDITION], condition_notes=list(notes),
@@ -44,14 +44,14 @@ def _gathered(eye=None, notes=(), probes=(), probe_notes=(), trial_notes=(), run
 
 
 def test_the_description_of_a_file_without_eye_data():
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     out = describe(_gathered(notes=["no rig trial record (xcon/trials.jsonl)"]), status="written", n_critical=0,
                    checksums=[CHECKSUM], built_at=BUILT_AT)
     assert out["schema_version"] == 3
     assert out["identity"]["identifier"] == SESSION["identifier"]
     assert (out["identity"]["rig"], out["identity"]["role"], out["identity"]["status"]) == ("rig-a", "canonical", "written")
-    assert out["identity"]["pipeline"]["name"] == "wl-preproc"
+    assert out["identity"]["pipeline"]["name"] == "wl-xpreproc"
     assert out["subject"] == {"species": "Macaca mulatta", "sex": "F", "date_of_birth": "2016-03-02",
                               "age_days": (datetime.date(2026, 9, 28) - datetime.date(2016, 3, 2)).days,
                               "nickname": None}
@@ -82,8 +82,8 @@ def test_an_ni_timed_file_names_its_clock_and_where_t_zero_came_from(monkeypatch
     sources of the wall-clock time of t = 0 (amendment 46), added within
     version 3; a description recorded before `clock` existed reads as the
     sync box's, the only clock there was."""
-    from wl_preproc.contracts.nwb_description import NwbDescription
-    from wl_preproc.nwb import describe as describe_module
+    from wl_xpreproc.contracts.nwb_description import NwbDescription
+    from wl_xpreproc.nwb import describe as describe_module
 
     monkeypatch.setitem(SESSION, "session_clock", "nidq")
     for source in ("rig_clock", "nidq_meta"):
@@ -97,7 +97,7 @@ def test_an_ni_timed_file_names_its_clock_and_where_t_zero_came_from(monkeypatch
 
 
 def test_the_eye_is_described_by_the_series_and_detectors_it_has():
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     eye = {"gaze": {"left": [1], "right": None}, "pupil": {"left": [1], "right": [1]},
            "detections": [{"name": "engbert_kliegl_left"}, {"name": "engbert_kliegl_conjunction"}, {"name": "bmd_left"}],
@@ -114,7 +114,7 @@ def test_the_description_is_held_to_its_contract():
     schema; a reader ignores what it does not know."""
     from pydantic import ValidationError
 
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     with pytest.raises(ValidationError):
         describe(_gathered(), status="refused", n_critical=0, checksums=[], built_at=BUILT_AT)
@@ -124,7 +124,7 @@ def test_each_probe_is_described_with_both_areas_and_where_its_label_came_from()
     """Design spec `2026-09-30-nwb-probes-design.md` section 3.2: version 2
     gives `probes` its shape, and the probe notes follow the condition
     notes."""
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     assigned = {"serial": "19011110001", "probe_type": "NP1032", "insertion_number": 1, "trajectory_id": "T-1",
                 "target": {"area": "V4d", "atlas": "CHARM", "atlas_level": 6},
@@ -150,7 +150,7 @@ def test_the_trial_notes_follow_the_condition_notes():
     """Design spec `2026-10-01-runs-and-trials-design.md` sections 3.2 and
     3.4: what the stored trials leave out, between the condition notes and
     the probe notes."""
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     out = describe(_gathered(notes=["a condition note"], trial_notes=["a trial note"], probe_notes=["a probe note"]),
                    status="written", n_critical=0, checksums=[], built_at=BUILT_AT)
@@ -160,7 +160,7 @@ def test_the_trial_notes_follow_the_condition_notes():
 def test_a_run_takes_the_rigs_name_for_its_task_and_a_probe_its_sorted_runs():
     """The rig's record names a run's task (`core.RunRecord`); each probe
     carries the runs its sort covers, as the request stated them."""
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     probe = {"serial": "19011110001", "probe_type": "NP1000", "insertion_number": 1, "trajectory_id": None,
              "electrodes": [0, 1], "target": None, "assignment": None, "area_from": "unknown", "sorted_runs": [1]}
@@ -177,7 +177,7 @@ def test_the_description_says_what_wl_xcons_record_says_the_session_was():
     the calibration without its colour model, each accepted warning's code
     and run, and each run's calibration. No person."""
     from tests.nwb.test_writers import RIG_RECORD
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     out = describe(_gathered(runs=[{**RUN, "calibration": "rig-a-2026-10-01"}], rig_record=RIG_RECORD),
                    status="written", n_critical=0, checksums=[CHECKSUM], built_at=BUILT_AT)
@@ -193,7 +193,7 @@ def test_the_description_counts_the_training_records_the_file_holds():
     """Design spec `2026-10-18-training-records-and-backup-clock-design.md`
     section 3.2: the counts, never who acted."""
     from tests.nwb.test_writers import RIG_RECORD
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     from tests.nwb.test_writers import a_set
 
@@ -210,7 +210,7 @@ def test_the_live_changes_counted_are_a_persons_acts_on_a_setting():
     a clear and a switch are not changes of a setting; a row written before
     wl-xcon's engine build C3, with no act id, is an act of its own."""
     from tests.nwb.test_writers import RIG_RECORD, a_set
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     fields = [a_set(), a_set(change=3), a_set(kind="hand_back", change=4), a_set(kind="range", change=5),
               a_set(kind="revert", change=6), a_set(kind="revert", change=6), a_set(kind="clear", change=7),
@@ -222,7 +222,7 @@ def test_the_live_changes_counted_are_a_persons_acts_on_a_setting():
 
 
 def test_a_file_of_a_session_wl_xcon_did_not_run_describes_no_kind():
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     out = describe(_gathered(), status="written", n_critical=0, checksums=[CHECKSUM], built_at=BUILT_AT)
     assert (out["session_kind"], out["calibration"], out["accepted_warnings"], out["training_records"]) == (
@@ -235,8 +235,8 @@ def test_a_description_recorded_before_the_polar_series_reads_back_without_it():
     description recorded before it reads back with it empty -- the truth for
     a file that holds no such series -- as every field added within a version
     does (`nwb/correct.py::as_described_now`)."""
-    from wl_preproc.nwb.correct import as_described_now
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.correct import as_described_now
+    from wl_xpreproc.nwb.describe import describe
 
     eye = {"gaze": {"left": [1], "right": None}, "pupil": {"left": [1], "right": [1]},
            "detections": [{"name": "engbert_kliegl_left"}], "usable_fraction": {"left": 0.9, "right": None}}
@@ -248,8 +248,8 @@ def test_a_description_recorded_before_the_polar_series_reads_back_without_it():
 def test_a_description_without_a_nickname_reads():
     """`subject.nickname` was added within version 3: a description stored
     before it validates, with None."""
-    from wl_preproc.contracts.nwb_description import NwbDescription
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.contracts.nwb_description import NwbDescription
+    from wl_xpreproc.nwb.describe import describe
 
     out = describe(_gathered(), status="written", n_critical=0, checksums=[CHECKSUM], built_at=BUILT_AT)
     out["subject"].pop("nickname", None)
@@ -259,8 +259,8 @@ def test_a_description_without_a_nickname_reads():
 def test_a_description_without_marks_reads():
     """`marked_bad` and `bad_reason` were added within version 3: a run
     without them validates with the defaults, and a marked one says why."""
-    from wl_preproc.contracts.nwb_description import NwbDescription
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.contracts.nwb_description import NwbDescription
+    from wl_xpreproc.nwb.describe import describe
 
     out = describe(_gathered(), status="written", n_critical=0, checksums=[CHECKSUM], built_at=BUILT_AT)
     assert (out["runs"][0]["marked_bad"], out["runs"][0]["bad_reason"]) == (False, None)
@@ -276,10 +276,10 @@ def test_a_description_without_marks_reads():
 def test_a_run_says_its_plan_and_end_reason_and_a_block_how_it_ended():
     """Design spec `2026-11-07-rig-record-fields-design.md` section 8: within
     version 3, each defaulted to null where the rig's record says none."""
-    from wl_preproc.nwb.describe import describe
+    from wl_xpreproc.nwb.describe import describe
 
     def described(run, block):
-        from wl_preproc.nwb.gather import Gathered
+        from wl_xpreproc.nwb.gather import Gathered
 
         data = Gathered(session=SESSION, systems=["ohdpi"], runs=[run], blocks=[block], trials=[{"trial_id": 1}],
                         events=[{}, {}], timebase={}, eye=None, conditions=[CONDITION])
@@ -293,8 +293,8 @@ def test_a_run_says_its_plan_and_end_reason_and_a_block_how_it_ended():
 
 def test_a_condition_says_its_drawn_and_person_held_values_and_its_eased_trials():
     """Design spec `2026-11-07-rig-record-fields-design.md` sections 6 and 8."""
-    from wl_preproc.nwb.describe import describe
-    from wl_preproc.nwb.gather import Gathered
+    from wl_xpreproc.nwb.describe import describe
+    from wl_xpreproc.nwb.gather import Gathered
 
     condition = {**CONDITION, "drawn": {"hold": {"sources": ["task"], "min": 0.2, "max": 0.8}},
                  "live": {"contrast": {"trials": 1, "min": 0.25, "max": 0.25}},
@@ -310,7 +310,7 @@ def test_a_condition_says_its_drawn_and_person_held_values_and_its_eased_trials(
 def test_a_task_is_named_by_the_rig_else_by_its_code():
     """The paradigms piece: codes 1-7 were retired, so no code has a name
     here; a run's task is the rig's declared name, else its code."""
-    from wl_preproc.nwb.describe import task_name
+    from wl_xpreproc.nwb.describe import task_name
 
     assert task_name(2) == "2"
     assert task_name(0) == "0"
@@ -319,8 +319,8 @@ def test_a_task_is_named_by_the_rig_else_by_its_code():
 
 def test_the_description_echoes_the_ethics_approval():
     """`GET /nwb` shows what the file states (the ethics approval design's goal 3)."""
-    from wl_preproc.contracts.nwb_description import NwbDescription
-    from wl_preproc.nwb import describe as describe_module
+    from wl_xpreproc.contracts.nwb_description import NwbDescription
+    from wl_xpreproc.nwb import describe as describe_module
 
     import dataclasses
 
@@ -337,7 +337,7 @@ def test_the_description_echoes_the_ethics_approval():
 
 def test_a_demo_says_what_stood_in_for_the_eye():
     """The demo marking (design spec `2026-12-05-demo-marking-design.md` goal 4)."""
-    from wl_preproc.nwb.describe import demo_sentence
+    from wl_xpreproc.nwb.describe import demo_sentence
 
     assert demo_sentence({"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}) == (
         "This session is a wl-xcon demo, not an animal's data: a mouse stood in for the eye, 0.02 deg of noise "
@@ -362,8 +362,8 @@ def test_a_demo_says_what_stood_in_for_the_eye():
 def test_the_description_says_a_demo_and_a_session_that_is_not_says_null():
     import dataclasses
 
-    from wl_preproc.contracts.nwb_description import NwbDescription
-    from wl_preproc.nwb import describe as describe_module
+    from wl_xpreproc.contracts.nwb_description import NwbDescription
+    from wl_xpreproc.nwb import describe as describe_module
 
     when = datetime.datetime(2026, 12, 5, tzinfo=datetime.UTC)
     demo = {"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}

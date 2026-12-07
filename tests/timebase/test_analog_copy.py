@@ -20,7 +20,7 @@ import warnings
 import numpy as np
 import pytest
 
-from wl_preproc.timebase.analog_copy import (
+from wl_xpreproc.timebase.analog_copy import (
     DECIMATED_RATE_HZ,
     FAMILIES,
     MAX_DROPPED_FRACTION,
@@ -443,7 +443,7 @@ def test_an_aimed_search_says_the_stretch_it_searched():
 def test_the_stored_stretches_are_cut_at_a_whole_stretch():
     """The older minors' a11: a stretch list past 255 characters is cut at
     the last whole stretch, with how many more, never mid-number."""
-    from wl_preproc.timebase.analog_copy import stretches_text
+    from wl_xpreproc.timebase.analog_copy import stretches_text
 
     stretches = [(100.0 + 20 * i, 110.0 + 20 * i) for i in range(40)]
     text = stretches_text(stretches, limit=255)
@@ -459,7 +459,7 @@ def test_a_peak_at_the_bands_edge_is_kept_only_where_it_is_a_local_maximum():
     be the shoulder of a peak beyond the band, a pair up to 50 ms off that
     spends the drop budget; it is no peak unless it tops its neighbour
     outside the band too."""
-    from wl_preproc.timebase.analog_copy import _band_peak
+    from wl_xpreproc.timebase.analog_copy import _band_peak
 
     rising = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.9])  # the true peak lies beyond the band's last index
     assert _band_peak(rising, 1, 5) is None

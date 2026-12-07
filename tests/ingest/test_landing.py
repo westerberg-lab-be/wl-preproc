@@ -13,10 +13,10 @@ import datetime
 
 import pytest
 
-from wl_preproc.contracts.manifest import SessionManifest
-from wl_preproc.contracts.paths import SessionLayout
-from wl_preproc.ingest.discover import SystemState, discover_topology
-from wl_preproc.ingest.landing import (
+from wl_xpreproc.contracts.manifest import SessionManifest
+from wl_xpreproc.contracts.paths import SessionLayout
+from wl_xpreproc.ingest.discover import SystemState, discover_topology
+from wl_xpreproc.ingest.landing import (
     QUARANTINE_SESSION_DIR_MAX_LEN,
     QUARANTINE_SUBJECT_MAX_LEN,
     SUBJECT_MAX_LEN,
@@ -26,10 +26,10 @@ from wl_preproc.ingest.landing import (
     manifest_session_key,
     quarantine,
 )
-from wl_preproc.ingest.verify import Integrity
-from wl_preproc.schema import core, ingest, pipeline
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.ingest.verify import Integrity
+from wl_xpreproc.schema import core, ingest, pipeline
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 @pytest.fixture(scope="module")
@@ -189,7 +189,7 @@ def test_quarantining_twice_updates_rather_than_raising(activated):
 # subject, for one) — a value that reaches this function has NOT necessarily
 # already been checked against the columns it is about to be inserted into.
 # `Quarantine.subject : varchar(32)` and `Quarantine.session_dir :
-# varchar(255)` (wl_preproc/schema/ingest.py) are enforced here, at the one
+# varchar(255)` (wl_xpreproc/schema/ingest.py) are enforced here, at the one
 # place every quarantine write funnels through, rather than by auditing every
 # call site's position relative to a check that could move — which it did,
 # in the very same review round that found this (Important 2 reorders
@@ -276,7 +276,7 @@ def test_quarantine_leaves_detail_untouched_when_session_dir_fits(activated):
 def test_quarantine_gives_two_paths_sharing_a_long_prefix_distinct_stored_keys(activated):
     """Round 4 review, Important: the naive `session_dir[:255]` slice round 3
     shipped is made ROUTINE, not pathological, by round 3's OWN
-    `session_dir_unrepresentable` check (`wl_preproc/ingest/watcher.py`),
+    `session_dir_unrepresentable` check (`wl_xpreproc/ingest/watcher.py`),
     which fires only for a session sitting under a storage root whose own
     path is already close to or past 255 characters — and EVERY other
     session under that SAME root shares that identical over-long prefix,

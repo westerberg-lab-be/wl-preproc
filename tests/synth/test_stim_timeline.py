@@ -2,9 +2,9 @@
 import pytest
 from pydantic import ValidationError
 
-from wl_preproc.synth.recipe import SyntheticTask
-from wl_preproc.synth.recipe import STIM_RECIPE, BlockSpec, MontageSpec, SessionRecipe
-from wl_preproc.synth.timeline import build_timeline
+from wl_xpreproc.synth.recipe import SyntheticTask
+from wl_xpreproc.synth.recipe import STIM_RECIPE, BlockSpec, MontageSpec, SessionRecipe
+from wl_xpreproc.synth.timeline import build_timeline
 
 
 def test_stim_events_are_planted_per_trial():

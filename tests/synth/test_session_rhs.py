@@ -5,11 +5,11 @@ import sys
 import numpy as np
 from wl_sync.session import SessionId
 
-from wl_preproc.contracts.paths import SessionLayout
-from wl_preproc.synth.recipe import STIM_RECIPE
-from wl_preproc.synth.rhs import RHS_SAMPLE_RATE_HZ
-from wl_preproc.synth.session import generate_session
-from wl_preproc.synth.stim import AMP_SETTLE_BIT, SETTLE_DURATION_S
+from wl_xpreproc.contracts.paths import SessionLayout
+from wl_xpreproc.synth.recipe import STIM_RECIPE
+from wl_xpreproc.synth.rhs import RHS_SAMPLE_RATE_HZ
+from wl_xpreproc.synth.session import generate_session
+from wl_xpreproc.synth.stim import AMP_SETTLE_BIT, SETTLE_DURATION_S
 
 
 def test_rhs_directory_is_written_and_marked_done(tmp_path):
@@ -49,7 +49,7 @@ def test_stim_words_survive_assembly(tmp_path):
 def test_cli_generates_the_stim_profile(tmp_path):
     result = subprocess.run(
         [
-            sys.executable, "-m", "wl_preproc.cli.main", "synth", "generate",
+            sys.executable, "-m", "wl_xpreproc.cli.main", "synth", "generate",
             "--out", str(tmp_path), "--profile", "stim",
         ],
         capture_output=True,

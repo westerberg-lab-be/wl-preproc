@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.labels import (
+from wl_xpreproc.eye.detect.labels import (
     KIND_OF,
     NOT_INTERSECTED,
     Label,
@@ -43,7 +43,7 @@ def test_this_module_declares_no_whole_vocabulary_precedence_ranking():
     on real output). A general tuple here would be dead code that looks
     alive -- which is precisely how the last one survived.
     """
-    from wl_preproc.eye.detect import labels as labels_module
+    from wl_xpreproc.eye.detect import labels as labels_module
 
     assert not hasattr(labels_module, "PRECEDENCE")
     assert not hasattr(labels_module, "higher_precedence")
@@ -176,7 +176,7 @@ def test_a_label_with_no_kind_raises():
 def test_true_runs_are_maximal_half_open_stretches():
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import true_runs
+    from wl_xpreproc.eye.detect.labels import true_runs
 
     mask = np.array([False, True, True, False, True, False, True, True])
 

@@ -20,7 +20,7 @@ from tests.synth.test_peripherals import MIX_BLOCKS, MIX_MONTAGES, MIX_RIG
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -44,7 +44,7 @@ def recorded(daemon_module, prefix, tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def built(recorded, tmp_path_factory):
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     return build(recorded[2], tmp_path_factory.mktemp("nwb-rig-fields"))
 
@@ -106,7 +106,7 @@ def test_each_run_and_block_says_how_it_ended_and_what_it_owed(built):
 
 
 def test_the_change_log_is_read_by_kind_and_a_clear_is_timed_by_the_rigs_clock(recorded, built):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     _recipe, key, _activation = recorded
     with _file(built) as io:
@@ -130,7 +130,7 @@ def test_the_description_and_the_listing_say_it(recorded, built):
     plan and end; the count of a person's acts: a set, a hand-back, a range
     edit and a revert of two settings are four, and the clear, the drum and
     the training switch are none."""
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     description = built.description
     first = description["runs"][0]

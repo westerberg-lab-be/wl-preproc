@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from wl_preproc.contracts.manifest import SessionManifest
-from wl_preproc.contracts.paths import SessionLayout
-from wl_preproc.ingest.sentinel import (
+from wl_xpreproc.contracts.manifest import SessionManifest
+from wl_xpreproc.contracts.paths import SessionLayout
+from wl_xpreproc.ingest.sentinel import (
     MarkerState,
     is_stalled,
     last_change_at,
@@ -23,8 +23,8 @@ from wl_preproc.ingest.sentinel import (
     read_marker,
     session_complete,
 )
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 @pytest.fixture
@@ -342,7 +342,7 @@ def test_a_manifest_not_expecting_the_rigs_record_does_not_wait_for_it(session):
 
 
 def test_a_system_landed_without_is_neither_waited_for_nor_stalled(session):
-    """A person landed the session without its sync box (`wlpp land-without`):
+    """A person landed the session without its sync box (`wlxpp land-without`):
     the sentinel no longer waits for its marker, and the session is no
     longer stalled for it."""
     layout, manifest = session

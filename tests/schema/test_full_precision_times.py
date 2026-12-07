@@ -15,7 +15,7 @@ _LATE = 43_199.9876  # float32 stores 43199.98828125, 0.68 ms off
 
 
 def _session(key):
-    from wl_preproc.schema import ingest, pipeline
+    from wl_xpreproc.schema import ingest, pipeline
 
     pipeline.Session.insert1(key, skip_duplicates=True)
     ingest.Ingestion.insert1({**key, "ingested_at": key["session_datetime"] + datetime.timedelta(hours=13),
@@ -28,8 +28,8 @@ def _session(key):
 
 @pytest.fixture(scope="module")
 def two_sessions(dj_conn, prefix):
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
 
     daemon.activate_all(prefix=prefix)
     pipeline.lab.Lab.insert1({"lab": "wl", "lab_name": "Westerberg", "address": "y", "time_zone": "UTC"},
@@ -42,7 +42,7 @@ def two_sessions(dj_conn, prefix):
 
 
 def test_a_trial_and_block_12_hours_in_read_back_as_measured(two_sessions):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     core.insert_blocks([{**_A, "block_id": 1, "start_s": _LATE, "stop_s": _LATE + 0.0003}])
     core.insert_trials([{**_A, "trial_id": 1, "trial_type": None, "start_s": _LATE, "stop_s": _LATE + 0.0002}])
@@ -56,7 +56,7 @@ def test_a_trial_and_block_12_hours_in_read_back_as_measured(two_sessions):
 def test_a_trial_with_no_time_row_raises_naming_its_session(two_sessions):
     """element-event's row alone, as a run killed between the two inserts leaves it (ingest is not one
     transaction)."""
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc.schema import core, pipeline
 
     pipeline.trial.Trial.insert1({**_B, "trial_id": 7, "trial_start_time": 1.0, "trial_stop_time": 2.0},
                                  allow_direct_insert=True, skip_duplicates=True)
@@ -68,7 +68,7 @@ def test_a_trial_with_no_time_row_raises_naming_its_session(two_sessions):
 
 
 def test_a_block_with_no_time_row_raises_too(two_sessions):
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc.schema import core, pipeline
 
     pipeline.trial.Block.insert1({**_B, "block_id": 3, "block_start_time": 1.0, "block_stop_time": 2.0},
                                  allow_direct_insert=True, skip_duplicates=True)
@@ -77,7 +77,7 @@ def test_a_block_with_no_time_row_raises_too(two_sessions):
 
 
 def test_a_rerun_fills_the_missing_time_rows(two_sessions):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     core.insert_trials([{**_B, "trial_id": 7, "trial_type": None, "start_s": 1.0, "stop_s": 2.0}])
     core.insert_blocks([{**_B, "block_id": 3, "start_s": 1.0, "stop_s": 2.0}])
@@ -91,7 +91,7 @@ _RUN_START = 43_000.1234  # float32 stores it, and a block 0.1 ms after it, alik
 
 @pytest.fixture(scope="module")
 def run_c(two_sessions):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     _session(_C)
     core.Run.insert1({**_C, "run_number": 1, "task_type": 0, "run_start_time": _RUN_START, "run_stop_time": 43_190.0,
@@ -102,9 +102,9 @@ def run_c(two_sessions):
 def test_a_trial_on_its_run_start_and_a_block_just_after_are_in_the_run_in_the_file_and_the_listing(run_c):
     """Against the stored float32 copy both read 43000.125; with the measured value but a run start still rounded
     to float32, the block, 1.5 ms before 43000.125, would fall out of its run. Either half alone fails here."""
-    from wl_preproc.listing.entry import session_entry
-    from wl_preproc.nwb import gather
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc.listing.entry import session_entry
+    from wl_xpreproc.nwb import gather
+    from wl_xpreproc.schema import core, pipeline
 
     core.insert_blocks([{**_C, "block_id": 1, "start_s": _RUN_START + 0.0001, "stop_s": 43_150.0}])
     core.insert_trials([{**_C, "trial_id": 1, "trial_type": None, "start_s": _RUN_START,
@@ -120,7 +120,7 @@ def test_a_trial_on_its_run_start_and_a_block_just_after_are_in_the_run_in_the_f
 
 
 def test_a_trial_with_no_time_row_fails_its_coverage(run_c):
-    from wl_preproc.schema import core, coverage, pipeline
+    from wl_xpreproc.schema import core, coverage, pipeline
 
     pipeline.trial.Trial.insert1({**_C, "trial_id": 9, "trial_start_time": 43_100.0, "trial_stop_time": 43_101.0},
                                  allow_direct_insert=True, skip_duplicates=True)

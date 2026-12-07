@@ -35,7 +35,7 @@ import pytest
 
 from tests.identities import new_animal
 from tests.schema.test_detect_populate import CAL_SCALE, TRIAL_DURATION_S, _build_mixed_eye_session
-from wl_preproc.eye.detect.main_sequence import DEFAULT_MAIN_SEQUENCE_PARAMS, Curve, fit_session
+from wl_xpreproc.eye.detect.main_sequence import DEFAULT_MAIN_SEQUENCE_PARAMS, Curve, fit_session
 
 PLANTED = Curve(v_max_deg_s=300.0, saturation_deg=6.0)
 #: How much faster `contrast-50`'s saccades are planted.
@@ -59,7 +59,7 @@ _CURVE_TOLERANCE = 0.12
 
 
 def _condition(trial_number: int) -> str:
-    from wl_preproc.synth.peripherals import rig_condition
+    from wl_xpreproc.synth.peripherals import rig_condition
 
     return rig_condition(trial_number)[0]
 
@@ -93,8 +93,8 @@ def _planted_saccades(start_s: float, end_s: float, seed: int) -> list[tuple[flo
 def _fixations(saccades, start_s: float, end_s: float) -> list:
     """Back-to-back holds: one between saccades, and one per frame through
     each saccade, at its raised cosine's value at the frame's centre."""
-    from wl_preproc.synth.ohdpi import OHDPI_FPS
-    from wl_preproc.synth.recipe import EyeFixationSpec
+    from wl_xpreproc.synth.ohdpi import OHDPI_FPS
+    from wl_xpreproc.synth.recipe import EyeFixationSpec
 
     out, cursor = [], start_s
     for onset_s, duration_s, from_px, to_px in saccades:
@@ -113,14 +113,14 @@ def _fixations(saccades, start_s: float, end_s: float) -> list:
 def _build_planted_session(tmp_path_factory, session, seed: int):
     """Generate, land and calibrate the planted session, stopping short of
     the daemon. Returns `(session_key, saccades)`."""
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.synth.recipe import BlockSpec, MontageSpec, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _expected_raw_points, _land, _write_fixations
 
-    from wl_preproc.synth.ohdpi import OHDPI_FPS, OHDPI_PRE_ROLL_S
+    from wl_xpreproc.synth.ohdpi import OHDPI_FPS, OHDPI_PRE_ROLL_S
 
     n_trials = _CAL_TRIALS + 2 * _BLOCK_TRIALS
     start_s, end_s = _CAL_TRIALS * TRIAL_DURATION_S, n_trials * TRIAL_DURATION_S
@@ -164,7 +164,7 @@ def _build_planted_session(tmp_path_factory, session, seed: int):
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
     """Activation only: `daemon.run_once()` registers the paramsets."""
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -191,28 +191,28 @@ def refused_session(daemon_module, prefix, tmp_path_factory):
 
 
 def _default_fit() -> dict:
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     return {"fit_paramset_type": "main_sequence",
             "fit_paramset_idx": main_sequence.register_default_paramsets()["default"]}
 
 
 def _detector_names() -> dict[int, str]:
-    from wl_preproc.schema import paramset
+    from wl_xpreproc.schema import paramset
 
     return {row["paramset_idx"]: row["params"]["detector"]
             for row in (paramset.ParamSet & {"paramset_type": "eye_detection"}).to_dicts()}
 
 
 def _stored_runs(row: dict) -> list[dict]:
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     key = {name: row[name] for name in detect.EyeDetection.primary_key}
     return (detect.EyeDetection.Run & key & 'label in ("saccade", "microsaccade")').to_dicts(order_by="run_index")
 
 
 def test_every_trace_of_every_detection_gets_one_row(planted_session):
-    from wl_preproc.schema import detect, main_sequence
+    from wl_xpreproc.schema import detect, main_sequence
 
     session_key, _saccades = planted_session
     detections = {(row["trace"], row["paramset_idx"]) for row in (detect.EyeDetection & session_key).to_dicts()}
@@ -224,8 +224,8 @@ def test_every_trace_of_every_detection_gets_one_row(planted_session):
 def test_each_stored_fit_is_the_fit_of_its_traces_selected_runs(planted_session):
     """The selection, the rate and the columns: every stored value is what
     `fit_session` gives the stored runs `selected_runs` picks."""
-    from wl_preproc.eye.ohdpi import read_ohdpi
-    from wl_preproc.schema import core, ingest, main_sequence
+    from wl_xpreproc.eye.ohdpi import read_ohdpi
+    from wl_xpreproc.schema import core, ingest, main_sequence
 
     session_key, _saccades = planted_session
     segment = (core.Segment & {**session_key, "system": "ohdpi"}).fetch1()
@@ -253,7 +253,7 @@ def test_a_session_fit_recovers_the_planted_main_sequence(planted_session):
     """Each eye's fit, for every detector that computed one, against the fit
     to the planted saccades themselves: within `_CURVE_TOLERANCE` over 2-8
     deg. Engbert-Kliegl, the baseline, must compute on both eyes."""
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     session_key, saccades = planted_session
     amplitude = np.array([abs(to_px - from_px) * CAL_SCALE for _onset, _duration, from_px, to_px in saccades])
@@ -276,7 +276,7 @@ def test_the_fit_paramset_is_in_the_key(planted_session):
     saccades, and Engbert-Kliegl takes fewer."""
     import dataclasses
 
-    from wl_preproc.schema import main_sequence, paramset
+    from wl_xpreproc.schema import main_sequence, paramset
 
     session_key, _saccades = planted_session
     second = dataclasses.replace(DEFAULT_MAIN_SEQUENCE_PARAMS, min_amplitude_deg=2.0)
@@ -300,7 +300,7 @@ def test_the_fit_paramset_is_in_the_key(planted_session):
 
 
 def test_a_refused_detection_gets_a_refused_row_quoting_it(refused_session):
-    from wl_preproc.schema import detect, main_sequence
+    from wl_xpreproc.schema import detect, main_sequence
 
     rows = (main_sequence.SaccadeMainSequence & refused_session & _default_fit()
             & 'trace in ("left", "conjunction")').to_dicts()
@@ -313,7 +313,7 @@ def test_a_refused_detection_gets_a_refused_row_quoting_it(refused_session):
 
 
 def test_too_few_saccades_are_refused_with_their_count(refused_session):
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     rows = (main_sequence.SaccadeMainSequence & refused_session & _default_fit() & {"trace": "right"}).to_dicts()
     assert len(rows) == 7
@@ -325,13 +325,13 @@ def test_too_few_saccades_are_refused_with_their_count(refused_session):
 
 
 def _computed_masters(session_key) -> list[dict]:
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     return (main_sequence.SaccadeMainSequence & session_key & _default_fit() & 'fit_status = "computed"').to_dicts()
 
 
 def _master_key(row: dict) -> dict:
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     return {name: row[name] for name in main_sequence.SaccadeMainSequence.primary_key}
 
@@ -339,9 +339,9 @@ def _master_key(row: dict) -> dict:
 def _selected_with_starts(session_key, master: dict):
     """The saccades a master's fit took, their session start times, sizes and
     peak speeds."""
-    from wl_preproc.eye.ohdpi import read_ohdpi
-    from wl_preproc.schema import core, ingest, main_sequence
-    from wl_preproc.schema import eye as eye_schema
+    from wl_xpreproc.eye.ohdpi import read_ohdpi
+    from wl_xpreproc.schema import core, ingest, main_sequence
+    from wl_xpreproc.schema import eye as eye_schema
 
     segment = (core.Segment & {**session_key, "system": "ohdpi"}).fetch1()
     session_dir = (ingest.Ingestion & session_key).fetch1("session_dir")
@@ -374,7 +374,7 @@ def _planted_groups(start_s: np.ndarray):
 
 def test_every_block_gets_a_row_and_one_without_saccades_is_refused(planted_session):
     """Block 1 holds the calibration trials and no planted saccade."""
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     session_key, _saccades = planted_session
     masters = _computed_masters(session_key)
@@ -388,8 +388,8 @@ def test_every_block_gets_a_row_and_one_without_saccades_is_refused(planted_sess
 
 
 def test_each_gain_is_taken_over_the_saccades_its_block_or_condition_holds(planted_session):
-    from wl_preproc.eye.detect.main_sequence import gain
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.eye.detect.main_sequence import gain
+    from wl_xpreproc.schema import main_sequence
 
     session_key, _saccades = planted_session
     for master in _computed_masters(session_key):
@@ -413,7 +413,7 @@ def test_a_faster_condition_shows_in_its_gain(planted_session):
     """Block 2's `contrast-50` saccades were planted 10% faster than its
     `contrast-10` ones: measured, 1.095 times. Block 3's four conditions hold
     about 20 saccades each, too few for a gain."""
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     session_key, _saccades = planted_session
     names = _detector_names()
@@ -432,7 +432,7 @@ def test_a_faster_condition_shows_in_its_gain(planted_session):
 def test_condition_names_differing_only_in_case_are_two_conditions(planted_session):
     """`Contrast-10` and `contrast-10` in block 1: two rows, not a duplicate
     key that rolls back the whole fit (the review's finding; amendment 4)."""
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     session_key, _saccades = planted_session
     masters = _computed_masters(session_key)
@@ -444,7 +444,7 @@ def test_condition_names_differing_only_in_case_are_two_conditions(planted_sessi
 
 
 def test_a_refused_session_fit_has_no_block_or_condition_rows(refused_session):
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     assert len(main_sequence.SaccadeMainSequence & refused_session & 'fit_status = "refused"') == 21
     assert len(main_sequence.SaccadeMainSequence.Block & refused_session) == 0
@@ -459,7 +459,7 @@ def _planted_events(tmp_path, *, blocks, trials, block_trials, rig, codes=()) ->
     `(time_s, code)`. Returns the session's key."""
     import json
 
-    from wl_preproc.schema import core, pipeline
+    from wl_xpreproc.schema import core, pipeline
 
     session = new_animal().session()
     key = session.key
@@ -495,7 +495,7 @@ def test_placement_reads_times_as_doubles_and_names_by_record_then_stream_code(d
     would put a saccade at 3700.0011 in block 2. Trial 1 is named by the rig
     record; trial 2 by the stream's `CONDITION` number alone; trial 3's name
     is longer than the column, so it has no condition."""
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     key = _planted_events(
         tmp_path, blocks=((1, 3600.0, 3700.0012), (2, 3700.0012, 3800.0)),
@@ -520,7 +520,7 @@ def test_a_condition_holds_only_saccades_inside_its_block(daemon_module, tmp_pat
       saccade in that tail (3705) is block 2's, with no condition;
     - trial 3 has no `BlockTrial` row, so its saccades (3750) have no
       condition, and nor does one between it and trial 2 (3715)."""
-    from wl_preproc.schema import main_sequence
+    from wl_xpreproc.schema import main_sequence
 
     key = _planted_events(
         tmp_path, blocks=((1, 3600.0, 3700.0), (2, 3700.0, 3800.0)),
@@ -545,19 +545,19 @@ import datajoint as dj
 
 sys.path.insert(0, os.getcwd())
 
-from wl_preproc.schema._compat import apply_datajoint_compat
+from wl_xpreproc.schema._compat import apply_datajoint_compat
 
 apply_datajoint_compat()
-dj.config["database.host"] = os.environ["WLPP_PROBE_HOST"]
-dj.config["database.port"] = int(os.environ["WLPP_PROBE_PORT"])
-dj.config["database.user"] = os.environ["WLPP_PROBE_USER"]
-dj.config["database.password"] = os.environ["WLPP_PROBE_PASSWORD"]
+dj.config["database.host"] = os.environ["WLXPP_PROBE_HOST"]
+dj.config["database.port"] = int(os.environ["WLXPP_PROBE_PORT"])
+dj.config["database.user"] = os.environ["WLXPP_PROBE_USER"]
+dj.config["database.password"] = os.environ["WLXPP_PROBE_PASSWORD"]
 dj.config["safemode"] = False
 dj.logger.setLevel("ERROR")
 
-from wl_preproc import daemon
-from wl_preproc.cli.main import main
-from wl_preproc.schema import main_sequence
+from wl_xpreproc import daemon
+from wl_xpreproc.cli.main import main
+from wl_xpreproc.schema import main_sequence
 
 from tests.identities import new_animal
 from tests.schema.test_detect_populate import _build_stepped_session
@@ -573,12 +573,12 @@ class _Factory:
         return made
 
 
-prefix = os.environ["WLPP_PROBE_PREFIX"]
+prefix = os.environ["WLXPP_PROBE_PREFIX"]
 # Activation only. Nothing here registers a paramset: that is the question.
 daemon.activate_all(prefix=prefix)
 session = new_animal().session()
 _build_stepped_session(
-    _Factory(os.environ["WLPP_PROBE_ROOT"]), dirname="probe", session_id=session.session_id,
+    _Factory(os.environ["WLXPP_PROBE_ROOT"]), dirname="probe", session_id=session.session_id,
     subject=session.subject, session_datetime=session.session_datetime, seed=1009,
 )
 assert main(["daemon", "--prefix", prefix]) == 0
@@ -587,8 +587,8 @@ print("PROBE " + json.dumps({"rows": len(rows), "traces": sorted({row["trace"] f
 """
 
 
-def test_a_real_wlpp_daemon_pass_writes_main_sequence_rows_registering_nothing_itself(dj_conn, tmp_path):
-    """`wlpp daemon`, the real entry point, against a prefix where nothing has
+def test_a_real_wlxpp_daemon_pass_writes_main_sequence_rows_registering_nothing_itself(dj_conn, tmp_path):
+    """`wlxpp daemon`, the real entry point, against a prefix where nothing has
     ever registered a paramset: one row for each trace of each detector. It
     fails if the table is not a daemon stage, runs before the detections, or
     has no paramset registered in production (finding H1's shape)."""
@@ -599,23 +599,23 @@ def test_a_real_wlpp_daemon_pass_writes_main_sequence_rows_registering_nothing_i
 
     import datajoint as dj
 
-    from wl_preproc.eye.detect.registry import DETECTORS, OPT_IN
+    from wl_xpreproc.eye.detect.registry import DETECTORS, OPT_IN
 
     result = subprocess.run(
         [sys.executable, "-c", _MAIN_SEQUENCE_PROBE], capture_output=True, text=True,
         env={**os.environ,
-             "WLPP_PROBE_HOST": str(dj.config["database.host"]),
-             "WLPP_PROBE_PORT": str(dj.config["database.port"]),
-             "WLPP_PROBE_USER": str(dj.config["database.user"]),
-             "WLPP_PROBE_PASSWORD": str(dj.config["database.password"]),
-             "WLPP_PROBE_PREFIX": "ms_",
-             "WLPP_PROBE_ROOT": str(tmp_path),
+             "WLXPP_PROBE_HOST": str(dj.config["database.host"]),
+             "WLXPP_PROBE_PORT": str(dj.config["database.port"]),
+             "WLXPP_PROBE_USER": str(dj.config["database.user"]),
+             "WLXPP_PROBE_PASSWORD": str(dj.config["database.password"]),
+             "WLXPP_PROBE_PREFIX": "ms_",
+             "WLXPP_PROBE_ROOT": str(tmp_path),
              "PYTHONDONTWRITEBYTECODE": "1"},
     )
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     marker = next((line for line in result.stdout.splitlines() if line.startswith("PROBE ")), None)
     assert marker is not None, f"probe printed no result:\n{result.stdout}\n{result.stderr}"
-    # A bare `wlpp daemon` subprocess runs the default set, BMD left out (scaling design spec section 5): the
+    # A bare `wlxpp daemon` subprocess runs the default set, BMD left out (scaling design spec section 5): the
     # suite's own request for BMD (`tests/conftest.py`) does not reach it.
     assert json.loads(marker[len("PROBE "):]) == {"rows": 3 * (len(DETECTORS) - len(OPT_IN)),
                                                   "traces": ["conjunction", "left", "right"]}

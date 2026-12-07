@@ -20,7 +20,7 @@ from tests.synth.test_peripherals import CONSOLE_RIG, MIX_BLOCKS, MIX_MONTAGES
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -40,7 +40,7 @@ def recorded(daemon_module, prefix, tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def built(recorded, tmp_path_factory):
-    from wl_preproc.nwb.build import build
+    from wl_xpreproc.nwb.build import build
 
     return build(recorded[2], tmp_path_factory.mktemp("nwb-console-settings"))
 
@@ -120,7 +120,7 @@ def test_a_block_ended_by_the_switch_and_the_runs_color_sets(built):
 def test_a_form_is_a_persons_act(recorded, built):
     """The form is an act beside the set, the hand-back, the range and the
     revert: five, where the mix's own change log has four."""
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     assert built.description["training_records"]["parameter_changes"] == 5
     assert session_entry(recorded[1])["training_records"]["parameter_changes"] == 5

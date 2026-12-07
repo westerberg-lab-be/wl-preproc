@@ -1,7 +1,7 @@
 import datetime
 import pytest
 
-from wl_preproc.schema import archive
+from wl_xpreproc.schema import archive
 
 
 def test_the_five_tables_exist():
@@ -28,7 +28,7 @@ def test_no_status_column_on_the_artifact():
 
 
 def _session_row(prefix, subject):
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     archive.activate(prefix=prefix)
     pipeline.lab.Lab.insert1(

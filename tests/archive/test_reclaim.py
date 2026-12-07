@@ -18,7 +18,7 @@ import datetime
 
 import pytest
 
-from wl_preproc.archive.reclaim import Condition, Predicate, blocking, reclaimable
+from wl_xpreproc.archive.reclaim import Condition, Predicate, blocking, reclaimable
 
 CONDITION_NAMES = (
     "artifact_present",
@@ -108,7 +108,7 @@ def session(dj_conn, prefix):
     `pipeline.activate`), and every caller of this fixture needs all three
     modules' tables bound anyway to insert the rows the test itself wants.
     """
-    from wl_preproc.schema import archive, pipeline, timebase
+    from wl_xpreproc.schema import archive, pipeline, timebase
 
     def _make(subject: str) -> dict:
         archive.activate(prefix=prefix)
@@ -148,7 +148,7 @@ def _archive_and_verify(key, *, n_files: int):
     children -- satisfies `artifact_present` unconditionally, and satisfies
     `every_file_verified` for a caller who then asks `reclaim_conditions` for
     exactly `n_files` expected files."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     archive.ArchiveArtifact.insert1(
         {
@@ -192,7 +192,7 @@ def _timing(key, *, tier: str):
     `core.Segment` (also `dj.Computed`) via `allow_direct_insert=True`,
     "asserting what a table STORES, separately from what its `make()`
     decides to store" (that helper's own docstring). Production goes
-    further: `wl_preproc/schema/events.py` fills `pipeline.event.Event`,
+    further: `wl_xpreproc/schema/events.py` fills `pipeline.event.Event`,
     `pipeline.trial.Trial`, `.Block` and `.BlockTrial` (all `dj.Imported`,
     confirmed directly against the installed `element_event` package) by
     direct insert unconditionally -- not as a fallback, but because
@@ -212,7 +212,7 @@ def _timing(key, *, tier: str):
     identical stored fact -- a `tier` column that reads back `"D"` (or does
     not) -- without that unrelated machinery.
     """
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     timebase.TimingProvenance.insert1(
         {
@@ -244,7 +244,7 @@ def _hold(key, *, verdict: str, hour: int = 11):
     """A `ReclamationHold` row -- "the ONLY place a person appears in this
     subsystem" (`archive.py`'s own docstring on the table). `hour` orders
     several verdicts for one session: the predicate reads only the latest."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     archive.ReclamationHold.insert1(
         {
@@ -263,7 +263,7 @@ def test_pins_condition_names_and_order_to_production(session, prefix):
     is blocked by `canonical_nwb_present` alone, because the session has no
     published canonical NWB (2026-09-26 rehydration design, section 0 ruling
     3; design spec `2026-09-29-nwb-publishing-design.md` section 8)."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmall")
     _archive_and_verify(key, n_files=2)
@@ -282,7 +282,7 @@ def test_tier_d_blocks_reclaim_from_a_real_row(session, prefix):
     `'D'` -- proving the `!= "D"` comparison runs against a stored value, not
     merely that a hand-built `Condition(..., False, ...)` propagates
     correctly through `blocking` (Controller rulings B item 2 and D item 2)."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmtd")
     _archive_and_verify(key, n_files=1)
@@ -310,7 +310,7 @@ def test_a_hold_blocks_reclaim_from_a_real_row(session, prefix):
     alone, or cannot fire at all" gap `test_each_condition_blocks_on_its_
     own`'s own docstring names for the hand-built list, reappearing one layer
     down in the tests that call real `reclaim_conditions`."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmhld")
     _archive_and_verify(key, n_files=1)
@@ -326,7 +326,7 @@ def test_a_hold_blocks_reclaim_from_a_real_row(session, prefix):
 def test_pins_condition_kinds_to_production(session, prefix):
     """Which conditions a force may override is decided in production, not in
     this file's `OVERRIDABLE` -- this is what keeps the two equal."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmknd")
 
@@ -363,10 +363,10 @@ def test_canonical_nwb_present_follows_the_published_canonical_file(session, pre
     *Until 2026-09-29 this test pinned the hard-coded detail "NWB export is
     not built (Phase 3)", as the reminder to update it when the real query
     arrived; true when written.*"""
-    from wl_preproc.archive.reclaim import reclaim_conditions
-    from wl_preproc.nwb.publish import record_change
-    from wl_preproc.schema import core, request
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.nwb.publish import record_change
+    from wl_xpreproc.schema import core, request
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     subject, detail = _NWB_STATES[state]
     key = session(subject)
@@ -410,7 +410,7 @@ def test_canonical_nwb_present_follows_the_published_canonical_file(session, pre
 def test_a_force_overrides_tier_d_and_the_missing_nwb(session, prefix):
     """The archival design's section 5.3 promised "a force that overrides"
     and never said what. Ruling 4: judgement conditions."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmfrc")
     _archive_and_verify(key, n_files=1)
@@ -428,7 +428,7 @@ def test_a_force_overrides_tier_d_and_the_missing_nwb(session, prefix):
 def test_a_force_does_not_override_a_missing_artifact(session, prefix):
     """Ruling 4's other half: a force changes whether a session is READY,
     never whether its archive exists."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmfna")
     _timing(key, tier="A")
@@ -442,7 +442,7 @@ def test_a_force_does_not_override_a_missing_artifact(session, prefix):
 
 def test_a_hold_after_a_force_blocks(session, prefix):
     """Latest verdict wins, in both directions."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmhaf")
     _archive_and_verify(key, n_files=1)
@@ -457,7 +457,7 @@ def test_a_hold_after_a_force_blocks(session, prefix):
 
 
 def test_a_force_after_a_hold_clears_it(session, prefix):
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmfah")
     _archive_and_verify(key, n_files=1)
@@ -480,7 +480,7 @@ def test_no_timing_provenance_row_reports_no_tier_resolved(session, prefix):
     the same absence by the whole-branch review. Cheap deliberately: no
     archive or verification rows either, since this test's only claims are
     about the two timing conditions' own detail strings on a bare session."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmnt")
 
@@ -501,7 +501,7 @@ def test_a_force_does_not_free_a_session_whose_timing_has_not_run(session, prefi
     so "timing not yet computed" is safety, and a force must not clear it,
     even though it clears `not_tier_d`'s failure on the identical absence
     beside it, and the missing NWB."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmntf")
     _archive_and_verify(key, n_files=1)
@@ -524,7 +524,7 @@ def _system(key, system: str, *, fit_row: bool):
     `core.Segment.key_source` never reads such a row, a later module's
     `daemon.run_once()` is not handed a Segment key to fail on (this file's
     sessions have no `Ingestion` row to read a directory from)."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     core.AcquisitionSystem.insert1({**key, "system": system})
     if fit_row:
@@ -551,7 +551,7 @@ def test_a_system_without_a_clock_fit_blocks_even_with_a_tier(session, prefix):
     directory and records `no_recording` for a device that recorded --
     permanent, surviving rehydration. So a `TimingProvenance` row alone does
     not resolve timing; every system's clock fit must have landed."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmsys")
     _archive_and_verify(key, n_files=1)
@@ -573,7 +573,7 @@ def test_a_system_without_a_clock_fit_blocks_even_with_a_tier(session, prefix):
 def test_no_tier_and_an_unfitted_system_are_both_named(session, prefix):
     """Early in a session's life both gaps coexist; the detail names both, so
     an operator does not fix one and meet the other on the next attempt."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmsyb")
     _archive_and_verify(key, n_files=1)
@@ -591,7 +591,7 @@ def test_every_system_fitted_resolves_timing(session, prefix):
     """The other side: a `TimingProvenance` row plus a clock fit for every
     system the session has -- fitted or not, since `SystemTimebase` writes a
     row for every attempted system -- resolves timing."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmsyf")
     _archive_and_verify(key, n_files=1)
@@ -611,7 +611,7 @@ def test_zero_verifications_do_not_vacuously_pass_zero_expected_files(session, p
     clause exists specifically to stop that; without a test pinning it, it
     reads as redundant and is exactly the kind of clause someone deletes
     (Controller ruling B item 3)."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmzv")
 
@@ -629,7 +629,7 @@ def test_the_vacuous_condition_says_so_in_its_own_detail(session, prefix):
     identical to a genuinely evaluated one. Pinned on the word itself so that
     wiring the real query in 2b-5 breaks this test, which is the reminder to
     update the sentence a reader will see (Controller ruling C)."""
-    from wl_preproc.archive.reclaim import reclaim_conditions
+    from wl_xpreproc.archive.reclaim import reclaim_conditions
 
     key = session("rclmvac")
 

@@ -14,7 +14,7 @@ from tests.identities import new_animal
 
 @pytest.fixture(scope="module")
 def daemon_module(dj_conn, prefix):
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -26,9 +26,9 @@ def landed(daemon_module, tmp_path):
     `test_eye_populate.py` lands one; returns `(key, session_dir)`. Each
     session is deleted afterwards: one whose sync box log a test removed would
     otherwise break any later module's unrestricted populate."""
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _land
 
@@ -50,7 +50,7 @@ def landed(daemon_module, tmp_path):
 
 def test_the_clock_is_keyed_by_the_session_and_read_from_its_folder(daemon_module, enum_values):
     """Imported, not Computed: the choice reads the session folder."""
-    from wl_preproc.schema import pipeline, timebase
+    from wl_xpreproc.schema import pipeline, timebase
 
     assert issubclass(timebase.SessionClock, dj.Imported)
     assert timebase.SessionClock.primary_key == pipeline.Session.primary_key
@@ -58,8 +58,8 @@ def test_the_clock_is_keyed_by_the_session_and_read_from_its_folder(daemon_modul
 
 
 def test_the_first_stage_to_ask_records_the_clock(landed):
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import clock_for
 
     key, _session_dir = landed()
     assert not len(timebase.SessionClock & key)
@@ -71,8 +71,8 @@ def test_the_first_stage_to_ask_records_the_clock(landed):
 def test_the_clock_is_chosen_once(landed):
     """A recorded choice stands: removing the sync box's log afterwards does
     not choose again."""
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import clock_for
 
     key, session_dir = landed()
     clock_for(key)
@@ -82,8 +82,8 @@ def test_the_clock_is_chosen_once(landed):
 
 
 def test_a_session_no_clock_can_time_records_none(landed):
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import NoClock, clock_for
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import NoClock, clock_for
 
     key, session_dir = landed()
     shutil.rmtree(session_dir / "syncbox")
@@ -95,7 +95,7 @@ def test_a_session_no_clock_can_time_records_none(landed):
 
 
 def test_populate_makes_the_same_choice(landed):
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     key, _session_dir = landed()
     timebase.SessionClock.populate(key, suppress_errors=False)
@@ -107,7 +107,7 @@ def test_a_daemon_pass_chooses_the_clock_before_its_events_stage(daemon_module, 
     before the events stage, so no stage holds the new row's lock for the
     length of a decode another pass may wait on (the final review's I1); the
     events stage then reads the clock it recorded."""
-    from wl_preproc.schema import events, pipeline, timebase
+    from wl_xpreproc.schema import events, pipeline, timebase
 
     key, _session_dir = landed()
     seen = {}
@@ -133,8 +133,8 @@ def test_a_clock_another_pass_records_during_this_stages_snapshot_is_read(landed
     snapshot. It is given the clock recorded, and does not raise."""
     import pymysql
 
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import clock_for
 
     key, _session_dir = landed()
     other = pymysql.connect(host=dj.config["database.host"], port=dj.config["database.port"],
@@ -159,9 +159,9 @@ def test_an_ni_clock_another_pass_records_during_this_stages_snapshot_is_read(la
     (amendment 43), so it reads the clock the other pass committed."""
     import pymysql
 
-    from wl_preproc.events import extract
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.events import extract
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import clock_for
 
     key, _session_dir = landed("ni-clock")
     monkeypatch.setattr(extract, "extract_nidq_words", lambda path: pytest.fail("decoded inside a transaction"))
@@ -187,7 +187,7 @@ def test_an_ni_clock_another_pass_records_during_this_stages_snapshot_is_read(la
 def _staged_without_its_clock(landed):
     """A session whose events were staged, then its clock row deleted, as a
     session staged before part 2 has none."""
-    from wl_preproc.schema import events, timebase
+    from wl_xpreproc.schema import events, timebase
 
     key, session_dir = landed()
     events.populate_session(key, session_dir)
@@ -199,8 +199,8 @@ def test_a_timed_session_without_a_clock_is_refused(landed):
     """Which clock timed its events is not recorded, and choosing one now
     could choose the other: it is refused, naming what to delete, and never
     silently given a clock, though its sync box would hold every run."""
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import NoClock, clock_for
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import NoClock, clock_for
 
     key = _staged_without_its_clock(landed)
     with pytest.raises(NoClock, match=r"its events \(`pipeline\.event\.BehaviorRecording`\) and timing "
@@ -212,7 +212,7 @@ def test_a_timed_session_without_a_clock_is_refused(landed):
 def test_populate_refuses_a_timed_session_without_a_clock(landed):
     """The daemon's first stage records nothing for it and parks no error:
     its events stage says why on each pass."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     key = _staged_without_its_clock(landed)
     timebase.SessionClock.populate(key, suppress_errors=False)
@@ -223,7 +223,7 @@ def test_the_backfill_records_the_sync_box_for_timed_sessions(daemon_module, pre
     """Amendment 48's one-time back-fill at 3b-1's deploy: every session with
     a timing record and no clock was timed by the sync box, the only clock
     built before it. A session never timed is left to be chosen."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     timed, _ = landed()
     daemon_module.run_once(prefix=prefix)
@@ -241,7 +241,7 @@ def test_the_backfill_records_the_sync_box_for_timed_sessions(daemon_module, pre
 
 
 def test_the_backfill_is_a_command(daemon_module, prefix, landed, capsys):
-    from wl_preproc.cli.main import main
+    from wl_xpreproc.cli.main import main
 
     import re
 
@@ -254,8 +254,8 @@ def test_the_backfill_is_a_command(daemon_module, prefix, landed, capsys):
 # (amendment 43).
 
 def test_the_ni_is_decoded_outside_the_clocks_transaction(landed, monkeypatch):
-    from wl_preproc.events import extract
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.events import extract
+    from wl_xpreproc.schema import timebase
 
     key, _session_dir = landed("ni-clock")
     seen = []
@@ -275,9 +275,9 @@ def test_a_stage_asking_inside_a_transaction_does_not_decode_the_ni(landed, monk
     """Amendment 43, and the controller's ruling: inside a transaction the
     sync box is still chosen when it holds every run, as the stages above do;
     a session that needs the NI decoded waits for a daemon pass."""
-    from wl_preproc.events import extract
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import NoClock, clock_for
+    from wl_xpreproc.events import extract
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import NoClock, clock_for
 
     key, _session_dir = landed("ni-clock")
     monkeypatch.setattr(extract, "extract_nidq_words", lambda path: pytest.fail("decoded inside a transaction"))
@@ -298,8 +298,8 @@ def test_a_session_landed_without_its_sync_box_is_never_timed_by_it(landed):
     its time, the reason naming who landed it without."""
     import datetime
 
-    from wl_preproc.schema import ingest, timebase
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import ingest, timebase
+    from wl_xpreproc.timebase.clock import clock_for
 
     key, session_dir = landed()
     ingest.LandedWithout.insert1({**key, "system": "syncbox", "actor": "J. W.", "reason": "the Pi's card failed",
@@ -318,9 +318,9 @@ def test_a_daemon_pass_leaves_a_session_without_a_clock_untouched_until_it_has_o
     why, on each pass."""
     import datetime
 
-    from wl_preproc.schema import ingest, timebase
+    from wl_xpreproc.schema import ingest, timebase
 
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     # One landed without its sync box and SpikeGLX both.
     key, session_dir = landed()
@@ -365,8 +365,8 @@ _NI_REASON = ("the sync box recorded no log, and the NI's codes do not: run 1's 
 
 def test_a_session_no_clock_can_time_reports_its_reason_and_is_not_decoded_again(daemon_module, prefix, landed,
                                                                                   monkeypatch):
-    from wl_preproc.events import extract
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.events import extract
+    from wl_xpreproc.schema import timebase
 
     key, session_dir = _ni_that_does_not_hold(landed)
     report = daemon_module.run_once(prefix=prefix)
@@ -395,8 +395,8 @@ def test_a_refusal_is_decided_again_when_what_it_read_changes(landed):
     is cleared."""
     import shutil
 
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import nidq_files
 
     key, session_dir = landed("ni-clock")
     (path,) = nidq_files(session_dir)
@@ -418,9 +418,9 @@ def test_a_refusal_is_decided_again_when_the_rules_change(landed, monkeypatch):
     `choose`'s rules (`timebase/clock.py::CHOICE_RULES`) is not reused once
     the rules change, though no file did: the choice is made again, the NI
     decoded. Under the same rules it is reused, nothing decoded."""
-    from wl_preproc.events import extract
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase import clock
+    from wl_xpreproc.events import extract
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase import clock
 
     key, session_dir = _ni_that_does_not_hold(landed)
     timebase.SessionClock.populate(key, suppress_errors=False)
@@ -446,8 +446,8 @@ def test_a_refusal_is_decided_again_when_the_rules_change(landed, monkeypatch):
 def test_an_unreadable_ni_is_a_recorded_reason(landed):
     """A file cut mid-sample is refused by `extract_nidq_words`; the
     refusal says so, and is kept, never lost silently."""
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import nidq_files
 
     key, session_dir = landed("ni-clock")
     (path,) = nidq_files(session_dir)
@@ -461,8 +461,8 @@ def test_an_unreadable_ni_is_a_recorded_reason(landed):
 
 
 def test_a_stage_inside_a_transaction_is_given_the_recorded_reason(landed):
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import NoClock, clock_for
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import NoClock, clock_for
 
     key, _session_dir = _ni_that_does_not_hold(landed)
     timebase.SessionClock.populate(key, suppress_errors=False)
@@ -477,7 +477,7 @@ def test_a_refused_session_is_not_counted_as_populated_on_a_later_pass(daemon_mo
     a `ClockRefusal` and no `SessionClock` row, so it stays in the clock's
     `key_source` and `populate` calls it a success on every pass; counting
     that reports work the daemon did not do."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     key, _session_dir = _ni_that_does_not_hold(landed)
     daemon_module.run_once(prefix=prefix)

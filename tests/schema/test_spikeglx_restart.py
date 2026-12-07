@@ -26,8 +26,8 @@ def _session(tmp_path_factory, mutate=None, *, session_datetime=None, **update):
     theirs. `mutate` edits the SpikeGLX directory before landing. Returns
     `(recipe, session_key)`."""
     from tests.schema.test_eye_populate import _land
-    from wl_preproc.synth.recipe import CI_RECIPE, SessionRecipe
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import CI_RECIPE, SessionRecipe
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = SessionRecipe.model_validate(
         {**CI_RECIPE.model_dump(), "systems": ["syncbox", "spikeglx"], **update})
@@ -40,8 +40,8 @@ def _session(tmp_path_factory, mutate=None, *, session_datetime=None, **update):
 
 
 def test_a_restarted_run_aligns_both_its_segments(dj_conn, prefix, tmp_path_factory):
-    from wl_preproc import daemon
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import core, timebase
 
     daemon.activate_all(prefix=prefix)
     _recipe, key = _session(tmp_path_factory, subject="prst1", session_id="2025-06-10_01",

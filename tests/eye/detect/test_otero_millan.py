@@ -12,9 +12,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.geometry import PER_AXIS
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.otero_millan import (
+from wl_xpreproc.eye.detect.geometry import PER_AXIS
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.otero_millan import (
     DEFAULT_OM_PARAMS,
     OteroMillanParams,
     detect_otero_millan,
@@ -28,7 +28,7 @@ def _trace(events, n_samples=4000, seed=0):
     own shapes. Velocity is the 5-point estimator the whole subsystem shares,
     so this fixture cannot disagree with production about what velocity is.
     """
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     rng = np.random.default_rng(seed)
     gaze = rng.normal(0.0, 0.02, size=(n_samples, 2))
@@ -242,7 +242,7 @@ def test_the_singleton_convention_is_the_divisor_not_a_special_case():
     A cluster of one against a cluster of many: the singleton scores 1, and the
     members of the larger cluster score by the ordinary formula.
     """
-    from wl_preproc.eye.detect.otero_millan import _silhouette
+    from wl_xpreproc.eye.detect.otero_millan import _silhouette
 
     whitened = np.array([[10.0], [0.0], [0.1], [-0.1]])
     labels = np.array([1, 2, 2, 2])
@@ -283,7 +283,7 @@ def test_the_slowest_cluster_is_never_accepted_however_large_its_displacement():
     one. If it ever did -- a recording of nothing but saccades -- accepting it
     would return the whole trace as events.
     """
-    from wl_preproc.eye.detect.otero_millan import _accept
+    from wl_xpreproc.eye.detect.otero_millan import _accept
 
     assignment = np.array([1, 1, 2, 2, 3, 3])
     displacement = np.array([4.0, 4.0, 3.0, 3.0, 9.0, 9.0])
@@ -300,7 +300,7 @@ def test_a_cluster_is_accepted_or_refused_whole_on_its_mean():
     its sub-floor members with it, and one whose mean does not loses its large
     ones. Both directions, because only asserting the first would leave
     per-event filtering indistinguishable from this rule."""
-    from wl_preproc.eye.detect.otero_millan import _accept
+    from wl_xpreproc.eye.detect.otero_millan import _accept
 
     assignment = np.array([1, 1, 2, 2, 2, 3])
     # Cluster 1 clears the floor on its mean (2.005) while holding a member of
@@ -357,7 +357,7 @@ def test_it_is_registered_with_the_corrected_vocabulary():
     """Design spec section 3.1 as amended 2026-09-01. Declaring `microsaccade`
     alone here would make `registry.Detector.detect` refuse every large saccade
     this detector legitimately finds."""
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     detector = DETECTORS["otero_millan"]
     assert detector.vocabulary == frozenset({Label.SACCADE, Label.MICROSACCADE})
@@ -367,7 +367,7 @@ def test_the_registered_detector_accepts_what_this_one_emits():
     """`Detector.detect` is the checked entry point, and the check it performs
     is exactly the one the vocabulary correction exists to satisfy. Calling
     `detect_otero_millan` directly everywhere above would never exercise it."""
-    from wl_preproc.eye.detect.registry import DETECTORS
+    from wl_xpreproc.eye.detect.registry import DETECTORS
 
     gaze, v, available = _trace(
         [(700, 708, 0.7), (1300, 1316, 1.5), (1900, 1908, 0.7), (2500, 2516, 1.5)]
@@ -385,7 +385,7 @@ def test_the_registered_detector_accepts_what_this_one_emits():
 # completeness claim, now over two detectors -- and `_params_for` handing this
 # detector the shared `microsaccade_max_deg` are both assertions about
 # SCHEMA-layer code. No other test under `tests/eye/` imports
-# `wl_preproc.schema`, and one that did would make this whole tier require
+# `wl_xpreproc.schema`, and one that did would make this whole tier require
 # DataJoint: measured, it fails outright in the 3.13 cross-check environment,
 # which installs numpy and pytest but no database driver.
 #
@@ -406,8 +406,8 @@ def test_every_detector_s_paramset_carries_the_shared_amplitude_cut():
     """
     from dataclasses import asdict
 
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
-    from wl_preproc.eye.detect.measure import MICROSACCADE_MAX_DEG
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS
+    from wl_xpreproc.eye.detect.measure import MICROSACCADE_MAX_DEG
 
     assert "microsaccade_max_deg" in asdict(DEFAULT_EK_PARAMS)
     assert "microsaccade_max_deg" in asdict(DEFAULT_OM_PARAMS)
@@ -493,8 +493,8 @@ def test_acceleration_is_the_shared_estimator_applied_twice():
     error. It keeps its place on fidelity and on design spec section 3, not on
     that failure.
     """
-    from wl_preproc.eye.detect.otero_millan import _acceleration
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.otero_millan import _acceleration
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     _gaze, v, _available = _trace([(1000, 1020, 4.0)])
 
@@ -509,7 +509,7 @@ def test_the_acceleration_features_do_not_depend_on_the_missing_sampling_rate():
     inventing. Asserted rather than argued, because the whole reason that
     argument is load-bearing is that the detector contract carries no rate to
     check it against."""
-    from wl_preproc.eye.detect.otero_millan import _log_finite, _zscore
+    from wl_xpreproc.eye.detect.otero_millan import _log_finite, _zscore
 
     rng = np.random.default_rng(3)
     accel = np.abs(rng.normal(5.0, 2.0, size=200)) + 0.1
@@ -568,7 +568,7 @@ def test_whitening_decorrelates_and_the_ridge_sets_how_far():
     outright; and moving the ridge to 1.0 turns the diagonal 0.856/0.954 into
     0.373/0.676, which fails the second.
     """
-    from wl_preproc.eye.detect.otero_millan import _whiten
+    from wl_xpreproc.eye.detect.otero_millan import _whiten
 
     features = _correlated_features()
     covariance_in = np.cov(features, rowvar=False)
@@ -596,7 +596,7 @@ def test_the_component_cut_drops_a_degenerate_direction():
     extent in, and dividing it by its own near-zero eigenvalue is what would
     blow it up to dominate every distance the clustering computes.
     """
-    from wl_preproc.eye.detect.otero_millan import _whiten
+    from wl_xpreproc.eye.detect.otero_millan import _whiten
 
     assert _whiten(_correlated_features()).shape[1] == 2
 
@@ -614,7 +614,7 @@ def test_whitening_is_what_makes_a_small_event_findable_at_all():
     docstring said "18 of 200", which was measured over a different mix of
     fixtures and was wrong for this one.
     """
-    from wl_preproc.eye.detect.otero_millan import (
+    from wl_xpreproc.eye.detect.otero_millan import (
         _accept, _acceleration, _candidate_spans, _cluster_peaks, _features,
         _log_finite, _whiten, _zscore,
     )
@@ -659,7 +659,7 @@ def test_the_silhouette_margin_is_what_chooses_the_cluster_count():
     Asserted through `_cluster_peaks`' returned assignment, whose maximum IS
     the count it settled on, rather than by reaching into the loop.
     """
-    from wl_preproc.eye.detect.otero_millan import (
+    from wl_xpreproc.eye.detect.otero_millan import (
         _acceleration, _candidate_spans, _cluster_peaks, _features, _log_finite,
         _whiten, _zscore,
     )
@@ -691,7 +691,7 @@ def test_zscore_uses_the_sample_standard_deviation_like_the_reference():
     therefore changes by a different factor in each component, and the
     clustering with it.
     """
-    from wl_preproc.eye.detect.otero_millan import _zscore
+    from wl_xpreproc.eye.detect.otero_millan import _zscore
 
     values = np.array([1.0, 2.0, 4.0, 8.0, 16.0])
 
@@ -711,7 +711,7 @@ def test_the_onset_window_reaches_one_sample_past_the_velocity_peak():
     describing the disjointness as a design property) reports 3.0 for the
     onset instead of 99.0.
     """
-    from wl_preproc.eye.detect.otero_millan import _features
+    from wl_xpreproc.eye.detect.otero_millan import _features
 
     speed = np.array([0.0, 10.0, 50.0, 20.0, 5.0])       # velocity peak at index 2
     accel = np.array([1.0, 2.0, 3.0, 99.0, 4.0])         # max at index 3 == peak + 1
@@ -731,7 +731,7 @@ def _drifting_half_trace(n=90_000, seed=0, quiet=0.004, loud=0.12, every=500, si
     point: every other fixture in this file is a single chunk, and a single
     chunk cannot tell global normalisation from per-chunk normalisation.
     """
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     rng = np.random.default_rng(seed)
     sigma = np.linspace(quiet, loud, n)[:, None]
@@ -781,7 +781,7 @@ def test_the_fixture_really_does_span_more_than_one_chunk():
     fixture ever produced a single chunk, global and per-chunk normalisation
     would be the same computation and the assertion would hold no matter which
     one the module used."""
-    from wl_preproc.eye.detect.otero_millan import _candidate_spans, _chunks
+    from wl_xpreproc.eye.detect.otero_millan import _candidate_spans, _chunks
 
     gaze, v, _available, _onsets = _drifting_half_trace()
     speed = np.hypot(v[:, 0], v[:, 1])
@@ -806,7 +806,7 @@ def test_merge_coalesces_touching_spans_not_only_overlapping_ones():
     coalesces land in the noise cluster and are never returned. `_merge` was
     called by no test at all. Asserted here, at the invariant's source.
     """
-    from wl_preproc.eye.detect.otero_millan import _merge
+    from wl_xpreproc.eye.detect.otero_millan import _merge
 
     assert _merge([(0, 10), (10, 20)]) == [(0, 20)]      # touching
     assert _merge([(0, 10), (5, 20)]) == [(0, 20)]       # overlapping
@@ -834,7 +834,7 @@ def test_a_velocity_peak_on_an_events_last_sample_is_handled_at_both_ends():
     `_candidate_spans` returns the span [997, 1005) whose peak is its last
     sample. The end-to-end test below runs exactly that.
     """
-    from wl_preproc.eye.detect.otero_millan import _features
+    from wl_xpreproc.eye.detect.otero_millan import _features
 
     speed = np.array([0.0, 10.0, 20.0, 30.0, 40.0, 1.0])   # span max at index 4
     accel = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 999.0])     # 999 is OUTSIDE [0, 5)
@@ -889,7 +889,7 @@ def test_neither_registered_detector_can_produce_a_merged_run():
     reachable -- which is the moment someone should write the test the old one
     pretended to be.
     """
-    from wl_preproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS, detect_engbert_kliegl
+    from wl_xpreproc.eye.detect.engbert_kliegl import DEFAULT_EK_PARAMS, detect_engbert_kliegl
 
     gaze, v, available = _trace(
         [(700, 708, 0.7), (1300, 1316, 1.5), (1900, 1908, 0.7), (2500, 2516, 1.5)]
@@ -914,7 +914,7 @@ def test_run_defaults_reliability_to_none_and_stays_equal_to_itself():
     `tuple.__eq__`'s identity shortcut (`27917b4`, again in `ea9b94b`). Every
     comparison this subsystem makes between runs would silently stop matching.
     """
-    from wl_preproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.labels import Run
 
     plain = Run(10, 20, Label.SACCADE)
 
@@ -930,7 +930,7 @@ def test_runs_from_labels_gives_reconstructed_runs_no_reliability():
     carrying it through."""
     import numpy as np
 
-    from wl_preproc.eye.detect.labels import runs_from_labels
+    from wl_xpreproc.eye.detect.labels import runs_from_labels
 
     labels = np.array([Label.FIXATION] * 3 + [Label.SACCADE] * 2, dtype=object)
 
@@ -942,8 +942,8 @@ def test_the_displacement_is_the_settings_size():
     the 1-degree split read is `measure.amplitude` in the paramset's
     geometry. A 2-degree step up from (30, 0) is 1.732 degrees of true
     angle."""
-    from wl_preproc.eye.detect.geometry import TRUE_ANGLE
-    from wl_preproc.eye.detect.otero_millan import _features
+    from wl_xpreproc.eye.detect.geometry import TRUE_ANGLE
+    from wl_xpreproc.eye.detect.otero_millan import _features
 
     speed = np.array([0.0, 10.0, 50.0, 20.0, 5.0])
     accel = np.array([1.0, 2.0, 3.0, 4.0, 5.0])

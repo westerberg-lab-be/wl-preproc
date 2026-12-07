@@ -1,7 +1,7 @@
 import numpy as np
 from wl_sync.log import CodeWord, Edge
 
-from wl_preproc.synth.faults import (
+from wl_xpreproc.synth.faults import (
     FAULT_FUNCTIONS,
     corrupt_trial_count,
     drop_barcodes,
@@ -10,8 +10,8 @@ from wl_preproc.synth.faults import (
     stop_mid_trial,
     truncate_file,
 )
-from wl_preproc.synth.recipe import CI_RECIPE, Fault
-from wl_preproc.synth.timeline import build_timeline
+from wl_xpreproc.synth.recipe import CI_RECIPE, Fault
+from wl_xpreproc.synth.timeline import build_timeline
 
 
 def some_records():
@@ -70,7 +70,7 @@ def test_corrupt_trial_count_removes_exactly_one_trial():
 def test_every_fault_has_an_implementation():
     """A Fault enum member with no function is a fixture that silently does
     nothing, which is worse than no fixture."""
-    import wl_preproc.synth.faults as faults
+    import wl_xpreproc.synth.faults as faults
 
     applied_elsewhere = {Fault.CLOCK_DRIFT, Fault.MISSING_DEVICE}
     unimplemented = [
@@ -87,11 +87,11 @@ def test_a_dropped_frame_fault_leaves_a_real_gap_in_the_written_file(tmp_path):
     hole, which is what the reader detects. A fixture that renumbered rows
     contiguously would produce a file with no gap at all and would make every
     gap test pass against nothing."""
-    from wl_preproc.eye.ohdpi import read_ohdpi
-    from wl_preproc.synth import faults
-    from wl_preproc.synth.ohdpi import frame_count, write_ohdpi
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.timeline import build_timeline
+    from wl_xpreproc.eye.ohdpi import read_ohdpi
+    from wl_xpreproc.synth import faults
+    from wl_xpreproc.synth.ohdpi import frame_count, write_ohdpi
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.timeline import build_timeline
 
     # `RECIPES["eye"]` rather than `CI_RECIPE`: it is the profile that
     # actually records an `ohdpi`, and `frame_count` is read off it rather
@@ -120,11 +120,11 @@ def test_a_mismatched_rig_line_joins_neither_trial_it_confuses(tmp_path):
     first's number, so neither trial joins, and the notes say both why."""
     from wl_sync.session import SessionId
 
-    from wl_preproc.contracts.paths import SessionLayout
-    from wl_preproc.events.rigtrials import read_rig_trials
-    from wl_preproc.nwb.conditions import join
-    from wl_preproc.synth.recipe import CI_RECIPE
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.contracts.paths import SessionLayout
+    from wl_xpreproc.events.rigtrials import read_rig_trials
+    from wl_xpreproc.nwb.conditions import join
+    from wl_xpreproc.synth.recipe import CI_RECIPE
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = CI_RECIPE.model_copy(update={"faults": (Fault.MISMATCHED_RIG_LINE,)})
     truth = generate_session(tmp_path, recipe)

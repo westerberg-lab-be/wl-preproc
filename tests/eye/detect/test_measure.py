@@ -3,10 +3,10 @@ import math
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect import geometry
-from wl_preproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
-from wl_preproc.eye.detect.labels import Label
-from wl_preproc.eye.detect.measure import (
+from wl_xpreproc.eye.detect import geometry
+from wl_xpreproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
+from wl_xpreproc.eye.detect.labels import Label
+from wl_xpreproc.eye.detect.measure import (
     MICROSACCADE_MAX_DEG, amplitude, classify, measure, measure_event_run, measure_positions,
 )
 

@@ -5,11 +5,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.engbert_kliegl import (
+from wl_xpreproc.eye.detect.engbert_kliegl import (
     DEFAULT_EK_PARAMS, EngbertKlieglParams, complete_windows, detect_engbert_kliegl, thresholds,
 )
-from wl_preproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
-from wl_preproc.eye.detect.labels import Label, Run
+from wl_xpreproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
+from wl_xpreproc.eye.detect.labels import Label, Run
 
 FS_HZ = 500.0
 
@@ -39,7 +39,7 @@ def test_it_finds_planted_saccades_at_their_planted_times():
     the whole session-time-to-row alignment left every test green because
     nothing asserted a fitted result was numerically right; a detector suite
     that only counts events has the same hole."""
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, planted = _trace_with_saccades([300, 800, 1400])
     available = np.full(len(gaze), None, dtype=object)
@@ -55,7 +55,7 @@ def test_it_finds_planted_saccades_at_their_planted_times():
 def test_a_still_eye_yields_nothing():
     """The false-positive floor. A detector that fires on noise makes every
     downstream agreement number meaningless."""
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     rng = np.random.default_rng(11)
     gaze = rng.normal(0.0, 0.01, (2000, 2))
@@ -68,7 +68,7 @@ def test_a_still_eye_yields_nothing():
 
 
 def test_events_shorter_than_the_minimum_duration_are_rejected():
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, _ = _trace_with_saccades([500], dur=2)
     available = np.full(len(gaze), None, dtype=object)
@@ -80,7 +80,7 @@ def test_events_shorter_than_the_minimum_duration_are_rejected():
 def test_a_higher_lambda_finds_fewer_events():
     """Pins that lambda is actually consulted. A hardcoded threshold passes
     every test above."""
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, _ = _trace_with_saccades([300, 800, 1400], amplitude_deg=0.4)
     available = np.full(len(gaze), None, dtype=object)
@@ -95,8 +95,8 @@ def test_a_higher_lambda_finds_fewer_events():
 def test_unavailable_samples_are_never_part_of_an_event():
     """A detector must not label a sample the mask has already claimed --
     precedence is structural, not a convention each detector honours."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, planted = _trace_with_saccades([300, 800])
     available = np.full(len(gaze), None, dtype=object)
@@ -123,8 +123,8 @@ def test_a_fully_unavailable_trace_yields_nothing():
     False. Exercises the early return directly, independent of the
     `eta <= 0` guard that (see task-5-report.md) would coincidentally also
     catch this same case."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, _ = _trace_with_saccades([300, 800])
     available = np.full(len(gaze), Label.INVALID, dtype=object)
@@ -170,7 +170,7 @@ def test_median_scale_is_zero_not_nan_for_a_constant_component():
     exactly, since squaring is monotonic on same-signed input), landing
     exactly on the guard's boundary. Pins that the boundary itself is handled
     (returns 0.0, not nan from `sqrt` of a tiny negative float)."""
-    from wl_preproc.eye.detect.engbert_kliegl import _median_scale
+    from wl_xpreproc.eye.detect.engbert_kliegl import _median_scale
 
     assert _median_scale(np.full(100, 5.0)) == pytest.approx(0.0)
     assert _median_scale(np.zeros(100)) == pytest.approx(0.0)
@@ -190,7 +190,7 @@ def test_median_scale_survives_genuine_floating_point_negative_variance():
     Verified directly: `np.sqrt` of that raw value is `nan`, with numpy's own
     "invalid value encountered in sqrt" warning; `_median_scale` must return
     0.0, not propagate that nan into `eta`."""
-    from wl_preproc.eye.detect.engbert_kliegl import _median_scale
+    from wl_xpreproc.eye.detect.engbert_kliegl import _median_scale
 
     x = np.array(
         [-2.073577100040317, -2.0735771000394543, -0.6049092429737151, -2.2681925187157725]
@@ -217,7 +217,7 @@ def test_a_heavily_contaminated_trace_still_finds_a_small_saccade():
     small one. That is the failure mode this whole module exists to avoid:
     the detector going blind in proportion to how much there is to detect.
     """
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     n = 4000
     dur = 10
@@ -273,7 +273,7 @@ def test_a_big_step_labels_saccade_and_a_sub_threshold_step_labels_microsaccade(
     test_the_middle_planted_step_is_classified_as_a_microsaccade`) already
     covers the stored side, and it passed just as happily when the label was
     assigned three layers downstream by `_insert_trace`."""
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, planted = _mixed_amplitude_trace()
     available = np.full(len(gaze), None, dtype=object)
@@ -288,8 +288,8 @@ def test_every_returned_interval_is_a_run_from_the_declared_vocabulary():
     """The type, and the vocabulary, both checked on real output: bare
     `(start, stop)` tuples were what shipped, and `registry.py`'s declared
     `{saccade, microsaccade}` was a claim nothing compared against."""
-    from wl_preproc.eye.detect.registry import get_detector
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.registry import get_detector
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, _ = _mixed_amplitude_trace()
     available = np.full(len(gaze), None, dtype=object)
@@ -308,8 +308,8 @@ def test_each_label_is_what_classify_gives_for_that_intervals_own_amplitude():
     MEASUREMENT stays central. Recomputed here from `measure.py` directly, so
     a detector that started rounding, or thresholding on path length, or
     flipping the at-or-above boundary, fails."""
-    from wl_preproc.eye.detect.measure import MICROSACCADE_MAX_DEG, amplitude, classify
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.measure import MICROSACCADE_MAX_DEG, amplitude, classify
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, _ = _mixed_amplitude_trace()
     available = np.full(len(gaze), None, dtype=object)
@@ -332,7 +332,7 @@ def test_the_paramsets_own_threshold_moves_the_split():
     threshold under and over every planted amplitude is what distinguishes
     the two: the SAME three events must come back all-saccade at 0.1 deg and
     all-microsaccade at 20 deg."""
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     gaze, _ = _mixed_amplitude_trace()
     available = np.full(len(gaze), None, dtype=object)
@@ -355,7 +355,7 @@ def test_the_default_threshold_is_the_shared_constant_not_a_second_copy():
     conventional cut could drift from `measure.MICROSACCADE_MAX_DEG`, which
     is the one `register_default_paramsets` registers. Identity of value,
     asserted against the shared constant rather than against `1.0`."""
-    from wl_preproc.eye.detect.measure import MICROSACCADE_MAX_DEG
+    from wl_xpreproc.eye.detect.measure import MICROSACCADE_MAX_DEG
 
     assert DEFAULT_EK_PARAMS.microsaccade_max_deg == MICROSACCADE_MAX_DEG
 
@@ -396,7 +396,7 @@ def test_per_axis_is_v1s_scale():
 def test_under_true_angle_the_step_across_the_cut_is_a_microsaccade():
     """1.12 degrees up from (30, 0) is 0.970 degrees of true angle: a saccade
     per axis, a microsaccade in true angle (wl-xcon's proposals 1 and 3)."""
-    from wl_preproc.eye.detect.velocity import local_velocity, velocity
+    from wl_xpreproc.eye.detect.velocity import local_velocity, velocity
 
     gaze, available = _v1_case("off-centre-30-across-the-cut")
     true = detect_engbert_kliegl(gaze, local_velocity(gaze, 500.0), available, 500.0, _TRUE)
@@ -418,7 +418,7 @@ def _lost(n, *spans):
 
 
 def _detected(gaze, available, params=DEFAULT_EK_PARAMS):
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     return [(run.start, run.stop)
             for run in detect_engbert_kliegl(gaze, velocity(gaze, FS_HZ), available, FS_HZ, params)]
@@ -484,7 +484,7 @@ def test_a_saccade_whose_take_off_fell_in_a_short_loss_is_labelled_by_its_whole_
 
 
 def _ek_input(gaze, available):
-    from wl_preproc.eye.detect.velocity import velocity
+    from wl_xpreproc.eye.detect.velocity import velocity
 
     return gaze, velocity(gaze, FS_HZ), available, FS_HZ, DEFAULT_EK_PARAMS
 

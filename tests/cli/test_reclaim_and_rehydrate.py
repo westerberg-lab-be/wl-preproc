@@ -1,4 +1,4 @@
-"""`wlpp reclaim` deleting and `wlpp rehydrate` restoring, end to end through
+"""`wlxpp reclaim` deleting and `wlxpp rehydrate` restoring, end to end through
 `main([...])` against the real MySQL container (2026-09-26 rehydration design).
 
 Every refusal test asserts that nothing changed -- the session's files, the
@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 import pytest
 
-from wl_preproc.cli.main import main
+from wl_xpreproc.cli.main import main
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def landed(landed, prefix):
     was true when written; `tests/schema/test_daemon_skips_freed_sessions.py`
     pins that none of it happens now.*
     """
-    from wl_preproc.schema import pipeline
+    from wl_xpreproc.schema import pipeline
 
     subjects = []
 
@@ -58,7 +58,7 @@ def landed(landed, prefix):
 def _archive(session_dir, prefix):
     nas_root = session_dir.parent.parent / "nas"
     nas_root.mkdir(exist_ok=True)
-    (nas_root / ".wlpp-archive-share").touch()  # the share's marker: `archive/stage.py::SHARE_MARKER`
+    (nas_root / ".wlxpp-archive-share").touch()  # the share's marker: `archive/stage.py::SHARE_MARKER`
     code = main(["archive", "--session", str(session_dir), "--nas-root", str(nas_root),
                  "--host", "vault", "--share", "cold", "--prefix", prefix])
     assert code == 0
@@ -66,10 +66,10 @@ def _archive(session_dir, prefix):
 
 
 def _verdict(key, verdict, *, hour, prefix):
-    """A `ReclamationHold` row at a stated hour, inserted directly: `wlpp hold`
+    """A `ReclamationHold` row at a stated hour, inserted directly: `wlxpp hold`
     stamps `now()`, and two verdicts inside one second would collide on the
     table's key."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     archive.activate(prefix=prefix)
     archive.ReclamationHold.insert1({
@@ -92,7 +92,7 @@ def _timing(key, prefix, *, tier: str, unfitted=()):
     system with no fit is one whose timing stage failed or has not run, and
     running it after the session is freed would record `no_recording` for a
     device that recorded."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     timebase.activate(prefix=prefix)
     # The real clock-fit stage, not a planted row -- see
@@ -176,7 +176,7 @@ def _ready(landed, subject, prefix):
 
 
 def _untouched(session_dir, key, before):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     assert _files(session_dir) == before
     assert len(archive.ScratchReclamation & key) == 0
@@ -201,11 +201,11 @@ def _commit_fails_after_the_body():
     return patch.object(Connection, "commit_transaction", commit)
 
 
-# -- wlpp reclaim --------------------------------------------------------------
+# -- wlxpp reclaim --------------------------------------------------------------
 
 
 def test_a_forced_verified_session_is_freed_and_recorded(landed, prefix):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root = _ready(landed, "rhfree1", prefix)
     size = sum(len(b) for b in _files(session_dir).values())
@@ -314,7 +314,7 @@ def test_a_hold_after_the_force_blocks_freeing(landed, prefix, capsys):
 
 
 def test_reclaim_refuses_a_missing_sentinel(landed, prefix, capsys):
-    from wl_preproc.archive.stage import SENTINEL_NAME
+    from wl_xpreproc.archive.stage import SENTINEL_NAME
 
     session_dir, key, nas_root = _ready(landed, "rhnosnt", prefix)
     sentinel = _published(nas_root, key, session_dir) / SENTINEL_NAME
@@ -345,9 +345,9 @@ def test_reclaim_refuses_a_file_that_no_longer_rebuilds_even_when_the_digest_mat
 ):
     """Section 3's third check, reached through the CLI: the recorded digest
     is patched to the damaged tree's, so only the rebuild can refuse."""
-    from wl_preproc.archive.stage import SENTINEL_NAME
-    from wl_preproc.archive.store import manifest_digest
-    from wl_preproc.schema import archive
+    from wl_xpreproc.archive.stage import SENTINEL_NAME
+    from wl_xpreproc.archive.store import manifest_digest
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root = _ready(landed, "rhrbld", prefix)
     published = _published(nas_root, key, session_dir)
@@ -366,7 +366,7 @@ def test_reclaim_refuses_a_file_that_no_longer_rebuilds_even_when_the_digest_mat
 
 
 def test_reclaim_refuses_a_leftover_staging_directory(landed, prefix, capsys):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root = _ready(landed, "rhleft1", prefix)
     leftover = _staging(session_dir, ".rehydrating")
@@ -387,16 +387,16 @@ def test_an_interrupted_removal_is_named_by_the_next_reclaim(landed, prefix, cap
     """Fix round 1, finding 1. `os.rename` succeeds and the transaction
     commits, but the final `shutil.rmtree` of the now-empty staging
     directory fails -- an interrupted removal, not an interrupted commit.
-    The NEXT `wlpp reclaim` must name the leftover staging directory rather
+    The NEXT `wlxpp reclaim` must name the leftover staging directory rather
     than being masked by the `is_dir()` "already reclaimed?" guard, which
     used to run first."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root = _ready(landed, "rhrmtree", prefix)
 
     capsys.readouterr()
     with patch(
-        "wl_preproc.archive.scratch.shutil.rmtree",
+        "wl_xpreproc.archive.scratch.shutil.rmtree",
         side_effect=OSError("simulated removal failure"),
     ):
         assert _reclaim(session_dir, nas_root, prefix) == 1
@@ -432,7 +432,7 @@ def test_reclaim_refuses_a_file_added_after_archiving(landed, prefix, capsys):
     refusal = _refusal(capsys.readouterr().out)
     assert "late-notes.txt" in refusal
     assert "not in the archive" in refusal
-    assert "re-archive with `wlpp archive` first" in refusal
+    assert "re-archive with `wlxpp archive` first" in refusal
     _untouched(session_dir, key, before)
 
 
@@ -466,9 +466,9 @@ def test_reclaim_refuses_a_same_size_resent_file(landed, prefix, capsys):
     recorded at archive time, which the archive still matches. Freeing it
     would make rehydration restore the OLD bytes. The markers on scratch no
     longer list what was recorded, and that is what refuses."""
-    from wl_preproc.archive.verify import _expected_digests
-    from wl_preproc.contracts.done import blake3_file
-    from wl_preproc.contracts.paths import DONE_MARKER_FILENAME
+    from wl_xpreproc.archive.verify import _expected_digests
+    from wl_xpreproc.contracts.done import blake3_file
+    from wl_xpreproc.contracts.paths import DONE_MARKER_FILENAME
 
     session_dir, key, nas_root = _ready(landed, "rhresnd", prefix)
     relative, old = sorted(_expected_digests(session_dir).items())[0]
@@ -488,7 +488,7 @@ def test_reclaim_refuses_a_same_size_resent_file(landed, prefix, capsys):
 
     refusal = _refusal(capsys.readouterr().out)
     assert "DONE markers on scratch no longer list what was archived" in refusal
-    assert "re-archive with `wlpp archive` first" in refusal
+    assert "re-archive with `wlxpp archive` first" in refusal
     _untouched(session_dir, key, before)
 
 
@@ -511,7 +511,7 @@ def test_reclaim_refuses_a_same_size_edit_to_an_unchecksummed_file(landed, prefi
     refusal = _refusal(capsys.readouterr().out)
     assert "notes.txt" in refusal
     assert "differ from the archive's copy" in refusal
-    assert "re-archive with `wlpp archive` first" in refusal
+    assert "re-archive with `wlxpp archive` first" in refusal
     _untouched(session_dir, key, before)
 
 
@@ -556,7 +556,7 @@ def test_reclaiming_an_already_reclaimed_session_refuses_cleanly(landed, prefix,
 
     out = capsys.readouterr().out
     assert "already reclaimed" in out
-    assert "wlpp rehydrate" in out
+    assert "wlxpp rehydrate" in out
 
 
 def test_a_failed_record_leaves_the_session_where_it_was(landed, prefix, capsys):
@@ -566,7 +566,7 @@ def test_a_failed_record_leaves_the_session_where_it_was(landed, prefix, capsys)
     before = _files(session_dir)
 
     with patch(
-        "wl_preproc.schema.archive.ScratchReclamation.insert1",
+        "wl_xpreproc.schema.archive.ScratchReclamation.insert1",
         side_effect=RuntimeError("simulated insert failure"),
     ):
         assert _reclaim(session_dir, nas_root, prefix) == 1
@@ -587,7 +587,7 @@ def test_a_failed_rename_rolls_back_the_record(landed, prefix, capsys):
     before = _files(session_dir)
 
     with patch(
-        "wl_preproc.archive.scratch.os.rename",
+        "wl_xpreproc.archive.scratch.os.rename",
         side_effect=OSError("simulated rename failure"),
     ):
         assert _reclaim(session_dir, nas_root, prefix) == 1
@@ -621,19 +621,19 @@ def test_the_daemon_frees_only_through_automatic_reclamation():
     root (the final review's I3)."""
     import re
 
-    import wl_preproc.daemon as daemon
+    import wl_xpreproc.daemon as daemon
 
     source = Path(daemon.__file__).read_text(encoding="utf-8")
     assert "free_session" not in source
-    imported = re.findall(r"from wl_preproc\.archive\.scratch import ([^\n]+)", source)
+    imported = re.findall(r"from wl_xpreproc\.archive\.scratch import ([^\n]+)", source)
     assert imported == ["currently_freed"], imported
     assert "archive.scratch." not in source
-    assert re.findall(r"from wl_preproc\.archive\.auto_reclaim import ([^\n]+)", source) == [
+    assert re.findall(r"from wl_xpreproc\.archive\.auto_reclaim import ([^\n]+)", source) == [
         "auto_reclaim as free_eligible"]
     assert "if enabled and nas_root is not None:" in source
 
 
-# -- wlpp rehydrate ------------------------------------------------------------
+# -- wlxpp rehydrate ------------------------------------------------------------
 
 
 def _reclaimed(landed, subject, prefix):
@@ -644,7 +644,7 @@ def _reclaimed(landed, subject, prefix):
 
 
 def _nothing_restored(session_dir, key):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     assert not os.path.lexists(session_dir)
     assert not _staging(session_dir, ".rehydrating").exists()
@@ -652,8 +652,8 @@ def _nothing_restored(session_dir, key):
 
 
 def test_a_session_survives_reclaim_and_rehydrate_byte_for_byte(landed, prefix):
-    from wl_preproc.ingest.watcher import Outcome, scan_once
-    from wl_preproc.schema import archive
+    from wl_xpreproc.ingest.watcher import Outcome, scan_once
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("rhround")
     # Review Focus 3: a file no DONE marker names, beyond the manifest and
@@ -697,8 +697,8 @@ def test_a_system_landed_without_neither_blocks_reclaim_nor_rehydrate(landed, pr
     and none reads that one (design spec
     `2026-10-18-training-records-and-backup-clock-design.md`, amendment 33;
     part 3a's final review, I2)."""
-    from wl_preproc.cli.report import _unreclaimed_sessions
-    from wl_preproc.schema import ingest
+    from wl_xpreproc.cli.report import _unreclaimed_sessions
+    from wl_xpreproc.schema import ingest
 
     session_dir, key = landed("rhwaived")
     (session_dir / "bcam" / "DONE").write_text("{this is: [not a marker", encoding="utf-8")
@@ -723,7 +723,7 @@ def test_a_system_landed_without_neither_blocks_reclaim_nor_rehydrate(landed, pr
 
 
 def test_rehydrate_refuses_an_existing_destination(landed, prefix, capsys):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root = _ready(landed, "rhexist", prefix)
     before = _files(session_dir)
@@ -737,7 +737,7 @@ def test_rehydrate_refuses_an_existing_destination(landed, prefix, capsys):
 
 
 def test_rehydrate_refuses_a_leftover_staging_directory(landed, prefix, capsys):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root, _ = _reclaimed(landed, "rhleft2", prefix)
     _staging(session_dir, ".reclaiming").mkdir()
@@ -793,7 +793,7 @@ def test_rehydrate_refuses_when_there_is_no_room(landed, prefix, capsys):
     session_dir, key, nas_root, _ = _reclaimed(landed, "rhroom", prefix)
     capsys.readouterr()
 
-    with patch("wl_preproc.archive.rehydrate.headroom_after", return_value=False):
+    with patch("wl_xpreproc.archive.rehydrate.headroom_after", return_value=False):
         assert _rehydrate(session_dir, nas_root, prefix) == 1
 
     assert "below the scratch floor" in capsys.readouterr().out
@@ -810,7 +810,7 @@ def test_rehydrate_refuses_when_no_rig_digests_are_recorded(landed, prefix, caps
     already refuses to archive a session with no DONE marker entries, so an
     empty `ArchiveVerification` set is only reachable by editing the
     recorded rows, not by any real session shape."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root, _ = _reclaimed(landed, "rhnodig", prefix)
     (archive.ArchiveVerification & key).delete(prompt=False)
@@ -832,7 +832,7 @@ def test_rehydrate_refuses_an_unrecorded_path(dj_conn, prefix, tmp_path, capsys)
 
 
 def test_rehydrate_refuses_a_relative_recorded_path(landed, prefix, capsys):
-    from wl_preproc.schema import ingest
+    from wl_xpreproc.schema import ingest
 
     session_dir, key, nas_root, _ = _reclaimed(landed, "rhrel", prefix)
     relative = "rhrel-relative-root/2027-03-14_01"
@@ -880,7 +880,7 @@ def test_rehydrate_refuses_when_the_scratch_root_is_gone(landed, prefix, capsys)
 
 
 def test_a_rebuilt_file_that_disagrees_with_the_rig_is_not_restored(landed, prefix, capsys):
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root, _ = _reclaimed(landed, "rhmism", prefix)
     row = (archive.ArchiveVerification & key).to_dicts()[0]
@@ -903,7 +903,7 @@ def test_not_restored_names_a_partial_copy_the_cleanup_could_not_remove(
     """The staging directory is removed with `ignore_errors=True`, which can
     fail silently; the message must say what is actually left, not assume
     (the rehydration handoff's parked follow-up 3)."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root, _ = _reclaimed(landed, "rhleftc", prefix)
     row = (archive.ArchiveVerification & key).to_dicts()[0]
@@ -912,7 +912,7 @@ def test_not_restored_names_a_partial_copy_the_cleanup_could_not_remove(
     })
     capsys.readouterr()
 
-    with patch("wl_preproc.archive.rehydrate.shutil.rmtree"):  # the removal silently does nothing
+    with patch("wl_xpreproc.archive.rehydrate.shutil.rmtree"):  # the removal silently does nothing
         assert _rehydrate(session_dir, nas_root, prefix) == 1
 
     leftover = _staging(session_dir, ".rehydrating")
@@ -934,7 +934,7 @@ def test_a_commit_failing_after_the_rename_says_restored_but_not_recorded(
     """Every check passed and the files are in place; only the record failed.
     Reported as exactly that -- not as a failed restore -- with the steps that
     get it recorded."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root, pristine = _reclaimed(landed, "rhcmt2", prefix)
     capsys.readouterr()
@@ -951,7 +951,7 @@ def test_a_commit_failing_after_the_rename_says_restored_but_not_recorded(
 
 
 def test_a_failure_part_way_through_leaves_nothing(landed, prefix, capsys):
-    from wl_preproc.archive import rehydrate as rehydrate_module
+    from wl_xpreproc.archive import rehydrate as rehydrate_module
 
     session_dir, key, nas_root, _ = _reclaimed(landed, "rhpart", prefix)
     real = rehydrate_module._write
@@ -982,7 +982,7 @@ def test_a_failed_rename_leaves_no_rehydration_record(landed, prefix, capsys):
     session_dir, key, nas_root, _ = _reclaimed(landed, "rhrenm2", prefix)
 
     with patch(
-        "wl_preproc.archive.rehydrate.os.rename",
+        "wl_xpreproc.archive.rehydrate.os.rename",
         side_effect=OSError("simulated rename failure"),
     ):
         assert _rehydrate(session_dir, nas_root, prefix) == 1
@@ -1022,12 +1022,12 @@ def test_a_failure_creating_the_staged_session_leaves_no_leftover(landed, prefix
 
 
 def test_a_hold_can_be_recorded_on_a_freed_session(landed, prefix, capsys):
-    """Follow-up 6: `wlpp hold` read the session's key from its manifest, which
+    """Follow-up 6: `wlxpp hold` read the session's key from its manifest, which
     a freed session no longer has on scratch, and crashed. It now finds the
-    session by the path ingest recorded, as `wlpp rehydrate` does -- a hold or
+    session by the path ingest recorded, as `wlxpp rehydrate` does -- a hold or
     force on a freed session is meaningful, since the latest verdict still
     governs once it is rehydrated."""
-    from wl_preproc.schema import archive
+    from wl_xpreproc.schema import archive
 
     session_dir, key, _nas_root, _ = _reclaimed(landed, "rhholdf", prefix)
 
@@ -1036,7 +1036,7 @@ def test_a_hold_can_be_recorded_on_a_freed_session(landed, prefix, capsys):
 
     assert code == 0
     # By its reason, not as "the latest": this file's `_verdict` stamps its
-    # force in 2027, later than the real now `wlpp hold` records.
+    # force in 2027, later than the real now `wlxpp hold` records.
     rows = (archive.ReclamationHold & key & {"reason": "keep it off scratch"}).to_dicts()
     assert [row["verdict"] for row in rows] == ["hold"]
 
@@ -1047,10 +1047,10 @@ def test_one_subject_twice_at_one_path_is_chosen_by_session_datetime(
     """Review of follow-up 4: two sessions of ONE subject recorded at one path
     (the same session id, landed and freed twice) are not told apart by
     `--subject`, so the refusal names `--session-datetime` too, and that
-    chooses -- here through `wlpp hold`, whose freed-session path shares
-    `session_for_path` with `wlpp rehydrate`. An aware value, copied with its
+    chooses -- here through `wlxpp hold`, whose freed-session path shares
+    `session_for_path` with `wlxpp rehydrate`. An aware value, copied with its
     offset, names the same session as the naive UTC one stored."""
-    from wl_preproc.schema import archive, ingest, pipeline
+    from wl_xpreproc.schema import archive, ingest, pipeline
 
     ingest.activate(prefix=prefix)
     archive.activate(prefix=prefix)
@@ -1104,7 +1104,7 @@ def test_every_restored_file_and_the_final_rename_are_flushed_to_disk(landed, pr
     """Follow-up 5: the files and the directory entry the rename makes reach
     the disk before the rehydration is recorded, so a power loss after the
     commit cannot leave a session recorded as restored with truncated files."""
-    from wl_preproc.archive import rehydrate as rehydrate_module
+    from wl_xpreproc.archive import rehydrate as rehydrate_module
 
     session_dir, _key, nas_root, pristine = _reclaimed(landed, "rhfsync", prefix)
     real_file, real_directory = rehydrate_module._fsync_file, rehydrate_module._fsync_directory
@@ -1136,8 +1136,8 @@ def test_a_directory_flush_failing_after_the_rename_says_restored_but_not_record
     """The directory flush runs after the rename and before the commit, so its
     failure is the commit-failure case: files in place, no row, reported as
     exactly that."""
-    from wl_preproc.archive import rehydrate as rehydrate_module
-    from wl_preproc.schema import archive
+    from wl_xpreproc.archive import rehydrate as rehydrate_module
+    from wl_xpreproc.schema import archive
 
     session_dir, key, nas_root, pristine = _reclaimed(landed, "rhdirfs", prefix)
     capsys.readouterr()
@@ -1162,13 +1162,13 @@ def test_two_sessions_recorded_at_one_path_are_named_and_chosen_by_subject(
     session with the same id lands where a freed one was, and is freed too.
     Rehydrating that path is then ambiguous; the refusal names both sessions
     and `--subject` chooses."""
-    from wl_preproc.contracts.manifest import SessionManifest
-    from wl_preproc.contracts.paths import MANIFEST_FILENAME
-    from wl_preproc.ingest.landing import manifest_session_key
-    from wl_preproc.ingest.watcher import scan_once
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import CI_RECIPE
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.contracts.manifest import SessionManifest
+    from wl_xpreproc.contracts.paths import MANIFEST_FILENAME
+    from wl_xpreproc.ingest.landing import manifest_session_key
+    from wl_xpreproc.ingest.watcher import scan_once
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import CI_RECIPE
+    from wl_xpreproc.synth.session import generate_session
 
     first_dir, _first_key, nas_root, first_files = _reclaimed(landed, "rhambA", prefix)
     root = first_dir.parent
@@ -1210,9 +1210,9 @@ def _published_canonical(key, prefix, *, days_ago: float):
     published `days_ago` days before now, naive UTC as stored."""
     import datetime
 
-    from wl_preproc.nwb.publish import record_change
-    from wl_preproc.schema import core, request
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc.nwb.publish import record_change
+    from wl_xpreproc.schema import core, request
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     request.activate(prefix=prefix)
     nwb_schema.activate(prefix=prefix)
@@ -1231,11 +1231,11 @@ def _published_canonical(key, prefix, *, days_ago: float):
 
 def test_the_daemon_frees_an_eligible_session_end_to_end(landed, prefix):
     """The final review's C1: through the real `free_session`, with the
-    share root as a person's `wlpp reclaim` gives it, an archived, timed,
+    share root as a person's `wlxpp reclaim` gives it, an archived, timed,
     unforced session published 8 days ago is freed, its directory gone and
     its row the daemon's."""
-    from wl_preproc.archive.auto_reclaim import auto_reclaim
-    from wl_preproc.schema import archive
+    from wl_xpreproc.archive.auto_reclaim import auto_reclaim
+    from wl_xpreproc.schema import archive
 
     session_dir, key = landed("arend1")
     nas_root = _archive(session_dir, prefix)
@@ -1250,7 +1250,7 @@ def test_the_daemon_frees_an_eligible_session_end_to_end(landed, prefix):
 def test_a_session_rehydrated_waits_its_grace_again(landed, prefix):
     """The final review's I2: a session a person restored is not freed again
     until a grace has passed since its rehydration."""
-    from wl_preproc.archive.auto_reclaim import eligible
+    from wl_xpreproc.archive.auto_reclaim import eligible
 
     import datetime
 

@@ -7,8 +7,8 @@ import pytest
 
 from tests.scaling import _oracles
 from tests.scaling._bounds import TIME_RATIO_BOUND, time_ratio
-from wl_preproc.eye.detect.labels import Label, Run
-from wl_preproc.schema.detect import _overlapping
+from wl_xpreproc.eye.detect.labels import Label, Run
+from wl_xpreproc.schema.detect import _overlapping
 
 
 def _label_for(start, stop):

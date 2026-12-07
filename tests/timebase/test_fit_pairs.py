@@ -8,7 +8,7 @@ to agree to the bit, not to a tolerance.
 import pytest
 from wl_sync.barcode import Barcode
 
-from wl_preproc.timebase.fit import (
+from wl_xpreproc.timebase.fit import (
     _matched_pairs,
     fit_offset,
     fit_offset_to_pairs,

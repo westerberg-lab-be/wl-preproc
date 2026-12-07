@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from wl_preproc.ingest.watcher import scan_once
-from wl_preproc.synth.recipe import CI_RECIPE
-from wl_preproc.synth.session import generate_session
+from wl_xpreproc.ingest.watcher import scan_once
+from wl_xpreproc.synth.recipe import CI_RECIPE
+from wl_xpreproc.synth.session import generate_session
 
 
 @pytest.fixture
@@ -40,9 +40,9 @@ def landed(tmp_path, dj_conn, prefix):
         session_dir = root / recipe.session_id
         scan_once(root, prefix=prefix)
 
-        from wl_preproc.contracts.manifest import SessionManifest
-        from wl_preproc.contracts.paths import MANIFEST_FILENAME
-        from wl_preproc.ingest.landing import manifest_session_key
+        from wl_xpreproc.contracts.manifest import SessionManifest
+        from wl_xpreproc.contracts.paths import MANIFEST_FILENAME
+        from wl_xpreproc.ingest.landing import manifest_session_key
 
         manifest = SessionManifest.from_yaml(
             (session_dir / MANIFEST_FILENAME).read_text(encoding="utf-8")

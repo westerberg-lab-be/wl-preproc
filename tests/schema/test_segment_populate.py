@@ -50,7 +50,7 @@ def daemon_module(dj_conn, prefix):
     `test_detect_populate.py`'s own `daemon_module` there is no detection
     paramset to register here.
     """
-    from wl_preproc import daemon
+    from wl_xpreproc import daemon
 
     daemon.activate_all(prefix=prefix)
     return daemon
@@ -78,7 +78,7 @@ def test_a_segment_records_the_gaps_its_recording_had(dj_conn, prefix, gapped_se
     its alignment rests on a trace with holes. A consumer must be able to
     separate those sessions from clean ones -- spec section 5, and the same
     'derived, not asserted' rule Phase 1c-5's TimingProvenance follows."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     core.Segment.populate(gapped_session, suppress_errors=False)
     row = (core.Segment & gapped_session).fetch1()
@@ -119,7 +119,7 @@ def test_a_segment_records_a_barcode_cost_it_paid(
     test above gives about `>= 0` -- an exact value also fails on a
     transposition, and this row's three values are 3, 9 and 3.
     """
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     core.Segment.populate(partially_gapped_session, suppress_errors=False)
     row = (core.Segment & partially_gapped_session).fetch1()
@@ -133,7 +133,7 @@ def test_a_segment_records_a_barcode_cost_it_paid(
 def test_a_clean_segment_records_zero_for_all_three(dj_conn, prefix, stepped_session):
     """The columns must be zero rather than null on every recording that works
     today, so a query for 'sessions with gaps' cannot accidentally match one."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     core.Segment.populate(stepped_session, suppress_errors=False)
     # `to_dicts()`, not `fetch(as_dict=True)`: the latter raises a real
@@ -157,8 +157,8 @@ def test_a_file_whose_every_word_a_gap_destroyed_names_the_gaps_as_the_reason(
     left and wrong about the cause. See the design spec's section 4, where
     the same wrong mechanism is corrected in the table this test came from.
     """
-    from wl_preproc.schema import core
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.timebase import segments
 
     core.Segment.populate(heavily_gapped_session, suppress_errors=False)
     reason = (core.RejectedSegment & heavily_gapped_session).fetch1("reason")

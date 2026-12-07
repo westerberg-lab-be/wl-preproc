@@ -1,6 +1,6 @@
 """Today's implementations, copied verbatim before each scaling fix (spec section 3), as test-only oracles.
 
-Never imported by `wl_preproc`. Each new implementation must equal the copy here.
+Never imported by `wl_xpreproc`. Each new implementation must equal the copy here.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ def read_columns(path: Path, columns: list[str]) -> dict[str, np.ndarray]:
 
 # -- contracts/sidecar.py::BehaviorCameraSidecar.from_yaml, at 7358a93 ------------------------------------------
 def sidecar_from_yaml(text: str):
-    from wl_preproc.contracts.sidecar import BehaviorCameraSidecar
+    from wl_xpreproc.contracts.sidecar import BehaviorCameraSidecar
 
     return BehaviorCameraSidecar.model_validate(yaml.safe_load(text))
 
@@ -44,8 +44,8 @@ def edges_from_bit(words, bit, fs_hz):
 
 
 def extract_rhs(session_dir: Path):
-    from wl_preproc.timebase._rhs_header import INFO_FILENAME, find_recording_dir, read_sample_rate_hz
-    from wl_preproc.timebase.extract import RHS_BARCODE_DIGITAL_BIT, RHS_DIGITAL_IN_FILENAME, BitStream
+    from wl_xpreproc.timebase._rhs_header import INFO_FILENAME, find_recording_dir, read_sample_rate_hz
+    from wl_xpreproc.timebase.extract import RHS_BARCODE_DIGITAL_BIT, RHS_DIGITAL_IN_FILENAME, BitStream
 
     recording_dir = find_recording_dir(session_dir)
     fs_hz = read_sample_rate_hz(recording_dir / INFO_FILENAME)
@@ -56,8 +56,8 @@ def extract_rhs(session_dir: Path):
 
 
 def extract_spikeglx(nidq_bin: Path):
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
-    from wl_preproc.timebase.extract import NIDQ_BARCODE_XD_LINE, BitStream
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase.extract import NIDQ_BARCODE_XD_LINE, BitStream
 
     meta = read_nidq_meta(nidq_bin.with_suffix(".meta"))
     interleaved = np.fromfile(nidq_bin, dtype=np.int16)
@@ -69,8 +69,8 @@ def extract_spikeglx(nidq_bin: Path):
 
 # -- events/extract.py::extract_nidq_words, extract_rhs_witness, at 7358a93 ---------------------------------------
 def extract_nidq_words(nidq_bin: Path):
-    from wl_preproc.events.extract import _NIDQ_STROBE_BIT, WordStream
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.events.extract import _NIDQ_STROBE_BIT, WordStream
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
 
     meta = read_nidq_meta(nidq_bin.with_suffix(".meta"))
     raw = np.fromfile(nidq_bin, dtype=np.int16)
@@ -84,9 +84,9 @@ def extract_nidq_words(nidq_bin: Path):
 
 
 def extract_rhs_witness(session_dir: Path):
-    from wl_preproc.events.extract import RHS_STROBE_DIGITAL_BIT, StrobeWitness
-    from wl_preproc.timebase._rhs_header import INFO_FILENAME, find_recording_dir, read_sample_rate_hz
-    from wl_preproc.timebase.extract import RHS_DIGITAL_IN_FILENAME
+    from wl_xpreproc.events.extract import RHS_STROBE_DIGITAL_BIT, StrobeWitness
+    from wl_xpreproc.timebase._rhs_header import INFO_FILENAME, find_recording_dir, read_sample_rate_hz
+    from wl_xpreproc.timebase.extract import RHS_DIGITAL_IN_FILENAME
 
     recording_dir = find_recording_dir(session_dir)
     fs_hz = read_sample_rate_hz(recording_dir / INFO_FILENAME)
@@ -98,7 +98,7 @@ def extract_rhs_witness(session_dir: Path):
 
 # -- schema/detect.py::_overlapping, at 7358a93 ------------------------------------------------------------------
 def overlapping(left, right, min_duration_samples, label_for):
-    from wl_preproc.eye.detect.labels import Run
+    from wl_xpreproc.eye.detect.labels import Run
 
     floor = max(int(min_duration_samples), 1)
     intersections = []
@@ -132,8 +132,8 @@ def code_agreement(reference, other) -> float:
 
 # -- eye/detect/consensus.py::comparison_mask, _event_starts, at 7358a93 -----------------------------------------
 def comparison_mask(a_labels, b_labels, a_vocabulary, b_vocabulary, pso_as):
-    from wl_preproc.eye.detect.consensus import comparable
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.consensus import comparable
+    from wl_xpreproc.eye.detect.labels import Label
 
     keep = np.ones(len(a_labels), dtype=bool)
     for index, (left, right) in enumerate(zip(a_labels, b_labels, strict=True)):
@@ -144,8 +144,8 @@ def comparison_mask(a_labels, b_labels, a_vocabulary, b_vocabulary, pso_as):
 
 
 def event_starts(labels, mask):
-    from wl_preproc.eye.detect.consensus import _EVENT_LABELS
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.consensus import _EVENT_LABELS
+    from wl_xpreproc.eye.detect.labels import Label
 
     starts: list[int] = []
     previous_was_event = False
@@ -176,8 +176,8 @@ def contains_instant(intervals, times):
 
 # -- eye/detect/uneye.py::detect_uneye, at 7358a93 ---------------------------------------------------------------
 def detect_uneye(gaze_deg, velocity_deg_s, available, fs_hz, params):
-    from wl_preproc.eye.detect.labels import Label, Run, may_label, true_runs
-    from wl_preproc.eye.detect.uneye import MIN_PIECE_SAMPLES, _network
+    from wl_xpreproc.eye.detect.labels import Label, Run, may_label, true_runs
+    from wl_xpreproc.eye.detect.uneye import MIN_PIECE_SAMPLES, _network
 
     usable = may_label(available)
     usable &= np.isfinite(np.asarray(gaze_deg, dtype=float)).all(axis=1)

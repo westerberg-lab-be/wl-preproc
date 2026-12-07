@@ -13,8 +13,8 @@ import pytest
 
 
 def _session(tmp_path, recipe_name: str = "ci", **update):
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = RECIPES[recipe_name].model_copy(update=update) if update else RECIPES[recipe_name]
     generate_session(tmp_path, recipe)
@@ -22,7 +22,7 @@ def _session(tmp_path, recipe_name: str = "ci", **update):
 
 
 def _generated(tmp_path, recipe):
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.synth.session import generate_session
 
     truth = generate_session(tmp_path, recipe)
     return tmp_path / recipe.session_id, truth
@@ -32,7 +32,7 @@ def _cut_the_sync_box_log(session_dir, at_s: float) -> None:
     """The box's log as one that stopped at session time `at_s`: every record
     ticked after it gone, its trailer too, as a Pi that lost power leaves it.
     The synthetic box ticks session t = 0 at 1 s (`synth/syncbox.py`)."""
-    from wl_preproc.timebase.extract import find_recordings
+    from wl_xpreproc.timebase.extract import find_recordings
 
     (log,) = find_recordings("syncbox", session_dir / "syncbox")
     header, *records = log.read_text().splitlines()
@@ -44,9 +44,9 @@ def _cut_the_sync_box_log(session_dir, at_s: float) -> None:
 def _cut_the_ni(session_dir, at_s: float) -> None:
     """The NI's file as one that stopped at session time `at_s`, cut at a
     whole sample, its `.meta` untouched."""
-    from wl_preproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase.clock import nidq_files
 
     (path,) = nidq_files(session_dir)
     n_channels = read_nidq_meta(path.with_suffix(".meta")).n_channels
@@ -56,7 +56,7 @@ def _cut_the_ni(session_dir, at_s: float) -> None:
 
 
 def test_a_full_sync_box_keeps_time(tmp_path):
-    from wl_preproc.timebase.clock import Choice, choose
+    from wl_xpreproc.timebase.clock import Choice, choose
 
     assert choose(_session(tmp_path, runs=True), "pico") == Choice(
         source="syncbox", reason="the sync box's codes hold every run the rig recorded")
@@ -67,7 +67,7 @@ def test_a_sync_box_that_stops_inside_a_run_hands_the_session_to_the_ni(tmp_path
     9 s to 15 s), with no later segment, ends before the session's last run
     does (amendment 42), and the NI's codes hold every run, so the NI keeps
     time and its reason names what of that run is missing."""
-    from wl_preproc.timebase.clock import choose
+    from wl_xpreproc.timebase.clock import choose
 
     session_dir = _session(tmp_path, runs=True)
     _cut_the_sync_box_log(session_dir, 12.0)
@@ -83,8 +83,8 @@ def test_a_sync_box_with_a_gap_before_the_last_run_stays_the_clock(tmp_path):
     the session's last run does, with no later segment. A gap within the
     session (the box recording elsewhere from 5.5 s to 8.5 s, inside run 1)
     keeps the box, and its reason names the first thing its codes lack."""
-    from wl_preproc.synth.recipe import SyncBoxRollSpec
-    from wl_preproc.timebase.clock import Choice, choose
+    from wl_xpreproc.synth.recipe import SyncBoxRollSpec
+    from wl_xpreproc.timebase.clock import Choice, choose
 
     session_dir = _session(tmp_path, runs=True, syncbox_roll=SyncBoxRollSpec(at_s=5.5, gap_s=3.0))
     assert choose(session_dir, "pico") == Choice(
@@ -98,9 +98,9 @@ def test_a_sync_box_with_a_gap_inside_the_last_run_stays_the_clock(tmp_path):
     resumes before its last trial reaches the run's end, so the box stays
     the clock. Its reason names the trial lost inside that run, not "a run
     before it" (the final review's M3)."""
-    from wl_preproc.synth.recipe import SyntheticTask
-    from wl_preproc.synth.recipe import BlockSpec, SyncBoxRollSpec
-    from wl_preproc.timebase.clock import Choice, choose
+    from wl_xpreproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.synth.recipe import BlockSpec, SyncBoxRollSpec
+    from wl_xpreproc.timebase.clock import Choice, choose
 
     session_dir = _session(tmp_path, runs=True, syncbox_roll=SyncBoxRollSpec(at_s=8.5, gap_s=1.5), blocks=(
         BlockSpec(task_type=SyntheticTask.RESTING_DARK, n_trials=1, trial_duration_s=6.0),
@@ -115,9 +115,9 @@ def test_with_no_rig_record_a_sync_box_reaching_session_end_says_so(tmp_path):
     SESSION_START keeps the box, and its reason names neither the rig's
     last run nor a run (the final review's M3, Task 3's two deferred
     minors)."""
-    from wl_preproc.events.rigruns import read_rig_runs
-    from wl_preproc.timebase.clock import Choice, choose
-    from wl_preproc.timebase.extract import find_recordings
+    from wl_xpreproc.events.rigruns import read_rig_runs
+    from wl_xpreproc.timebase.clock import Choice, choose
+    from wl_xpreproc.timebase.extract import find_recordings
 
     session_dir = _session(tmp_path)
     rig_runs = read_rig_runs(session_dir, "pico")
@@ -135,7 +135,7 @@ def test_with_no_rig_record_a_sync_box_reaching_session_end_says_so(tmp_path):
 def test_a_reaching_reason_is_clipped_to_its_column():
     """The reaching reason carries `unheld`'s sentence, so it is clipped as
     every reason is."""
-    from wl_preproc.timebase import clock
+    from wl_xpreproc.timebase import clock
 
     assert len(clock.reaching_reason("x" * 300, has_rig_record=True)) == 255
     assert clock.reaching_reason("x" * 300, has_rig_record=True).endswith("…")
@@ -151,8 +151,8 @@ def test_a_corrupt_word_in_the_last_trial_keeps_the_sync_box(tmp_path):
     training session with only the box is still timed, as on main."""
     import shutil
 
-    from wl_preproc.timebase.clock import choose
-    from wl_preproc.timebase.extract import find_recordings
+    from wl_xpreproc.timebase.clock import choose
+    from wl_xpreproc.timebase.extract import find_recordings
 
     session_dir = _session(tmp_path, runs=True)
     (log,) = find_recordings("syncbox", session_dir / "syncbox")
@@ -173,8 +173,8 @@ def test_a_sync_box_that_restarted_stays_the_clock(tmp_path):
     choice reads part 1's view, which places nothing (design spec
     `2026-12-01-syncbox-bridges-design.md` section 5.5): how each later clock
     was placed is recorded at timing, in `timebase.SyncBoxSegment`."""
-    from wl_preproc.synth.recipe import SyncBoxRestartSpec
-    from wl_preproc.timebase.clock import Choice, choose
+    from wl_xpreproc.synth.recipe import SyncBoxRestartSpec
+    from wl_xpreproc.timebase.clock import Choice, choose
 
     session_dir = _session(tmp_path, syncbox_restart=SyncBoxRestartSpec(at_s=7.5, gap_s=1.2))
     assert choose(session_dir, "pico") == Choice(
@@ -184,7 +184,7 @@ def test_a_sync_box_that_restarted_stays_the_clock(tmp_path):
 
 
 def test_no_sync_box_log_and_an_ni_is_the_ni(tmp_path):
-    from wl_preproc.timebase.clock import Choice, choose
+    from wl_xpreproc.timebase.clock import Choice, choose
 
     assert choose(_session(tmp_path, "ni-clock"), "pico") == Choice(
         source="nidq", reason="the NI's codes hold every run the rig recorded; the sync box recorded no log")
@@ -193,7 +193,7 @@ def test_no_sync_box_log_and_an_ni_is_the_ni(tmp_path):
 def test_a_sync_box_landed_without_hands_the_session_to_the_ni(tmp_path):
     """Decision 8 and amendment 47: whatever its partial log holds, a sync box
     a person landed without is never the clock."""
-    from wl_preproc.timebase.clock import Choice, choose
+    from wl_xpreproc.timebase.clock import Choice, choose
 
     assert choose(_session(tmp_path, runs=True), "pico", {"syncbox": "J. W."}) == Choice(
         source="nidq",
@@ -201,7 +201,7 @@ def test_a_sync_box_landed_without_hands_the_session_to_the_ni(tmp_path):
 
 
 def test_a_landed_without_spikeglx_is_not_the_clock(tmp_path):
-    from wl_preproc.timebase.clock import NoClock, choose
+    from wl_xpreproc.timebase.clock import NoClock, choose
 
     with pytest.raises(NoClock, match=r"the sync box recorded no log, and SpikeGLX was landed without by J\. W\.; "
                                       r"and lab time needs the rig's xcon/words\.jsonl"):
@@ -209,7 +209,7 @@ def test_a_landed_without_spikeglx_is_not_the_clock(tmp_path):
 
 
 def test_neither_clock_holds_the_runs_is_no_clock(tmp_path):
-    from wl_preproc.timebase.clock import NoClock, choose
+    from wl_xpreproc.timebase.clock import NoClock, choose
 
     session_dir = _session(tmp_path, runs=True)
     _cut_the_sync_box_log(session_dir, 12.0)
@@ -225,7 +225,7 @@ def test_neither_clock_holds_the_runs_is_no_clock(tmp_path):
 def test_no_sync_box_log_and_no_ni_is_no_clock(tmp_path):
     import shutil
 
-    from wl_preproc.timebase.clock import NoClock, choose
+    from wl_xpreproc.timebase.clock import NoClock, choose
 
     session_dir = _session(tmp_path)
     shutil.rmtree(session_dir / "syncbox")
@@ -238,7 +238,7 @@ def test_no_sync_box_log_and_no_ni_is_no_clock(tmp_path):
 def test_a_reason_is_clipped_to_its_column(tmp_path):
     """`timebase.SessionClock.reason` is varchar(255): a long name would fail
     the insert on every pass."""
-    from wl_preproc.timebase.clock import choose
+    from wl_xpreproc.timebase.clock import choose
 
     reason = choose(_session(tmp_path), "pico", {"syncbox": "J" * 300}).reason
     assert len(reason) == 255 and reason.endswith("…")
@@ -248,7 +248,7 @@ def test_a_reason_is_clipped_to_its_column(tmp_path):
 def test_the_ni_files_are_in_spikeglxs_gate_and_trigger_order(tmp_path):
     """By gate, then trigger, as integers: text order puts g10 before g2. A
     name without them, as the synthetic NI's first file, comes first."""
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.timebase.clock import nidq_files
 
     folder = tmp_path / "s" / "spikeglx"
     folder.mkdir(parents=True)
@@ -264,10 +264,10 @@ def test_the_ni_clock_gives_the_ni_codes(tmp_path):
     """Section 4.5 under the NI (amendment 50): t = 0 is the NI's first
     sample, so each code sits at its emission plus SpikeGLX's pre-roll, timed
     at its strobe's rising edge (`events/extract.py::extract_nidq_words`)."""
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.synth.timeline import apply_drift
-    from wl_preproc.timebase.clock import Clock
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.timeline import apply_drift
+    from wl_xpreproc.timebase.clock import Clock
 
     recipe = RECIPES["ni-clock"]
     session_dir, truth = _generated(tmp_path, recipe)
@@ -280,15 +280,15 @@ def test_the_ni_clock_gives_the_ni_codes(tmp_path):
 
 
 def test_the_ni_clock_without_an_ni_recording_has_no_reference(tmp_path):
-    from wl_preproc.timebase.clock import Clock, NoClock
+    from wl_xpreproc.timebase.clock import Clock, NoClock
 
     with pytest.raises(NoClock, match="has no NI recording"):
         Clock(source="nidq", session_dir=tmp_path).barcode_reference()
 
 
 def test_the_sync_box_clock_answers_with_its_own_barcodes(tmp_path):
-    from wl_preproc.timebase.clock import Clock
-    from wl_preproc.timebase.segments import session_reference
+    from wl_xpreproc.timebase.clock import Clock
+    from wl_xpreproc.timebase.segments import session_reference
 
     session_dir = _session(tmp_path)
     assert Clock(source="syncbox", session_dir=session_dir).barcode_reference() == session_reference(session_dir)
@@ -298,10 +298,10 @@ def test_the_sync_box_clocks_codes_are_its_log_in_session_time(tmp_path):
     """Every code the sync box logged, in emission order, at session times
     starting at its first barcode: the canonical stream the events stage
     decodes."""
-    from wl_preproc.contracts.events import Marker, decode_stream
-    from wl_preproc.events.extract import extract_syncbox_words
-    from wl_preproc.timebase.clock import Clock
-    from wl_preproc.timebase.extract import find_recordings
+    from wl_xpreproc.contracts.events import Marker, decode_stream
+    from wl_xpreproc.events.extract import extract_syncbox_words
+    from wl_xpreproc.timebase.clock import Clock
+    from wl_xpreproc.timebase.extract import find_recordings
 
     session_dir = _session(tmp_path)
     codes = Clock(source="syncbox", session_dir=session_dir).codes()
@@ -317,8 +317,8 @@ def test_decoded_is_the_codes_decoded_for_a_session_with_one_clock(tmp_path, sou
     """`Clock.decoded` is the stream the events stage and the eye's read: a
     session whose box ran on one clock is decoded as one stream, as its codes
     were before the bridges, and under the NI its first file's codes are."""
-    from wl_preproc.contracts.events import decode_stream
-    from wl_preproc.timebase.clock import Clock
+    from wl_xpreproc.contracts.events import decode_stream
+    from wl_xpreproc.timebase.clock import Clock
 
     clock = Clock(source=source, session_dir=_session(tmp_path, recipe_name))
     decoded = clock.decoded()
@@ -328,8 +328,8 @@ def test_decoded_is_the_codes_decoded_for_a_session_with_one_clock(tmp_path, sou
 def test_the_sync_box_clock_places_t0_by_its_first_barcode(tmp_path):
     """The NWB file's wall-clock time of t = 0 (the NWB builder spec section
     4.2), as `nwb/gather.py` took it before."""
-    from wl_preproc.timebase.clock import BARCODE_EPOCH, Clock
-    from wl_preproc.timebase.segments import session_reference
+    from wl_xpreproc.timebase.clock import BARCODE_EPOCH, Clock
+    from wl_xpreproc.timebase.segments import session_reference
 
     session_dir = _session(tmp_path)
     reference = session_reference(session_dir)
@@ -347,9 +347,9 @@ def test_the_sync_box_ignores_the_rig_clock_and_the_ni_file(tmp_path, monkeypatc
     synthetic session's NI file was created 0.7 s before t = 0, and its
     barcodes are counters that disagree with any wall clock, so `started_at`
     places t = 0 even with both of those agreeing."""
-    from wl_preproc.synth.recipe import SYNTH_EPOCH
-    from wl_preproc.timebase import clock
-    from wl_preproc.timebase.segments import session_reference
+    from wl_xpreproc.synth.recipe import SYNTH_EPOCH
+    from wl_xpreproc.timebase import clock
+    from wl_xpreproc.timebase.segments import session_reference
 
     monkeypatch.setattr(clock, "NIDQ_TIMEZONE", None)
     clock.set_nidq_timezone("America/New_York")
@@ -368,14 +368,14 @@ def ni_session(tmp_path_factory):
     """An NI-only session's SpikeGLX folder, as the synthetic NI writes it:
     its `fileCreateTime` is 2027-03-14T04:59:59, New York's time 0.7 s before
     `SYNTH_EPOCH` (`tests/synth/test_spikeglx.py::test_the_ni_meta_names_its_creation_time`)."""
-    from wl_preproc.synth.recipe import NI_CLOCK_RECIPE
+    from wl_xpreproc.synth.recipe import NI_CLOCK_RECIPE
 
     return _ni_folder(tmp_path_factory.mktemp("ni"), NI_CLOCK_RECIPE)
 
 
 def _ni_folder(root, recipe):
-    from wl_preproc.synth.spikeglx import write_spikeglx
-    from wl_preproc.synth.timeline import build_timeline
+    from wl_xpreproc.synth.spikeglx import write_spikeglx
+    from wl_xpreproc.synth.timeline import build_timeline
 
     session_dir = root / recipe.session_id
     (session_dir / "spikeglx").mkdir(parents=True)
@@ -392,7 +392,7 @@ _UTC = datetime.timezone.utc
 @pytest.fixture
 def zone(monkeypatch):
     """The NI's zone unset for the test, and unset again after it."""
-    from wl_preproc.timebase import clock
+    from wl_xpreproc.timebase import clock
 
     monkeypatch.setattr(clock, "NIDQ_TIMEZONE", None)
     return clock
@@ -401,8 +401,8 @@ def zone(monkeypatch):
 def test_the_ni_meta_gives_its_creation_time(ni_session, tmp_path):
     """SpikeGLX's `fileCreateTime`, naive, as the recording machine's local
     time; a `.meta` without one gives None."""
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase.clock import nidq_files
 
     meta_path = nidq_files(ni_session)[0].with_suffix(".meta")
     assert read_nidq_meta(meta_path).file_created == datetime.datetime(2027, 3, 14, 4, 59, 59)
@@ -433,7 +433,7 @@ def test_a_rig_clock_past_a_minute_falls_back_to_the_ni_file(ni_session, zone):
     the NI's first sample, which is t = 0 under the NI."""
     from zoneinfo import ZoneInfo
 
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.timebase.clock import nidq_files
 
     zone.set_nidq_timezone("America/New_York")
     fields = dict(line.split("=", 1) for line in nidq_files(ni_session)[0].with_suffix(".meta").read_text().splitlines())
@@ -481,7 +481,7 @@ def test_the_ni_file_is_read_in_the_labs_zone(tmp_path, zone):
     before Europe's summer time on 2027-03-28); in Berlin's zone it is
     08:59:59 UTC, and read as New York's it is five hours off and places
     nothing."""
-    from wl_preproc.synth.recipe import NI_CLOCK_RECIPE
+    from wl_xpreproc.synth.recipe import NI_CLOCK_RECIPE
 
     session_dir = _ni_folder(tmp_path, NI_CLOCK_RECIPE.model_copy(update={"nidq_timezone": "Europe/Berlin"}))
     zone.set_nidq_timezone("Europe/Berlin")
@@ -495,9 +495,9 @@ def test_the_ni_file_is_read_in_the_labs_zone(tmp_path, zone):
 @pytest.mark.parametrize("name", ["Mars/Base", "../etc/passwd", "", "/etc/localtime"])
 def test_an_unknown_zone_is_refused_at_the_daemon(name, zone, capsys):
     """An unknown or malformed zone is refused by name, one `ValueError`
-    whatever `zoneinfo` raised, and leaves the zone unset; `wlpp daemon`
+    whatever `zoneinfo` raised, and leaves the zone unset; `wlxpp daemon`
     refuses it before a pass."""
-    from wl_preproc.cli.main import main
+    from wl_xpreproc.cli.main import main
 
     with pytest.raises(ValueError, match=f"^{re.escape(repr(name))} is not a time zone"):
         zone.set_nidq_timezone(name)
@@ -513,7 +513,7 @@ def test_a_clock_is_one_of_the_sources_and_lab_time_without_its_log_says_so(tmp_
     """`SOURCES` is what `timebase.SessionClock` declares. Lab time is built
     (part 4a): a lab clock whose session has no timed event log says so when
     asked, rather than answering as another clock."""
-    from wl_preproc.timebase.clock import Clock, NoClock
+    from wl_xpreproc.timebase.clock import Clock, NoClock
 
     with pytest.raises(NoClock, match="lab time's clock has no timed event log"):
         Clock(source="lab", session_dir=tmp_path).codes()
@@ -526,8 +526,8 @@ def test_a_sync_box_log_with_no_barcode_places_no_session_time_and_the_ni_keeps_
     codes hold no run, and the NI's do (amendment 41). The barcodes are its
     `B` records (design spec `2026-10-22-syncbox-records-and-segments-design.md`
     section 3); asked directly, the sync box still cannot time the session."""
-    from wl_preproc.timebase.clock import Clock, choose
-    from wl_preproc.timebase.extract import find_recordings
+    from wl_xpreproc.timebase.clock import Clock, choose
+    from wl_xpreproc.timebase.extract import find_recordings
 
     session_dir = _session(tmp_path)
     (log,) = find_recordings("syncbox", session_dir / "syncbox")
@@ -586,13 +586,13 @@ def test_the_guard_reads_code_not_text():
     """What the guard below counts: an aliased import, an attribute, the
     sync box's edges decoded; never a docstring or a comment."""
     assert _reaching('"""syncbox_codes(d) is reached through the clock."""\n# session_reference(d)\n') == []
-    assert _reaching("from wl_preproc.timebase.clock import syncbox_codes as codes\n") == [1]
-    assert _reaching("import wl_preproc.timebase.clock as c\nc.syncbox_codes(d)\n") == [2]
-    assert _reaching("from wl_preproc.events.extract import extract_syncbox_words as words\nwords(p)\n") == [1]
+    assert _reaching("from wl_xpreproc.timebase.clock import syncbox_codes as codes\n") == [1]
+    assert _reaching("import wl_xpreproc.timebase.clock as c\nc.syncbox_codes(d)\n") == [2]
+    assert _reaching("from wl_xpreproc.events.extract import extract_syncbox_words as words\nwords(p)\n") == [1]
     decoding = "from wl_sync.barcode import decode_edges\n"
-    assert _reaching(decoding + "from wl_preproc.timebase.extract import extract_syncbox as edges\n") == [2]
+    assert _reaching(decoding + "from wl_xpreproc.timebase.extract import extract_syncbox as edges\n") == [2]
     assert _reaching(decoding + "stream = EXTRACTORS['syncbox'](p)\n") == [2]
-    assert _reaching("from wl_preproc.timebase.extract import extract_syncbox\n") == []
+    assert _reaching("from wl_xpreproc.timebase.extract import extract_syncbox\n") == []
 
 
 def test_every_stage_reads_the_sessions_time_through_the_clock():
@@ -602,9 +602,9 @@ def test_every_stage_reads_the_sessions_time_through_the_clock():
     reference and decodes every system's edges)."""
     from pathlib import Path
 
-    import wl_preproc
+    import wl_xpreproc
 
-    package = Path(wl_preproc.__file__).parent
+    package = Path(wl_xpreproc.__file__).parent
     allowed = {package / "timebase" / "clock.py", package / "timebase" / "segments.py"}
     reaching = sorted(
         f"{path.relative_to(package)}:{number}"
@@ -621,8 +621,8 @@ def test_the_nis_covered_span_decodes_only_its_first_file(tmp_path, monkeypatch)
     NI file's barcode line is extracted through `extract.EXTRACTORS`, counted
     here by a wrapper that still extracts, and the cache keeps enough files
     for a backlog of sessions."""
-    from wl_preproc.synth.recipe import NI_CLOCK_RECIPE, RestartSpec
-    from wl_preproc.timebase import clock, extract
+    from wl_xpreproc.synth.recipe import NI_CLOCK_RECIPE, RestartSpec
+    from wl_xpreproc.timebase import clock, extract
 
     session_dir, _truth = _generated(tmp_path, NI_CLOCK_RECIPE.model_copy(
         update={"systems": ("syncbox", "spikeglx"), "spikeglx_restart": RestartSpec(at_s=11.0, gap_s=0.5)}))
@@ -648,7 +648,7 @@ def test_an_ambiguous_creation_time_takes_the_fold_nearer_the_manifest():
     `started_at` is the NI's, not always the first."""
     import zoneinfo
 
-    from wl_preproc.timebase.clock import ni_reference_from
+    from wl_xpreproc.timebase.clock import ni_reference_from
 
     zone = zoneinfo.ZoneInfo("America/New_York")
     created = datetime.datetime(2026, 11, 1, 1, 30, tzinfo=zone)  # fold 0: 05:30 UTC; fold 1: 06:30 UTC
@@ -668,7 +668,7 @@ def test_ni_files_of_one_gate_and_trigger_are_in_the_order_they_were_created(ni_
     """The older minors' b15: two runs whose files both end `_g0_t0` sort by
     name today, `a_` before `b_`, whatever order they were recorded in; their
     `fileCreateTime` orders them, the name only where neither says."""
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.timebase.clock import nidq_files
 
     template = nidq_files(ni_session)[0].with_suffix(".meta").read_text().splitlines()
     folder = tmp_path / "s" / "spikeglx"
@@ -687,8 +687,8 @@ def test_an_error_choosing_a_clock_is_a_recorded_refusal(monkeypatch, caplog):
     these inputs, and a WARNING with the traceback."""
     import logging
 
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase import clock
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase import clock
 
     def broken(*args, **kwargs):
         raise KeyError("niSampRate")
@@ -733,7 +733,7 @@ def _lab_files(session_dir, words=((0.0, 1), (0.5, 2)), *, synchronized=True, lo
 def _lab_session(tmp_path, **lab):
     import shutil
 
-    from wl_preproc.contracts.paths import SYSTEMS
+    from wl_xpreproc.contracts.paths import SYSTEMS
 
     # The rig's records alone: any other device's recording would hold the
     # session at D until part 4c (amendment 100), and its clock's reason say so.
@@ -745,7 +745,7 @@ def _lab_session(tmp_path, **lab):
 
 
 def test_no_sync_box_and_no_ni_with_the_rigs_log_is_lab_time(tmp_path):
-    from wl_preproc.timebase.clock import Choice, choose
+    from wl_xpreproc.timebase.clock import Choice, choose
 
     assert choose(_lab_session(tmp_path), "pico") == Choice(
         source="lab", reason="lab time: the sync box recorded no log, and there is no NI recording; the rig's timed "
@@ -753,7 +753,7 @@ def test_no_sync_box_and_no_ni_with_the_rigs_log_is_lab_time(tmp_path):
 
 
 def test_lab_time_needs_the_rigs_own_record(tmp_path):
-    from wl_preproc.timebase.clock import NoClock, choose
+    from wl_xpreproc.timebase.clock import NoClock, choose
 
     session_dir = _lab_session(tmp_path)
     (session_dir / "xcon" / "config.json").unlink()
@@ -762,7 +762,7 @@ def test_lab_time_needs_the_rigs_own_record(tmp_path):
 
 
 def test_a_sync_box_that_holds_every_run_stays_the_clock_beside_the_lab_files(tmp_path):
-    from wl_preproc.timebase.clock import choose
+    from wl_xpreproc.timebase.clock import choose
 
     session_dir = _session(tmp_path, runs=True)
     _lab_files(session_dir)
@@ -770,7 +770,7 @@ def test_a_sync_box_that_holds_every_run_stays_the_clock_beside_the_lab_files(tm
 
 
 def test_the_lab_clock_answers_from_the_rigs_log(tmp_path):
-    from wl_preproc.timebase.clock import Clock
+    from wl_xpreproc.timebase.clock import Clock
 
     clock = Clock(source="lab", session_dir=_lab_session(tmp_path, words=((0.0, 1), (0.5, 2), (2.0, 4))))
     assert [word for _, word in clock.codes()] == [1, 2, 4]
@@ -782,8 +782,8 @@ def test_the_lab_clock_answers_from_the_rigs_log(tmp_path):
 def test_the_lab_clocks_decoding_splits_at_a_loss(tmp_path):
     """A loss starts a new stretch, decoded on its own (wl-xcon's W4): an
     escape before it never takes the words after it."""
-    from wl_preproc.contracts.events import DecodeError, Escape
-    from wl_preproc.timebase.clock import Clock
+    from wl_xpreproc.contracts.events import DecodeError, Escape
+    from wl_xpreproc.timebase.clock import Clock
 
     words = ((0.0, int(Escape.TRIAL_NUMBER)), (0.1, 7), (1.0, 3))
     clock = Clock(source="lab", session_dir=_lab_session(tmp_path, words=words, lost_after=0))
@@ -794,7 +794,7 @@ def test_the_lab_clocks_decoding_splits_at_a_loss(tmp_path):
 
 @pytest.mark.parametrize(("synchronized", "source"), [(True, "lab_time"), (False, "rig_clock"), (None, "rig_clock")])
 def test_the_lab_clocks_t0_is_the_rigs_open(tmp_path, synchronized, source):
-    from wl_preproc.timebase.clock import Clock
+    from wl_xpreproc.timebase.clock import Clock
 
     clock = Clock(source="lab", session_dir=_lab_session(tmp_path, synchronized=synchronized))
     reference = clock.wall_reference(datetime.datetime(2027, 1, 1, tzinfo=datetime.UTC))
@@ -808,12 +808,12 @@ def test_lab_time_never_times_a_session_an_ni_recorded(tmp_path, unreadable):
     session (amendment 21); lab time never times neural data (amendment
     20). An NI that recorded but does not hold every run, or cannot be read,
     stays a refusal for a person, the rig's log present or not."""
-    from wl_preproc.timebase.clock import NoClock, choose
+    from wl_xpreproc.timebase.clock import NoClock, choose
 
     session_dir = _session(tmp_path, runs=True)
     _cut_the_sync_box_log(session_dir, 12.0)
     if unreadable:
-        from wl_preproc.timebase.clock import nidq_files
+        from wl_xpreproc.timebase.clock import nidq_files
 
         for path in nidq_files(session_dir):
             with path.open("ab") as handle:
@@ -831,7 +831,7 @@ def test_a_device_lab_time_cannot_place_is_named_first_in_the_reason(tmp_path):
     the session at D, and the clock's reason opens by saying so."""
     import shutil
 
-    from wl_preproc.timebase.clock import choose
+    from wl_xpreproc.timebase.clock import choose
 
     session_dir = _session(tmp_path, runs=True)
     shutil.rmtree(session_dir / "syncbox")

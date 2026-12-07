@@ -9,7 +9,7 @@ import re
 
 import pytest
 
-from wl_preproc.events.rigruns import BlockEnd, ConditionCount, RigRun, RigRuns, Shortfall
+from wl_xpreproc.events.rigruns import BlockEnd, ConditionCount, RigRun, RigRuns, Shortfall
 
 
 def _run(number=1, index=0, **fields):
@@ -30,7 +30,7 @@ def test_a_run_column_is_written_only_where_some_run_carries_its_field():
     stop kind and sentence (long in the listing, missing from the file), the
     rig's count of its trials, its task's content hash and its seed (the
     final review's I2), and nothing else."""
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1, 2)
     old = RigRuns(runs=(RigRun(1, "rf_map", "done", "completed", index=0, rig_trials=38, task_hash="sha256:5d1f",
@@ -49,7 +49,7 @@ def test_a_run_column_is_written_only_where_some_run_carries_its_field():
 def test_a_planned_runs_columns_and_its_blocks_ends():
     """Each block end joins the measured block whose number it names; a trial
     index becomes the trial's trial_id through the run's own lines."""
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1)
     rig = _run(plan="training", end_reason="plan_done", rig_trials=2, presentations=3, task_hash="sha256:ab",
@@ -71,7 +71,7 @@ def test_a_planned_runs_columns_and_its_blocks_ends():
 
 
 def test_what_each_run_owed_is_two_tables():
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1)
     rig = _run(shortfalls=(Shortfall("easy", "c1", 2, "cap", True, 0, None),),
@@ -88,7 +88,7 @@ def test_a_disagreement_with_the_stream_is_a_note_never_a_refusal():
     """A block end naming a block the stream never opened in its run; a
     measured block no end names; a presentation count that is not the run's
     lines; a trial index no line of the run names."""
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1)
     blocks.append({"block_number": 12, "run_number": 1})
@@ -108,7 +108,7 @@ def test_a_plain_runs_empty_generated_is_published_as_its_description_says():
     """A run whose block types make no factorial writes `generated: []`:
     published as '[]', apart from '' for a run whose row does not say (the
     final review's M1)."""
-    from wl_preproc.nwb.run_record import RUN_COLUMNS, run_record
+    from wl_xpreproc.nwb.run_record import RUN_COLUMNS, run_record
 
     runs, blocks = _file(1, 2)
     run_record(runs, blocks, RigRuns(runs=(_run(generated=[]),), problems=()), {})
@@ -120,7 +120,7 @@ def test_a_block_ended_twice_keeps_its_first_end_and_says_so():
     """Two entries of one run's `block_ends` naming one measured block: the
     first is kept, as everywhere a number repeats here, and a note says so
     (the rig record fields' final review, M6)."""
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1)
     rig = _run(block_ends=(BlockEnd("easy", "rule", None, 0, 11, 0, None),
@@ -134,7 +134,7 @@ def test_the_runs_table_says_the_block_each_run_started_at():
     """'' where a run's row names no block,
     written only where some run carries it (agreed with wl-xcon on
     2026-11-07)."""
-    from wl_preproc.nwb.run_record import RUN_COLUMNS, run_record
+    from wl_xpreproc.nwb.run_record import RUN_COLUMNS, run_record
 
     runs, blocks = _file(1, 2)
     run_record(runs, blocks, RigRuns(runs=(_run(start_block="Fade-in"),), problems=()), {})
@@ -145,7 +145,7 @@ def test_the_runs_table_says_the_block_each_run_started_at():
 def test_the_runs_table_says_where_each_stage_was_left_and_the_runs_color_sets():
     """As JSON text, '{}' for a run that started afresh and '' where a row
     does not say (XC-491, accepted 2026-11-14)."""
-    from wl_preproc.nwb.run_record import RUN_COLUMNS, run_record
+    from wl_xpreproc.nwb.run_record import RUN_COLUMNS, run_record
 
     runs, blocks = _file(1, 2, 3)
     rigs = (_run(1, 0, left={"Fade-in": 0.4}, color_sets={"isohue": {"name": "isohue"}}), _run(2, 1, left={}))
@@ -168,7 +168,7 @@ def test_the_runs_table_says_where_each_stage_was_left_and_the_runs_color_sets()
 def test_the_runs_table_has_the_marks():
     """A run wl.works marks bad is marked in the file, as its request stated
     it (design spec `2026-11-24-wl-works-requests-design.md` section 4.1)."""
-    from wl_preproc.nwb.run_record import RUN_COLUMNS
+    from wl_xpreproc.nwb.run_record import RUN_COLUMNS
 
     assert RUN_COLUMNS["marked_bad"][1] == ("Whether wl.works' record marks the run bad for behaviour, as the "
                                             "request stated it.")
@@ -176,7 +176,7 @@ def test_the_runs_table_has_the_marks():
 
 
 def test_the_marks_are_written_for_every_run_even_with_no_rig_record():
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs = [{"run_number": 1, "marked_bad": True, "bad_reason": "eye lost"}, {"run_number": 2}]
     run_record(runs, [], None, {})
@@ -190,9 +190,9 @@ _ENDED_WORDS = ("rule", "time", "fall_back", "next", "back", "run_time", "run", 
 
 
 def _ended_texts():
-    from wl_preproc.contracts.nwb_description import RunBlock
-    from wl_preproc.nwb.rig_record import TABLES
-    from wl_preproc.nwb.run_record import BLOCK_COLUMNS
+    from wl_xpreproc.contracts.nwb_description import RunBlock
+    from wl_xpreproc.nwb.rig_record import TABLES
+    from wl_xpreproc.nwb.run_record import BLOCK_COLUMNS
 
     return {"BlockEnd": BlockEnd.__doc__, "BLOCK_COLUMNS": BLOCK_COLUMNS["ended"],
             "unopened_blocks": dict(TABLES["unopened_blocks"][1])["ended"], "RunBlock": inspect.getsource(RunBlock)}
@@ -208,7 +208,7 @@ def test_every_list_of_a_blocks_end_names_shaping(where):
 
 
 def test_a_block_ended_by_the_switch_and_a_scaled_size_are_published_as_written():
-    from wl_preproc.nwb.run_record import BLOCK_COLUMNS, run_record
+    from wl_xpreproc.nwb.run_record import BLOCK_COLUMNS, run_record
 
     varied = {"search_size": [{"by": "scaled", "from": 9, "factor": 0.3}]}
     runs, blocks = _file(1)
@@ -222,7 +222,7 @@ def test_a_block_ended_by_the_switch_and_a_scaled_size_are_published_as_written(
 def test_the_runs_table_says_each_runs_special_trials():
     """As JSON text, '' for a run whose row says none (XC-543); absent where no
     run carries the key."""
-    from wl_preproc.nwb.run_record import RUN_COLUMNS, run_record
+    from wl_xpreproc.nwb.run_record import RUN_COLUMNS, run_record
 
     runs, blocks = _file(1, 2)
     specials = {"target_absent": {"share": "target_absent_percent", "structure": "target_absent"}}
@@ -240,7 +240,7 @@ def test_the_runs_table_says_each_runs_special_trials():
 def test_a_block_ended_three_times_is_said_once_with_its_count():
     """The older minors' a4: three ends of one block are one note that says
     three times, not two notes that each say twice."""
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1)
     rig = _run(block_ends=(BlockEnd("easy", "rule", None, 0, 11, 0, None),
@@ -271,7 +271,7 @@ def _new_form(number=1, index=0, **fields):
 
 
 def test_a_new_form_run_publishes_its_paradigm_and_config():
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1)
     run_record(runs, blocks, RigRuns(runs=(_new_form(),), problems=()), {})
@@ -287,7 +287,7 @@ def test_a_new_form_run_publishes_its_paradigm_and_config():
 
 
 def test_a_file_of_old_form_runs_gains_no_column():
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1)
     run_record(runs, blocks, RigRuns(runs=(_run(),), problems=()), {})
@@ -295,7 +295,7 @@ def test_a_file_of_old_form_runs_gains_no_column():
 
 
 def test_a_mixed_file_says_no_config_and_not_recorded_apart():
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1, 2)
     no_config = _new_form(config=None, config_settings=None, config_changed_at_start=None,
@@ -307,7 +307,7 @@ def test_a_mixed_file_says_no_config_and_not_recorded_apart():
 
 
 def test_the_descriptions_say_how_no_config_and_not_recorded_differ():
-    from wl_preproc.nwb.run_record import RUN_COLUMNS
+    from wl_xpreproc.nwb.run_record import RUN_COLUMNS
 
     config = RUN_COLUMNS["config"][1]
     assert "no config" in config and "not recorded" in config and "task_file" in config
@@ -319,7 +319,7 @@ def test_a_recorded_task_code_the_stream_contradicts_is_a_note_in_the_file():
     """The paradigms piece's final review, I2: the run record's problems do
     not reach the NWB file, so the cross-check is made where the file's own
     notes are (the design's section 2a item 5)."""
-    from wl_preproc.nwb.run_record import run_record
+    from wl_xpreproc.nwb.run_record import run_record
 
     runs, blocks = _file(1, 2)
     runs[0]["task_type"], runs[1]["task_type"] = 150, 151

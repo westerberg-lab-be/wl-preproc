@@ -24,10 +24,10 @@ def landed(dj_conn, prefix, tmp_path_factory):
     they were landed from."""
     from wl_sync.pins import GPIO_MAP
 
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import RECIPES, SyncBoxLossSpec, SyncBoxRestartSpec, SyncBoxRollSpec
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import RECIPES, SyncBoxLossSpec, SyncBoxRestartSpec, SyncBoxRollSpec
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _land
 
@@ -62,7 +62,7 @@ def landed(dj_conn, prefix, tmp_path_factory):
 def test_each_loss_is_stored_as_the_box_wrote_it_and_placed_in_session_time(landed):
     from wl_sync.pins import GPIO_MAP
 
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     keys, _, _ = landed
     (row,) = (timebase.SyncBoxSegment.Loss & keys["edge"]).to_dicts()
@@ -83,7 +83,7 @@ def test_each_loss_is_stored_as_the_box_wrote_it_and_placed_in_session_time(land
 
 
 def test_a_desync_or_a_gap_in_a_run_fails_the_timing_check_and_a_lost_edge_does_not(landed):
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     keys, report, _ = landed
     assert {name: (timebase.TimingProvenance & keys[name]).fetch1("tier")
@@ -93,9 +93,9 @@ def test_a_desync_or_a_gap_in_a_run_fails_the_timing_check_and_a_lost_edge_does_
 
 
 def test_each_segment_records_its_process_its_clocks_and_how_it_follows(landed):
-    from wl_preproc.schema import timebase
-    from wl_preproc.synth.recipe import RECIPES
-    from wl_preproc.synth.syncbox import process_uuid
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.synth.recipe import RECIPES
+    from wl_xpreproc.synth.syncbox import process_uuid
 
     keys, _, _ = landed
     rows = (timebase.SyncBoxSegment & keys["gap"]).to_dicts(order_by="segment_index")
@@ -111,7 +111,7 @@ def test_a_database_without_the_header_columns_records_nothing_and_names_the_sta
     no column to an existing table and reads a table's columns once per
     process, so the stage refuses before any job is reserved and says how to
     fix it."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     assert not timebase._lacks_header_columns()
     monkeypatch.setattr(timebase, "_lacks_header_columns", lambda: True)
@@ -124,7 +124,7 @@ def test_a_database_without_the_header_columns_records_nothing_and_names_the_sta
 def test_a_table_read_without_the_columns_is_refused(landed, monkeypatch):
     from types import SimpleNamespace
 
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     names = [name for name in timebase.SyncBoxSegment.heading.names if name != "follows"]
     monkeypatch.setattr(timebase.SyncBoxSegment, "_heading", SimpleNamespace(names=names))
@@ -136,7 +136,7 @@ def test_a_table_read_without_the_columns_is_refused(landed, monkeypatch):
 def test_a_faulted_runs_stop_reaches_the_timing_check_as_unknown(landed):
     """A run with no RUN_END stops, in `core.Run`, at its last event, which
     is not its end: the timing check is handed None for it."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     keys, _, _ = landed
     first, *rest = (core.Run & keys["gap"]).to_dicts(order_by="run_number")
@@ -152,7 +152,7 @@ def test_a_faulted_runs_stop_reaches_the_timing_check_as_unknown(landed):
 def test_a_segment_keeps_more_losses_than_a_smallint_counts(landed):
     """A chattering line writes a `coalesced` record for each pair of edges
     it garbles, so one segment can hold far more than 65,535."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     keys, _, _ = landed
     row = {**(timebase.SyncBoxSegment.Loss & keys["edge"]).to_dicts()[0], "loss_number": 70_000}
@@ -170,7 +170,7 @@ def test_the_statement_restores_the_columns_as_datajoint_declares_them(landed):
     wrote, and no row of the table itself is touched."""
     import datajoint as dj
 
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     table = timebase.SyncBoxSegment.full_table_name
     copy = table[:-1] + '_restore_check`'
@@ -196,7 +196,7 @@ def _report(landed, prefix):
     four are in its 24 h."""
     import datetime
 
-    from wl_preproc.cli.report import build_report
+    from wl_xpreproc.cli.report import build_report
 
     keys, _, root = landed
     at = max(key["session_datetime"] for key in keys.values()) + datetime.timedelta(hours=2)
@@ -247,7 +247,7 @@ def test_a_loss_or_a_split_clock_older_than_a_day_is_not_listed(landed, prefix):
     is a fact of its session, not a state that clears."""
     import datetime
 
-    from wl_preproc.cli.report import build_report
+    from wl_xpreproc.cli.report import build_report
 
     from tests.cli.test_report import _section
 
@@ -280,7 +280,7 @@ def test_the_report_on_a_table_read_without_the_columns_names_the_statement(land
     process: the report still lists the box's restarts, and in place of the
     split clocks it cannot read names the statement that alters the table
     (section 8)."""
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     from tests.cli.test_report import _line_for, _section
 

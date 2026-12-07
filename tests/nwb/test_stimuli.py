@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 
-from wl_preproc.events.rigtrials import Place, RigTrial, Stimulus
+from wl_xpreproc.events.rigtrials import Place, RigTrial, Stimulus
 
 
 def _stimulus(name="target", at=Place(20.0, 20.0, 27.23631347517073, 45.0), **fields):
@@ -21,7 +21,7 @@ def _rig(number, stimuli):
 def test_one_row_per_entry_and_one_per_array_object():
     """Frames as frames (-1 for none), positions as numbers (NaN for none),
     an array's objects in their own rows, a per-eye array's by eye."""
-    from wl_preproc.nwb.stimuli import stimulus_rows
+    from wl_xpreproc.nwb.stimuli import stimulus_rows
 
     fix = _stimulus("fix", at=Place(0.0, 0.0, 0.0, None), frame=1, off=61)
     array = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=1,
@@ -46,7 +46,7 @@ def test_a_position_whose_angles_are_not_its_x_and_ys_is_noted_never_corrected()
     """One formula, two implementations: the record's eccentricity and polar
     angle are checked against `eye/detect/geometry.py`, past 1e-9 degrees. A
     polar angle a hair under 360 agrees with 0."""
-    from wl_preproc.nwb.stimuli import stimulus_rows
+    from wl_xpreproc.nwb.stimuli import stimulus_rows
 
     right = _stimulus("right", at=Place(8.0, -1e-13, 8.0, 0.0))
     wrong_size = _stimulus("off", at=Place(20.0, 20.0, 28.28, 45.0))
@@ -65,7 +65,7 @@ def test_a_per_eye_arrays_objects_are_counted_and_each_eyes_place_checked():
     `stimulus_objects` lists them, and each eye's own position is checked
     against our geometry as a cyclopean one is (the rig record fields' final
     review, M4)."""
-    from wl_preproc.nwb.stimuli import stimulus_rows
+    from wl_xpreproc.nwb.stimuli import stimulus_rows
 
     dot = Place(2.0, 0.0, 2.0, 0.0)
     per_eye = _stimulus("dot", at=Place(), left={"x": 1.0}, right={"x": -1.0},
@@ -80,8 +80,8 @@ def test_a_per_eye_arrays_objects_are_counted_and_each_eyes_place_checked():
 def test_the_size_window_and_light_are_columns_where_some_entry_carries_them():
     """A session some entry carries the console's keys in gains the columns
     on every row; an array's own entry has none of its own."""
-    from wl_preproc.events.rigtrials import AsDrawn
-    from wl_preproc.nwb.stimuli import stimulus_rows
+    from wl_xpreproc.events.rigtrials import AsDrawn
+    from wl_xpreproc.nwb.stimuli import stimulus_rows
 
     fix = _stimulus("fix", as_drawn=AsDrawn(0.3, None, (0.3, 0.6)), carries=frozenset({"size_deg", "light_xy"}))
     array = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=0,
@@ -101,7 +101,7 @@ def test_the_size_window_and_light_are_columns_where_some_entry_carries_them():
 
 def test_a_file_no_entry_carries_them_in_has_todays_rows():
     """A record written before the console build: no row gains a key."""
-    from wl_preproc.nwb.stimuli import stimulus_rows
+    from wl_xpreproc.nwb.stimuli import stimulus_rows
 
     array = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), objects=(Place(8.0, 0.0, 8.0, 0.0),))
     per_eye = _stimulus("dot", eye_objects=(("left", (Place(2.0, 0.0, 2.0, 0.0),)),))
@@ -117,8 +117,8 @@ def test_a_file_no_entry_carries_them_in_has_todays_rows():
 def test_a_per_eye_arrays_objects_carry_their_sizes_in_their_rows():
     """Two objects in each eye, every value different: each row holds its own
     object's size, window and light, by (eye, object)."""
-    from wl_preproc.events.rigtrials import AsDrawn
-    from wl_preproc.nwb.stimuli import stimulus_rows
+    from wl_xpreproc.events.rigtrials import AsDrawn
+    from wl_xpreproc.nwb.stimuli import stimulus_rows
 
     left = (Place(2.0, 0.0, 2.0, 0.0), Place(3.0, 0.0, 3.0, 0.0))
     right = (Place(-2.0, 0.0, 2.0, 180.0), Place(-3.0, 0.0, 3.0, 180.0))
@@ -138,8 +138,8 @@ def test_found_by_odd_place_and_drawn_are_columns_only_when_carried():
     """XC-543: an array's found_by and odd_place, and each object's drawn,
     where some entry carries them; -1 and '' on a line from before. A target
     of an array found by none is -1, odd_place its declared place."""
-    from wl_preproc.events.rigtrials import AsDrawn
-    from wl_preproc.nwb.stimuli import stimulus_rows
+    from wl_xpreproc.events.rigtrials import AsDrawn
+    from wl_xpreproc.nwb.stimuli import stimulus_rows
 
     places = (Place(8.0, 0.0, 8.0, 0.0), Place(-8.0, 0.0, 8.0, 180.0))
     catch = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=None, objects=places, found_by="none",
@@ -153,7 +153,7 @@ def test_found_by_odd_place_and_drawn_are_columns_only_when_carried():
 
 
 def test_an_older_record_has_no_found_by_odd_place_or_object_drawn():
-    from wl_preproc.nwb.stimuli import stimulus_rows
+    from wl_xpreproc.nwb.stimuli import stimulus_rows
 
     array = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=0, objects=(Place(8.0, 0.0, 8.0, 0.0),))
     entries, objects, _ = stimulus_rows([{"trial_id": 1}], {1: _rig(1, (array,))})
@@ -166,8 +166,8 @@ def test_the_revisions_descriptions_say_what_wl_xcon_means():
     out by its look (wl-xcon `task.py`'s FOUND_BY), a task names its own
     special kinds, a frozen trial steps nothing, and an object's -1 also
     means a look with no value."""
-    from wl_preproc.nwb.rig_record import TABLES
-    from wl_preproc.nwb.trial_record import COLUMNS
+    from wl_xpreproc.nwb.rig_record import TABLES
+    from wl_xpreproc.nwb.trial_record import COLUMNS
 
     stimuli = dict(TABLES["stimuli"][1])
     assert "odd one out" in stimuli["found_by"] and "gaze" not in stimuli["found_by"]
@@ -182,8 +182,8 @@ def test_the_light_is_a_column_only_when_carried():
     """XC-562: each entry's and object's light as drawn, [X, Y, Z] in cd/m2,
     NaN where null; absent where nothing of the file carries it, a console
     record from before it keeping its columns."""
-    from wl_preproc.events.rigtrials import AsDrawn
-    from wl_preproc.nwb.stimuli import stimulus_rows
+    from wl_xpreproc.events.rigtrials import AsDrawn
+    from wl_xpreproc.nwb.stimuli import stimulus_rows
 
     places = (Place(8.0, 0.0, 8.0, 0.0), Place(-8.0, 0.0, 8.0, 180.0))
     lit = _stimulus("search", at=Place(0.0, 0.0, 0.0, None), target=0, objects=places,
@@ -203,9 +203,9 @@ def test_the_colour_texts_name_the_light_as_drawn():
     """XC-562: the light is published, so no text tells a reader to compute it
     from a color's xyz, true only at saturation 1; the ring wl-xcon does not
     record yet (its XC-565) is named."""
-    from wl_preproc.nwb.rig_record import TABLES
-    from wl_preproc.nwb.run_record import RUN_COLUMNS
-    from wl_preproc.nwb.trial_record import COLUMNS
+    from wl_xpreproc.nwb.rig_record import TABLES
+    from wl_xpreproc.nwb.run_record import RUN_COLUMNS
+    from wl_xpreproc.nwb.trial_record import COLUMNS
 
     texts = [text for _name, (_d, columns) in TABLES.items() for _c, text in columns]
     texts += list(COLUMNS.values()) + [text for _c, text in RUN_COLUMNS.values()]
@@ -228,9 +228,9 @@ def test_the_light_texts_say_what_wl_xcon_means():
     luminance a color set holds (wl-xcon's amendment for XC-562); the null
     cases are wl-xcon's; light_xy's unreadable-light case holds since XC-562;
     a file without the column keeps the rule to compute it."""
-    from wl_preproc.nwb.rig_record import TABLES
-    from wl_preproc.nwb.run_record import RUN_COLUMNS
-    from wl_preproc.nwb.trial_record import COLUMNS
+    from wl_xpreproc.nwb.rig_record import TABLES
+    from wl_xpreproc.nwb.run_record import RUN_COLUMNS
+    from wl_xpreproc.nwb.trial_record import COLUMNS
 
     for table in ("stimuli", "stimulus_objects"):
         texts = dict(TABLES[table][1])

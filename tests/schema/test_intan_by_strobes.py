@@ -29,11 +29,11 @@ def landed(dj_conn, prefix, tmp_path_factory):
     daemon pass: the NI with Intan, the same with Intan's strobes cleared, the
     same with two Intan recordings and the second's cleared, and the same
     beside a sync box. Deleted afterwards."""
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import NI_INTAN_RECIPE
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.timebase.extract import find_recordings
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import NI_INTAN_RECIPE
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.timebase.extract import find_recordings
 
     from tests.schema.test_eye_populate import _land
     from tests.timebase.intan_helpers import _clear_intan_strobes
@@ -75,7 +75,7 @@ def landed(dj_conn, prefix, tmp_path_factory):
 
 
 def test_intan_is_fitted_to_the_ni_by_its_strobes(landed):
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     row = (timebase.SystemTimebase & landed.key("ni_intan") & {"system": "rhs"}).fetch1()
     assert (row["fit_status"], row["time_source"]) == ("fitted", "strobes")
@@ -87,10 +87,10 @@ def test_intan_is_fitted_to_the_ni_by_its_strobes(landed):
 
 
 def test_intans_segment_maps_every_code_onto_the_nis_time(landed):
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.synth.rhs import RHS_PRE_ROLL_S
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.synth.rhs import RHS_PRE_ROLL_S
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.timebase import segments
 
     key = {**landed.key("ni_intan"), "system": "rhs"}
     seg = (core.Segment & key).fetch1()
@@ -106,8 +106,8 @@ def test_intans_segment_spans_its_samples_from_its_offset(landed):
     # The segment's extent in session time, and the native sample its offset is
     # anchored to: the first strobe edge matched to the NI's, here the first
     # code word's, since every word was matched.
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.synth.rhs import RHS_PRE_ROLL_S
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.synth.rhs import RHS_PRE_ROLL_S
 
     key = {**landed.key("ni_intan"), "system": "rhs"}
     seg = (core.Segment & key).fetch1()
@@ -122,14 +122,14 @@ def test_intans_segment_spans_its_samples_from_its_offset(landed):
 
 
 def test_an_ni_and_intan_session_is_tier_n(landed):
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     row = (timebase.TimingProvenance & landed.key("ni_intan")).fetch1()
     assert row["tier"] == "N" and row["n_systems_aligned"] == 2 and row["n_rejected_segments"] == 0
 
 
 def test_an_intan_with_no_strobe_is_left_out_and_named(landed):
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     key = landed.key("no_strobe")
     row = (timebase.SystemTimebase & key & {"system": "rhs"}).fetch1()
@@ -143,8 +143,8 @@ def test_an_intan_no_recording_anchored_is_not_searched_again(landed, monkeypatc
     # reason is already known; searching a 12 h recording again costs minutes on
     # every daemon pass. Its key stays outstanding (no Segment row), so the next
     # pass makes it again.
-    from wl_preproc.schema import core
-    from wl_preproc.timebase import intan
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.timebase import intan
 
     def searched(*_args, **_kwargs):
         raise AssertionError("place_intan was called though no Intan recording anchored")
@@ -160,7 +160,7 @@ def test_an_intan_no_recording_anchored_is_not_searched_again(landed, monkeypatc
 
 
 def test_of_two_intan_recordings_the_unanchored_one_is_named(landed):
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     key = {**landed.key("two"), "system": "rhs"}
     # `Segment.make` names a file relative to its system's directory.
@@ -169,7 +169,7 @@ def test_of_two_intan_recordings_the_unanchored_one_is_named(landed):
 
 
 def test_under_the_sync_box_intan_is_still_fitted_by_barcodes(landed):
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     row = (timebase.SystemTimebase & landed.key("synced") & {"system": "rhs"}).fetch1()
     assert (row["fit_status"], row["time_source"], row["n_strobes_matched"]) == ("fitted", "barcode", None)
@@ -184,10 +184,10 @@ def test_the_passes_report_no_error(landed):
 def ni_intan_nwb(landed, prefix, tmp_path_factory):
     """The NI-and-Intan session's canonical NWB file, built as
     `test_ni_clock.py`'s `ni_nwb` is. Returns the `NwbFile` row."""
-    from wl_preproc import daemon
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     from tests.positions import seed_montage
     from tests.schema.test_nwb_build import _montage, _request

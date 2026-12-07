@@ -3,7 +3,7 @@ import pytest
 
 @pytest.fixture(scope="module")
 def ps(dj_conn, prefix):
-    from wl_preproc.schema import paramset, pipeline
+    from wl_xpreproc.schema import paramset, pipeline
 
     pipeline.activate(prefix=prefix)
     paramset.activate(prefix=prefix)

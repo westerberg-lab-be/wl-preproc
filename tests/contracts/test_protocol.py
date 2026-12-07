@@ -3,7 +3,7 @@ import datetime
 import pytest
 from pydantic import ValidationError
 
-from wl_preproc.contracts.protocol import (
+from wl_xpreproc.contracts.protocol import (
     Action,
     HealthResponse,
     JobRequest,
@@ -111,7 +111,7 @@ def test_every_verdict_wl_works_accepts_validates_here(verdict):
 
 
 def test_job_request_carries_the_metadata_bundle():
-    """wl-preproc cannot fetch from wl.works, so metadata must arrive inbound."""
+    """wl-xpreproc cannot fetch from wl.works, so metadata must arrive inbound."""
     request = JobRequest(
         domain="neural",
         selection={"session_id": "2027-03-14_01", "montage_id": 1},
@@ -155,7 +155,7 @@ def test_job_request_rejects_unknown_key():
 # blocked.md` and both are the same fault in two places: a `list[dict[str,
 # Any]]` records nothing a second implementer can build against. Design spec
 # section 11.2 makes this payload a frozen interface precisely because wl.works'
-# 18b tests are contract tests against a FAKE wl-preproc, and a fake can only be
+# 18b tests are contract tests against a FAKE wl-xpreproc, and a fake can only be
 # built from what the contract writes down. An untyped list exports to
 # `{"type": "object", "additionalProperties": true}` -- which is to say, it
 # exports nothing. The montage boundaries were one of the two; they are retired
@@ -314,7 +314,7 @@ def test_a_run_entry_holds_a_measured_runs_number_times_and_wl_works_id(entry):
     run number core.Run can hold, finite times, and an id its column holds."""
     from pydantic import ValidationError
 
-    from wl_preproc.contracts.protocol import RunEntry
+    from wl_xpreproc.contracts.protocol import RunEntry
 
     RunEntry.model_validate({"run_number": 1, "start_s": 0.0, "end_s": 1.0, "works_run_id": "w"})
     with pytest.raises(ValidationError):
@@ -348,7 +348,7 @@ def _run_entry(**fields):
 
 @pytest.mark.parametrize("reason", [None, "", "   "])
 def test_a_marked_run_needs_a_reason(reason):
-    from wl_preproc.contracts.protocol import RunEntry
+    from wl_xpreproc.contracts.protocol import RunEntry
 
     with pytest.raises(ValidationError, match="run_number|run 7") as excinfo:
         RunEntry.model_validate(_run_entry(marked_bad=True, bad_reason=reason))
@@ -356,7 +356,7 @@ def test_a_marked_run_needs_a_reason(reason):
 
 
 def test_a_reason_needs_a_mark():
-    from wl_preproc.contracts.protocol import RunEntry
+    from wl_xpreproc.contracts.protocol import RunEntry
 
     with pytest.raises(ValidationError, match="run 7"):
         RunEntry.model_validate(_run_entry(bad_reason="x"))
@@ -365,7 +365,7 @@ def test_a_reason_needs_a_mark():
 
 
 def test_a_marked_run_with_a_reason_is_accepted():
-    from wl_preproc.contracts.protocol import RunEntry
+    from wl_xpreproc.contracts.protocol import RunEntry
 
     entry = RunEntry.model_validate(_run_entry(marked_bad=True, bad_reason="eye lost"))
     assert (entry.marked_bad, entry.bad_reason) == (True, "eye lost")
@@ -376,7 +376,7 @@ def test_a_marked_run_with_a_reason_is_accepted():
 
 
 def test_nickname_is_one_to_sixty_four_characters():
-    from wl_preproc.contracts.protocol import SubjectDetails
+    from wl_xpreproc.contracts.protocol import SubjectDetails
 
     for bad in ("", "n" * 65):
         with pytest.raises(ValidationError):
@@ -386,7 +386,7 @@ def test_nickname_is_one_to_sixty_four_characters():
 
 
 def test_a_nickname_of_only_white_space_is_refused():
-    from wl_preproc.contracts.protocol import SubjectDetails
+    from wl_xpreproc.contracts.protocol import SubjectDetails
 
     for blank in (" ", "    ", "\t\n"):
         with pytest.raises(ValidationError, match="nickname"):
@@ -413,7 +413,7 @@ def test_a_request_without_the_new_fields_reads_as_before():
 
 
 def test_listed_items_refuse_an_end_before_the_start():
-    from wl_preproc.contracts.protocol import ListedBlock, ListedRun, ListedSegment
+    from wl_xpreproc.contracts.protocol import ListedBlock, ListedRun, ListedSegment
 
     items = {
         ListedSegment: {"segment_id": "a.nidq.bin", "probes": None},
@@ -430,7 +430,7 @@ def test_listed_items_refuse_an_end_before_the_start():
 
 
 def test_a_listed_flag_may_name_a_file():
-    from wl_preproc.contracts.protocol import ListedFlag
+    from wl_xpreproc.contracts.protocol import ListedFlag
 
     flag = ListedFlag.model_validate({"code": "ends_before_start", "message": "m", "segment_id": "a.nidq.bin"})
     assert (flag.segment_id, flag.run_number, flag.block_number) == ("a.nidq.bin", None, None)
@@ -677,7 +677,7 @@ def test_a_reopen_reason_is_bounded_and_not_blank(reason):
 
 
 def test_a_flag_may_name_its_position_and_edge():
-    from wl_preproc.contracts.protocol import ListedFlag
+    from wl_xpreproc.contracts.protocol import ListedFlag
 
     flag = ListedFlag(code="position_edge_ambiguous", message="m", serial="S1", insertion_number=2, edge="end")
     assert (flag.serial, flag.insertion_number, flag.edge) == ("S1", 2, "end")
@@ -688,7 +688,7 @@ def test_a_flag_may_name_its_position_and_edge():
 
 
 def _session_entry(**extra):
-    from wl_preproc.contracts.protocol import SessionEntry
+    from wl_xpreproc.contracts.protocol import SessionEntry
 
     return SessionEntry(
         subject="M1", session_datetime=datetime.datetime(2027, 6, 1, 9), session_name="s", tier=None,
@@ -711,7 +711,7 @@ def test_a_session_lists_its_retirements_and_reopens():
 
 
 def test_a_listed_file_may_be_superseded_by_a_correction():
-    from wl_preproc.contracts.protocol import NwbListingEntry
+    from wl_xpreproc.contracts.protocol import NwbListingEntry
 
     base = dict(activation={"subject": "M1", "session_datetime": datetime.datetime(2027, 6, 1, 9),
                             "montage_id": 1, "activation_id": 0},
@@ -724,7 +724,7 @@ def test_a_listed_file_may_be_superseded_by_a_correction():
 def test_a_listed_run_takes_its_paradigm_and_config_and_nothing_else():
     """The paradigms piece: `ListedRun` gains the run's paradigm and config,
     each optional and null by default; an unknown field is still refused."""
-    from wl_preproc.contracts.protocol import ListedRun
+    from wl_xpreproc.contracts.protocol import ListedRun
 
     base = {"run_number": 1, "task_code": 150, "task": "popout_search", "closed": True, "stopped_because": None,
             "stop_kind": None, "calibration": None, "segments": [], "blocks": [], "start_s": 0.0, "end_s": 1.0}
@@ -754,7 +754,7 @@ def test_a_bundle_takes_an_ethics_approval_and_an_nts_identifier():
 
 def test_a_listed_session_takes_its_demo():
     """The demo marking: `SessionEntry.demo`, null by default."""
-    from wl_preproc.contracts.protocol import ListedDemo, SessionEntry
+    from wl_xpreproc.contracts.protocol import ListedDemo, SessionEntry
 
     assert SessionEntry.model_fields["demo"].default is None
     assert ListedDemo.model_validate({"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}).gaze == "mouse"

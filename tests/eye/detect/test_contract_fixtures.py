@@ -21,13 +21,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.eye.detect.engbert_kliegl import (
+from wl_xpreproc.eye.detect.engbert_kliegl import (
     DEFAULT_EK_PARAMS, DEFAULT_LAMBDA, DEFAULT_MIN_DURATION_SAMPLES, _median_scale, detect_engbert_kliegl,
     thresholds,
 )
-from wl_preproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
-from wl_preproc.eye.detect.measure import MICROSACCADE_MAX_DEG, amplitude
-from wl_preproc.eye.detect.velocity import velocity
+from wl_xpreproc.eye.detect.geometry import PER_AXIS, TRUE_ANGLE
+from wl_xpreproc.eye.detect.measure import MICROSACCADE_MAX_DEG, amplitude
+from wl_xpreproc.eye.detect.velocity import velocity
 
 V1 = Path(__file__).resolve().parents[3] / "docs" / "fixtures" / "saccade" / "v1.json"
 V1_SHA256 = "f94ea3a32521e7c5bdfb80040f10fe82303f76550296145b21fbeb94d9667666"
@@ -224,8 +224,8 @@ def test_v2s_inputs_are_v1s_and_the_companions():
 def test_a_reader_of_v2_gets_its_outputs_back_from_its_inputs():
     """What wl-xcon's test will do, from the file alone: the intervals and
     labels exactly, every other number to a relative 1e-12."""
-    from wl_preproc.eye.detect.measure import measure
-    from wl_preproc.eye.detect.velocity import local_velocity
+    from wl_xpreproc.eye.detect.measure import measure
+    from wl_xpreproc.eye.detect.velocity import local_velocity
 
     fixture = _v2()
     fs_hz = fixture["fs_hz"]
@@ -252,7 +252,7 @@ def test_v2s_short_trace_pins_the_complete_window_scale():
     """Section 6.1: its thresholds are more than 1% from v1's scale, taken
     over every usable sample, on both axes, so a reader that keeps v1's scale
     fails on them."""
-    from wl_preproc.eye.detect.velocity import local_velocity
+    from wl_xpreproc.eye.detect.velocity import local_velocity
 
     (case,) = [case for case in _v2()["traces"] if case["inputs_from"] == "v2"]
     speed = local_velocity(np.array(case["gaze_deg"]), _v2()["fs_hz"])
@@ -324,9 +324,9 @@ def test_a_reader_of_v3_gets_its_outputs_back_from_its_inputs():
 def _a_reader_gets_its_outputs_back(fixture: dict) -> None:
     """v3's reader and v4's: each trace's velocities, thresholds, runs and
     measurements, from its inputs alone."""
-    from wl_preproc.eye.detect.contract_fixtures import detector_input
-    from wl_preproc.eye.detect.measure import measure_event_run
-    from wl_preproc.eye.detect.velocity import local_velocity
+    from wl_xpreproc.eye.detect.contract_fixtures import detector_input
+    from wl_xpreproc.eye.detect.measure import measure_event_run
+    from wl_xpreproc.eye.detect.velocity import local_velocity
 
     fs_hz = fixture["fs_hz"]
     for case in fixture["traces"]:
@@ -394,7 +394,7 @@ def test_v3_is_what_this_code_makes_of_v2():
     places otherwise than the macOS that made it: 1,107 of v3's numbers
     differ there, by at most a relative 5.6e-11 (run 42350642258), as v2's
     reader test allows."""
-    from wl_preproc.eye.detect.contract_fixtures import build_v3, dumps
+    from wl_xpreproc.eye.detect.contract_fixtures import build_v3, dumps
 
     _same(json.loads(dumps(build_v3(_v2(), V2_SHA256))), _v3())
 
@@ -475,6 +475,6 @@ def test_v4s_own_traces_join_touching_runs_before_the_minimum_duration():
 
 
 def test_v4_is_what_this_code_makes_of_v3():
-    from wl_preproc.eye.detect.contract_fixtures import build_v4, dumps
+    from wl_xpreproc.eye.detect.contract_fixtures import build_v4, dumps
 
     _same(json.loads(dumps(build_v4(_v3(), V3_SHA256))), _v4(), "v4")

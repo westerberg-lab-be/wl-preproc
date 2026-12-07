@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 from tests.responder.test_http import TOKEN, _health_ok, _request, _unused
-from wl_preproc.responder.handler import make_handler
+from wl_xpreproc.responder.handler import make_handler
 
 KEY = {"subject": "monk01", "session_datetime": "2027-01-12T09:00:00", "montage_id": 0, "activation_id": 0}
 
@@ -103,11 +103,11 @@ def test_files_page_by_limit(serve_nwb, dj_conn, prefix, tmp_path_factory):
     change; each cursor is the page's latest `change_seq`, the short page ends it, and an empty page's
     cursor is `since` (design spec `2026-11-24-wl-works-requests-design.md` section 4.4)."""
     from tests.schema.test_spikeglx_restart import _session
-    from wl_preproc import daemon
-    from wl_preproc.responder.nwb import list_files
-    from wl_preproc.schema import core
-    from wl_preproc.schema import nwb as nwb_schema
-    from wl_preproc.schema import request
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.nwb import list_files
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import nwb as nwb_schema
+    from wl_xpreproc.schema import request
 
     daemon.activate_all(prefix=prefix)
     _recipe, session = _session(tmp_path_factory, subject="nwbpage1", session_id="2025-08-10_01")

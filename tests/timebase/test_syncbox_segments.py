@@ -13,12 +13,12 @@ import pytest
 from wl_sync.log import SCHEMA_VERSION, BarcodeEmitted, CodeWord, Loss, SyncBoxLogHeader, write_log
 from wl_sync.pins import GPIO_MAP
 
-from wl_preproc.contracts.events import DecodeError, Escape, Marker, SimpleEvent, decode_stream
-from wl_preproc.synth.recipe import CI_RECIPE, SyncBoxRestartSpec
-from wl_preproc.synth.session import generate_session
-from wl_preproc.timebase import segments
-from wl_preproc.timebase.bridges import FILL_NO_NI, NO_DEVICE_NO_RIG, Fill, Placement
-from wl_preproc.timebase.clock import syncbox_codes
+from wl_xpreproc.contracts.events import DecodeError, Escape, Marker, SimpleEvent, decode_stream
+from wl_xpreproc.synth.recipe import CI_RECIPE, SyncBoxRestartSpec
+from wl_xpreproc.synth.session import generate_session
+from wl_xpreproc.timebase import segments
+from wl_xpreproc.timebase.bridges import FILL_NO_NI, NO_DEVICE_NO_RIG, Fill, Placement
+from wl_xpreproc.timebase.clock import syncbox_codes
 
 RESTART = CI_RECIPE.model_copy(update={"syncbox_restart": SyncBoxRestartSpec(at_s=7.5, gap_s=1.2)})
 
@@ -275,7 +275,7 @@ def test_a_barcode_at_tick_0_places_its_segment(tmp_path):
 def test_each_log_is_read_once_however_many_answers_a_stage_asks_for(tmp_path, monkeypatch):
     """Part 1's deferred finding: session time, the box's scans and its codes
     each read every log again."""
-    from wl_preproc.timebase import _syncbox_log
+    from wl_xpreproc.timebase import _syncbox_log
 
     session_dir, _truth = _restarted(tmp_path)
     reads = []
@@ -301,7 +301,7 @@ def test_a_synthetic_session_is_timed_from_its_first_barcode_with_the_late_frame
 
 
 def test_a_synthetic_roll_in_place_is_one_clock_and_every_code_is_placed(tmp_path):
-    from wl_preproc.synth.recipe import SyncBoxRollSpec
+    from wl_xpreproc.synth.recipe import SyncBoxRollSpec
 
     session_dir, truth = _synthetic(tmp_path, syncbox_roll=SyncBoxRollSpec(at_s=7.5))
     session = segments.read_syncbox_session(session_dir)
@@ -313,7 +313,7 @@ def test_a_synthetic_roll_in_place_is_one_clock_and_every_code_is_placed(tmp_pat
 
 
 def test_a_synthetic_gap_keeps_one_clock_and_names_the_stretch_whose_codes_are_elsewhere(tmp_path):
-    from wl_preproc.synth.recipe import SyncBoxRollSpec
+    from wl_xpreproc.synth.recipe import SyncBoxRollSpec
 
     session_dir, truth = _synthetic(tmp_path, syncbox_roll=SyncBoxRollSpec(at_s=5.5, gap_s=3.0))
     session = segments.read_syncbox_session(session_dir)
@@ -658,8 +658,8 @@ def test_the_clock_decodes_a_restart_left_unfilled_one_clock_at_a_time(tmp_path,
     codes decoded as one stream, which would give the later clock's
     TRIAL_START to the cut escape as its payload. The placement is given, as
     `bridges.bridged_session` would give it."""
-    from wl_preproc.timebase import bridges
-    from wl_preproc.timebase.clock import Clock
+    from wl_xpreproc.timebase import bridges
+    from wl_xpreproc.timebase.clock import Clock
 
     syncbox_dir = tmp_path / "s" / "syncbox"
     _segment(syncbox_dir, "seg-000.log", 0, _barcodes((1.0, 100), (2.0, 101), (3.0, 102))
@@ -677,7 +677,7 @@ def test_a_placed_segment_that_no_barcode_places_is_not_scanned(tmp_path, monkey
     """A later process's first segment, holding only its late first frame:
     its clock is placed, so its records are placed by its clock, and it is
     neither a segment nor a rejection, as on session time's clock."""
-    from wl_preproc.timebase import bridges
+    from wl_xpreproc.timebase import bridges
 
     syncbox_dir = tmp_path / "s" / "syncbox"
     _segment(syncbox_dir, "seg-000.log", 0, _barcodes((1.0, 100), (2.0, 101), (3.0, 102)), process_uuid=PROCESS)

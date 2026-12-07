@@ -89,9 +89,9 @@ def _start_the_ni_late(session_dir, at_s: float) -> None:
     """The NI's file as one SpikeGLX started at session time `at_s`: every
     sample before it gone, at a whole sample, its `.meta` untouched, as
     `tests/timebase/test_clock.py::_cut_the_ni` leaves it."""
-    from wl_preproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase.clock import nidq_files
 
     (path,) = nidq_files(session_dir)
     n_channels = read_nidq_meta(path.with_suffix(".meta")).n_channels
@@ -105,7 +105,7 @@ def _stop_the_camera(session_dir, at_s: float) -> None:
     there."""
     import yaml
 
-    from wl_preproc.synth.peripherals import BCAM_PRE_ROLL_S, CAMERA_FPS
+    from wl_xpreproc.synth.peripherals import BCAM_PRE_ROLL_S, CAMERA_FPS
 
     path = session_dir / "bcam" / "frames.yaml"
     sidecar = yaml.safe_load(path.read_text())
@@ -119,7 +119,7 @@ def _stop_the_camera(session_dir, at_s: float) -> None:
 def _box_tick_us(time_s: float) -> int:
     """Session time `time_s` as the synthetic box's tick: undrifted, after
     `SYNCBOX_PRE_ROLL_S` (`synth/syncbox.py::_write_segment`)."""
-    from wl_preproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
+    from wl_xpreproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
 
     return int(round((time_s + SYNCBOX_PRE_ROLL_S) * 1e6))
 
@@ -163,8 +163,8 @@ def _clear_the_ni_barcode_line(session_dir) -> None:
     sample, as a dead cable leaves it; its strobe and data lines untouched."""
     import numpy as np
 
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase.clock import nidq_files
 
     (path,) = nidq_files(session_dir)
     meta = read_nidq_meta(path.with_suffix(".meta"))
@@ -178,9 +178,9 @@ def _clear_the_ni_barcode_line_over(session_dir, from_s: float, to_s: float) -> 
     alone, as a cable that came loose and back leaves it."""
     import numpy as np
 
-    from wl_preproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.timebase._nidq_meta import read_nidq_meta
-    from wl_preproc.timebase.clock import nidq_files
+    from wl_xpreproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.timebase._nidq_meta import read_nidq_meta
+    from wl_xpreproc.timebase.clock import nidq_files
 
     (path,) = nidq_files(session_dir)
     meta = read_nidq_meta(path.with_suffix(".meta"))
@@ -195,7 +195,7 @@ def _keep_the_camera_line_over(session_dir, from_s: float, to_s: float) -> None:
     `from_s` to `to_s`, as a cable that worked over that stretch alone."""
     import yaml
 
-    from wl_preproc.synth.peripherals import BCAM_PRE_ROLL_S, CAMERA_FPS
+    from wl_xpreproc.synth.peripherals import BCAM_PRE_ROLL_S, CAMERA_FPS
 
     path = session_dir / "bcam" / "frames.yaml"
     sidecar = yaml.safe_load(path.read_text())
@@ -227,7 +227,7 @@ def _eye_fixations(edge_ramp: bool = False) -> tuple:
     per calibration window, joined by ramps, from 0 s to the session's end.
     With `edge_ramp`, the sixth window's hold ramps to `_EDGE_HOLD_PX` across
     the span's end and holds there until its own ramp."""
-    from wl_preproc.synth.recipe import EyeFixationSpec
+    from wl_xpreproc.synth.recipe import EyeFixationSpec
 
     from tests.schema.test_detect_populate import _ramp_fixations
 
@@ -257,8 +257,8 @@ def _write_calibration_windows(session_dir, recipe, truth, windows=None) -> None
     what it recorded before its stop (`synth/syncbox.py::write_syncbox_log`)."""
     import dataclasses
 
-    from wl_preproc.synth.spikeglx import write_nidq
-    from wl_preproc.synth.syncbox import write_syncbox_log
+    from wl_xpreproc.synth.spikeglx import write_nidq
+    from wl_xpreproc.synth.syncbox import write_syncbox_log
 
     from tests.schema.test_eye_populate import _fixation_words
 
@@ -279,7 +279,7 @@ def _plant_blinks(session_dir) -> None:
     """A blink in both eyes at each `_BLINKS_S`, as OpenIrisDPI writes one
     (`tests/schema/test_eye_loss_populate.py`): the pupil and P1 at 0 for
     `_BLINK_ROWS` frames, `DataQuality` left at 100."""
-    from wl_preproc.synth.ohdpi import HEADER
+    from wl_xpreproc.synth.ohdpi import HEADER
 
     from tests.schema.test_detect_populate import _first_row_at
 
@@ -333,10 +333,10 @@ def landed(dj_conn, prefix, tmp_path_factory):
     afterwards."""
     from wl_sync.pins import GPIO_MAP
 
-    from wl_preproc import daemon
-    from wl_preproc.schema import pipeline
-    from wl_preproc.synth.recipe import NI_CLOCK_RECIPE, SyncBoxLossSpec
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import pipeline
+    from wl_xpreproc.synth.recipe import NI_CLOCK_RECIPE, SyncBoxLossSpec
+    from wl_xpreproc.synth.session import generate_session
 
     from tests.schema.test_eye_populate import _land
 
@@ -403,13 +403,13 @@ def landed(dj_conn, prefix, tmp_path_factory):
 
 
 def _clock(key) -> str:
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     return (timebase.SessionClock & key).fetch1("source")
 
 
 def _fit(key, system) -> dict:
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     return (timebase.SystemTimebase & key & {"system": system}).fetch1()
 
@@ -424,12 +424,12 @@ def test_the_eye_tracker_and_camera_are_fitted_through_the_nis_barcodes(landed):
     cameras' offsets to 2.5 ms. A camera whose clock runs slow places every
     barcode after the first a frame early, so the fit's offset there is off
     by more than 100 us however well it is made."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.ohdpi import OHDPI_PRE_ROLL_S
-    from wl_preproc.synth.peripherals import BCAM_PRE_ROLL_S
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.synth.timeline import apply_drift
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.ohdpi import OHDPI_PRE_ROLL_S
+    from wl_xpreproc.synth.peripherals import BCAM_PRE_ROLL_S
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.timeline import apply_drift
+    from wl_xpreproc.timebase import segments
 
     key = landed.key("partial")
     assert _clock(key) == "nidq"
@@ -454,9 +454,9 @@ def test_the_sync_box_is_fitted_through_the_nis_barcodes(landed):
     its barcodes, not given the identity row of the system that keeps time.
     Its tick 0 is `SYNCBOX_PRE_ROLL_S` before session time's, and the NI's
     first sample `SPIKEGLX_PRE_ROLL_S` before it."""
-    from wl_preproc.schema import core
-    from wl_preproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.synth.spikeglx import NIDQ_SAMPLE_RATE_HZ, SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.synth.syncbox import SYNCBOX_PRE_ROLL_S
 
     key = landed.key("partial")
     fit = _fit(key, "syncbox")
@@ -476,8 +476,8 @@ def test_the_sync_box_is_fitted_through_the_nis_barcodes(landed):
 def test_a_partial_sync_box_session_is_tier_n_and_records_its_span(landed):
     """Amendments 55, 60 and 61: nothing failed, the box's own losses are not
     asked, and the span is stored as the clock computes it."""
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import clock_for
 
     key = landed.key("partial")
     row = (timebase.TimingProvenance & key).fetch1()
@@ -495,9 +495,9 @@ def test_a_file_whose_barcodes_precede_the_ni_is_outside_and_does_not_fail(lande
     sample, so none is in the NI's reference. Its file is
     `outside_covered_span`, its system unfittable and left out, and the
     session is still N."""
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.timebase import segments
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.timebase import segments
+    from wl_xpreproc.timebase.clock import clock_for
 
     key = landed.key("before_ni")
     session_dir = landed.session_dir("before_ni")
@@ -525,8 +525,8 @@ def test_an_empty_reference_places_nothing_by_barcode(landed):
     nothing is placed by barcode, even though every device decoded the box's
     barcodes. Each is unfittable by no mechanism, its files an unfitted
     system's, never outside the span, and the session is D."""
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.timebase.clock import clock_for
 
     key = landed.key("dead_ni_line")
     assert _clock(key) == "nidq"
@@ -547,7 +547,7 @@ def test_under_the_sync_box_nothing_changes(landed):
     """A session the box times keeps every field this part could touch: the
     box's identity row, every other system fitted by barcode, no file
     rejected, the tier it had, and no span."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     key = landed.key("synced")
     assert _clock(key) == "syncbox"
@@ -570,8 +570,8 @@ def test_a_dead_barcode_cable_under_the_ni_fails_the_session(landed):
     and fails the session, though the NI holds barcodes. A camera whose cable
     was dead and one that ran wholly after the box stopped look the same, and
     neither is left out as outside the span."""
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.timebase.clock import clock_for
 
     key = landed.key("dead_cable")
     assert _clock(key) == "nidq"
@@ -595,9 +595,9 @@ def test_a_file_inside_a_hole_in_the_nis_barcodes_is_not_outside_and_fails(lande
     and last values, none of them in it, as under a hole in the NI's decode:
     the file ran inside the span, so it is not left out as outside it. It is
     `no_shared_barcode`, and fails the session."""
-    from wl_preproc.schema import core, timebase
-    from wl_preproc.timebase import segments
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import core, timebase
+    from wl_xpreproc.timebase import segments
+    from wl_xpreproc.timebase.clock import clock_for
 
     key = landed.key("holey_ni")
     session_dir = landed.session_dir("holey_ni")
@@ -634,9 +634,9 @@ def test_a_partial_box_that_agrees_records_its_agreement(landed):
     box's words after its last barcode the NI holds, and every word after it
     stopped, are no part of it: `code_agreement` over the whole of both
     streams would read the words the box never recorded as disagreement."""
-    from wl_preproc.events import agreement
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase.clock import clock_for, nidq_codes, nidq_files
+    from wl_xpreproc.events import agreement
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase.clock import clock_for, nidq_codes, nidq_files
 
     key = landed.key("partial")
     session_dir = landed.session_dir("partial")
@@ -658,8 +658,8 @@ def test_a_box_loss_inside_its_part_does_not_fail_the_cross_check(landed):
     fails the timing check. Under the NI its window is out of the
     cross-check, and the box's losses are reported, never failing: the
     session is N, the box's words agreeing."""
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase import segments
 
     key = landed.key("box_loss")
     session_dir = landed.session_dir("box_loss")
@@ -679,8 +679,8 @@ def test_a_box_whose_codes_disagree_is_d(landed):
     fewer than `AGREEMENT_THRESHOLD` of them are found in the NI's stream and
     the session is D. The box's own decode error does not count: the tier's
     `decode_errors` stays the NI's, none."""
-    from wl_preproc.events import agreement
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.events import agreement
+    from wl_xpreproc.schema import timebase
 
     key = landed.key("disagree")
     assert _clock(key) == "nidq"
@@ -699,10 +699,10 @@ def test_a_box_whose_last_trial_number_disagrees_is_d(landed):
     recorded after the box's part ended, and find the wrong word there. Cut to
     the box's span, the NI's stream holds nothing for it to hide in, and the
     session is D."""
-    from wl_preproc.contracts.events import Escape
-    from wl_preproc.events import agreement
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase import segments
+    from wl_xpreproc.contracts.events import Escape
+    from wl_xpreproc.events import agreement
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase import segments
 
     key = landed.key("last_trial")
     session_dir = landed.session_dir("last_trial")
@@ -725,9 +725,9 @@ def test_an_edge_window_does_not_cut_the_part(landed):
     """Fix round 1 (R9): only a loss of code words (`path` W, a gap among
     them) cuts the box's part. A lost photodiode edge loses no code word, so
     the part keeps every word across its window, as many as `partial`'s."""
-    from wl_preproc.schema import timebase
-    from wl_preproc.timebase import segments
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.schema import timebase
+    from wl_xpreproc.timebase import segments
+    from wl_xpreproc.timebase.clock import clock_for
 
     key = landed.key("edge_loss")
     session_dir = landed.session_dir("edge_loss")
@@ -751,7 +751,7 @@ def test_an_edge_window_does_not_cut_the_part(landed):
 
 
 def _span(landed, name) -> tuple[float, float]:
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.timebase.clock import clock_for
 
     return clock_for(landed.key(name), landed.session_dir(name)).covered_span()
 
@@ -763,8 +763,8 @@ def _eye_recording(landed, name):
     its frame counter."""
     import numpy as np
 
-    from wl_preproc.eye.ohdpi import read_ohdpi
-    from wl_preproc.schema import core
+    from wl_xpreproc.eye.ohdpi import read_ohdpi
+    from wl_xpreproc.schema import core
 
     segment = (core.Segment & landed.key(name) & {"system": "ohdpi"}).fetch1()
     path = landed.session_dir(name) / "ohdpi" / segment["segment_id"]
@@ -776,8 +776,8 @@ def _eye_recording(landed, name):
 def _windows(landed, name) -> list[tuple[float, float]]:
     """Each calibration window's `(FIXATION_ACQUIRED, FIXATION_END)` in
     session time, as the session's clock decodes its codes."""
-    from wl_preproc.contracts.events import TaskEvent
-    from wl_preproc.timebase.clock import clock_for
+    from wl_xpreproc.contracts.events import TaskEvent
+    from wl_xpreproc.timebase.clock import clock_for
 
     codes = clock_for(landed.key(name), landed.session_dir(name)).codes()
     acquired = [time_s for time_s, word in codes if word == int(TaskEvent.FIXATION_ACQUIRED)]
@@ -790,8 +790,8 @@ def test_no_eye_stage_uses_a_sample_past_the_span(landed):
     eye tracker ran on: a calibration window outside the span is not one, the
     mask withholds every sample outside it, and so no detected event, and no
     saccade the main sequence takes, lies outside it."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.schema import detect, eye, main_sequence, paramset
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.schema import detect, eye, main_sequence, paramset
 
     key = landed.key("eyes")
     assert _clock(key) == "nidq"
@@ -849,8 +849,8 @@ def test_eye_quality_counts_only_the_span(landed):
     of recording inside it. Two of the five planted blinks lie inside."""
     import numpy as np
 
-    from wl_preproc.eye.ohdpi import read_tracker_loss
-    from wl_preproc.schema import eye
+    from wl_xpreproc.eye.ohdpi import read_tracker_loss
+    from wl_xpreproc.schema import eye
 
     key = landed.key("eyes")
     start_s, end_s = _span(landed, "eyes")
@@ -878,7 +878,7 @@ def _unusable_lines(prefix, root, key) -> tuple[dict[str, str], str]:
     (`tests/schema/test_eye_populate.py::_land`), inside its 24 h window."""
     import datetime
 
-    from wl_preproc.cli.report import build_report
+    from wl_xpreproc.cli.report import build_report
 
     root.mkdir()
     now = (key["session_datetime"] + datetime.timedelta(hours=2)).replace(tzinfo=datetime.timezone.utc)
@@ -912,7 +912,7 @@ def test_the_daily_report_counts_only_the_span_as_unusable(landed, prefix, tmp_p
     the line is as it was."""
     import numpy as np
 
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     key = landed.key("eyes")
     start_s, end_s = _span(landed, "eyes")
@@ -980,8 +980,8 @@ def test_under_the_sync_box_the_eye_stages_are_unchanged(landed, monkeypatch):
 
     import datajoint as dj
 
-    from wl_preproc.schema import detect, eye, main_sequence, pipeline
-    from wl_preproc.timebase.clock import Clock
+    from wl_xpreproc.schema import detect, eye, main_sequence, pipeline
+    from wl_xpreproc.timebase.clock import Clock
 
     key = landed.key("synced_eyes")
     assert _clock(key) == "syncbox"
@@ -1024,7 +1024,7 @@ def test_coverage_stops_at_the_span(landed):
     only over the span, so a run wholly after it shows no eye or camera
     coverage, though their segments' extents run on past it. SpikeGLX, the
     clock, still covers it."""
-    from wl_preproc.schema import core, coverage
+    from wl_xpreproc.schema import core, coverage
 
     key = landed.key("partial")
     _start_s, end_s = _span(landed, "partial")
@@ -1058,7 +1058,7 @@ def test_a_box_that_stopped_before_every_calibration_window_refuses_and_names_th
     span, so the refusal says the box's coverage ended before any of them.
     `resolve_calibration`'s "no fixation epoch named a target position" would
     point at the task code for a fault that is the sync box's."""
-    from wl_preproc.schema import eye
+    from wl_xpreproc.schema import eye
 
     key = landed.key("late_eyes")
     start_s, end_s = _span(landed, "late_eyes")
@@ -1078,8 +1078,8 @@ def _ramp_rows(edge_ramp: bool) -> list[int]:
     """Each planted ramp's first row in the eye file, as `synth/ohdpi.py::
     write_ohdpi` places a hold: the frame of its truth time on the tracker's
     drifted clock after its pre-roll. No frame is dropped, so frame is row."""
-    from wl_preproc.synth.ohdpi import OHDPI_FPS, OHDPI_PRE_ROLL_S
-    from wl_preproc.synth.timeline import apply_drift
+    from wl_xpreproc.synth.ohdpi import OHDPI_FPS, OHDPI_PRE_ROLL_S
+    from wl_xpreproc.synth.timeline import apply_drift
 
     drift_ppm = dict(DRIFT_PPM)["ohdpi"]
     return [int((apply_drift(start_s, drift_ppm) + OHDPI_PRE_ROLL_S) * OHDPI_FPS)
@@ -1088,7 +1088,7 @@ def _ramp_rows(edge_ramp: bool) -> list[int]:
 
 def _per_eye_traces(key):
     """Each computed per-eye detection row with its detector's name."""
-    from wl_preproc.schema import detect, paramset
+    from wl_xpreproc.schema import detect, paramset
 
     for row in (detect.EyeDetection & key & 'status = "computed"' & 'trace in ("left", "right")').to_dicts():
         params = (paramset.ParamSet & {"paramset_type": row["paramset_type"],
@@ -1106,7 +1106,7 @@ def test_each_stored_saccade_lies_on_its_planted_ramp(landed):
     every event by hundreds of rows. Only Engbert-Kliegl is held to every
     ramp: NSLR's right eye calls the 1.8 degree ramp at row 3900 no saccade,
     which is its classifier's business, not this test's."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     key = landed.key("eyes")
     start_s, end_s = _span(landed, "eyes")
@@ -1138,7 +1138,7 @@ def test_a_ramp_across_the_spans_end_is_detected_on_the_span_alone(landed):
     therefore stops before them. Read over the whole recording, its velocity
     there is the ramp's, and its run reaches the span's end, where the mask
     cuts it."""
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     key = landed.key("eyes")
     _start_s, end_s = _span(landed, "eyes")
@@ -1187,10 +1187,10 @@ def nwb_files(landed, prefix, tmp_path_factory):
     """Each `_NWB_SESSIONS` session's canonical NWB file, built by the daemon
     in one pass, as `test_ni_clock.py::ni_nwb` builds one: by name, its
     `NwbFile` row."""
-    from wl_preproc import daemon
-    from wl_preproc.responder.jobs import accept
-    from wl_preproc.schema import core
-    from wl_preproc.schema import nwb as nwb_schema
+    from wl_xpreproc import daemon
+    from wl_xpreproc.responder.jobs import accept
+    from wl_xpreproc.schema import core
+    from wl_xpreproc.schema import nwb as nwb_schema
 
     from tests.positions import seed_montage
     from tests.schema.test_nwb_build import _montage, _request
@@ -1218,7 +1218,7 @@ def nwb_files(landed, prefix, tmp_path_factory):
 
 
 def _stored_span(landed, name) -> tuple[float, float]:
-    from wl_preproc.schema import timebase
+    from wl_xpreproc.schema import timebase
 
     row = (timebase.TimingProvenance & landed.key(name)).fetch1()
     return row["covered_start_s"], row["covered_end_s"]
@@ -1227,7 +1227,7 @@ def _stored_span(landed, name) -> tuple[float, float]:
 def _session_extent(landed, name) -> tuple[float, float]:
     """Session time's extent under the NI: its first file, the one SpikeGLX
     segment, from t = 0."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     segment = (core.Segment & landed.key(name) & {"system": "spikeglx"}).fetch1()
     return segment["start_s"], segment["end_s"]
@@ -1236,8 +1236,8 @@ def _session_extent(landed, name) -> tuple[float, float]:
 def _runs(landed, name):
     """The session's measured runs, every one the canonical file holds, as
     the file's block set (`nwb/trim.py`)."""
-    from wl_preproc.nwb.trim import BlockSet
-    from wl_preproc.schema import core
+    from wl_xpreproc.nwb.trim import BlockSet
+    from wl_xpreproc.schema import core
 
     return BlockSet.of([{"start_s": row["run_start_time"], "end_s": row["run_stop_time"]}
                         for row in (core.Run & landed.key(name)).to_dicts()])
@@ -1280,7 +1280,7 @@ def test_the_nwb_eye_events_lie_inside_the_span(landed, nwb_files):
     stretch's last, so it is no later than the first sample after the span."""
     from pynwb import NWBHDF5IO
 
-    from wl_preproc.schema import detect
+    from wl_xpreproc.schema import detect
 
     start_s, end_s = _span(landed, "eyes")
     _segment, _path, raw = _eye_recording(landed, "eyes")
@@ -1339,7 +1339,7 @@ def test_the_nwb_file_names_what_it_left_out(landed, nwb_files):
 def test_the_nwb_file_names_each_file_outside_the_span(landed, nwb_files):
     """Amendment 57: `before_ni`'s camera file is `outside_covered_span`, and
     the notes name it."""
-    from wl_preproc.schema import core
+    from wl_xpreproc.schema import core
 
     start_s, end_s = _stored_span(landed, "before_ni")
     (rejected,) = (core.RejectedSegment & landed.key("before_ni")).to_dicts()
@@ -1425,7 +1425,7 @@ def test_the_nwb_file_states_the_covered_span(landed, nwb_files):
     and the systems the NI's barcodes placed over it, whether or not an eye
     tracker ran. `camera_only` has none, and no file outside the span, so no
     other note carries the span's numbers. A file under the box states none."""
-    from wl_preproc.schema import core, timebase
+    from wl_xpreproc.schema import core, timebase
 
     key = landed.key("camera_only")
     assert not (core.Segment & key & {"system": "ohdpi"})

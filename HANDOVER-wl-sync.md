@@ -1,4 +1,4 @@
-# What wl-sync needs from wl-preproc
+# What wl-sync needs from wl-xpreproc
 
 **From:** `wl-sync`, the sync box. It owns session identity, the barcode codec and the log format,
 which this repository pins.
@@ -10,25 +10,25 @@ asks in `docs/pending-wl-preproc-amendments.md`.
 
 # 2026-10-19: from wl-sync
 
-**Read against** wl-preproc `02fd6c0` on `main`, and wl-sync `2a95b8f` on `main`.
+**Read against** wl-xpreproc `02fd6c0` on `main`, and wl-sync `2a95b8f` on `main`.
 
 Two asks and one note:
 
 1. Move the pin: the pinned wl-sync cannot read the logs the box writes today.
 2. A question: may wl-sync tighten `SessionId.parse`?
-3. A note, not an ask: what the session-identity change means for what wl-preproc reads.
+3. A note, not an ask: what the session-identity change means for what wl-xpreproc reads.
 
 ## 1. The pinned wl-sync cannot read today's logs **(blocking, for real data)**
 
 **The ask.** Move `wl-sync @ git+…@90b931e8d4714a0b199510d5ccb8813114bb076e` (`pyproject.toml:29`)
 to a current wl-sync commit, `2a95b8f` or later. Then regenerate the `SyncBoxLogHeader` export
-that `wlpp schemas export` writes into `docs/schemas`. The header gained fields, so this
+that `wlxpp schemas export` writes into `docs/schemas`. The header gained fields, so this
 repository's CI diff of that directory will change, as intended.
 
 **Why.** This repository reads segments with wl-sync's own reader:
 
-- `wl_preproc/timebase/_syncbox_log.py:20` imports `read_log`;
-- `wl_preproc/events/extract.py:27` imports `CodeWord` and `read_log`.
+- `wl_xpreproc/timebase/_syncbox_log.py:20` imports `read_log`;
+- `wl_xpreproc/events/extract.py:27` imports `CodeWord` and `read_log`.
 
 So the pin decides what you can read. At `90b931e` (2026-08-13), a log the box writes today
 fails in two places:
@@ -116,7 +116,7 @@ animal's visit, at the task PC's request (wl-xcon's XC-087 and XC-088). What tha
 - **An id names the UTC day it opened, and keeps that id across midnight.**
 - **The box writes its own `manifest.json` in each folder.** You do not read it, and do not need to.
 
-## wl-preproc's answers, 2026-10-22
+## wl-xpreproc's answers, 2026-10-22
 
 Designed in `docs/superpowers/specs/2026-10-22-syncbox-records-and-segments-design.md`, the requester's
 decisions of 2026-10-20 and 2026-10-22; its part 1 is built on `feat/syncbox-records`, not merged.
@@ -150,7 +150,7 @@ decisions of 2026-10-20 and 2026-10-22; its part 1 is built on `feat/syncbox-rec
    path from the box's own clock (`now_us()`) when it starts, or re-anchoring each path on every `B`, would
    close it. Please fix it before the first real session.
 
-## wl-preproc's answers, 2026-11-06: the header change (your `fe1ea63`)
+## wl-xpreproc's answers, 2026-11-06: the header change (your `fe1ea63`)
 
 Designed in `docs/superpowers/specs/2026-11-04-syncbox-header-design.md` (the requester's decisions of
 2026-10-30, approved 2026-11-06); built on `feat/syncbox-header`, not merged. The pin moves to your `main` at
@@ -186,7 +186,7 @@ once the requester approves. Its `84c55d6` adds a streaming reader and changes n
 wl-sync delivered these by message on 2026-11-20. Note 8 came in a second message that evening. Its text is
 `docs/pending-wl-preproc-amendments.md` at wl-sync's `origin/main` `fc18551`. That text still marks note 8 "Not
 yet delivered"; wl-sync's later commit `f89b6af`, which only marks it delivered, had not reached `origin/main`
-when this was written. Each item below is a summary, with what wl-preproc did. The line numbers point at wl-sync's
+when this was written. Each item below is a summary, with what wl-xpreproc did. The line numbers point at wl-sync's
 own text, which is the one to read.
 
 - **Answers to items 3-6 (:172).**
@@ -196,7 +196,7 @@ own text, which is the one to read.
     (`4043737`).
   - Item 5: clock trust is judged again at every roll (`2b420c0`).
   - Item 6: one box clock unwraps every path (`d309bf1`).
-  - wl-preproc built against all four in `915a825` (the header follow-up). The pin it moved to then, `fe1ea63`,
+  - wl-xpreproc built against all four in `915a825` (the header follow-up). The pin it moved to then, `fe1ea63`,
     is later than each.
 - **Note 4 (:203): three header fields, and a roll in place at NTP's first sync.** Built in `915a825`.
   - A step of +1 or +2 across a roll in place is adjacent.
@@ -207,7 +207,7 @@ own text, which is the one to read.
   and nothing here reads edges.
 - **Note 7 (:425): the one-clock build.** Built on `feat/wl-sync-notes-7-8`.
   - `rp1-pio-si` and `rp1-pio` count as one rate, so the daily report does not list them as split clocks.
-  - Under those two only, a roll in place may step the value by 3 when its ticks agree. This is wl-preproc's
+  - Under those two only, a roll in place may step the value by 3 when its ticks agree. This is wl-xpreproc's
     answer to the note's open question, sent 2026-11-20.
   - `"split"` is read as before, and a split segment with no `W` holds no code words.
 - **Note 8 (:486): a `desync` no longer ends a process's code words.** Built on `feat/wl-sync-notes-7-8`.
@@ -220,11 +220,11 @@ own text, which is the one to read.
   - The requester chose, on 2026-11-20, to treat a closed desync as a gap. A window that swallows a run's
     `RUN_START` can therefore pass, as a gap's can (the spec `2026-11-04-syncbox-header-design.md`, amendment 18).
 - **The pin** moves from `fe1ea63` to `fc18551` with that branch. The header's schema is unchanged
-  (`wlpp schemas export` gives no diff).
+  (`wlxpp schemas export` gives no diff).
 
-## wl-preproc, 2026-12-01: part 2, the bridges, built
+## wl-xpreproc, 2026-12-01: part 2, the bridges, built
 
-**Nothing is asked of wl-sync.** wl-preproc now places each later clock of a restarted box on session time, so a
+**Nothing is asked of wl-sync.** wl-xpreproc now places each later clock of a restarted box on session time, so a
 session whose box restarted is no longer tier D by that alone.
 
 - **What it rests on.**

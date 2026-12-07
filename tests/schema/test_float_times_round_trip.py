@@ -23,8 +23,8 @@ _SHORT_TRIAL = (18000.124, 18000.144)
 
 @pytest.fixture(scope="module")
 def hours_in(dj_conn, prefix):
-    from wl_preproc import daemon
-    from wl_preproc.schema import core, ingest, pipeline
+    from wl_xpreproc import daemon
+    from wl_xpreproc.schema import core, ingest, pipeline
 
     daemon.activate_all(prefix=prefix)
     pipeline.lab.Lab.insert1({"lab": "wl", "lab_name": "Westerberg", "address": "y", "time_zone": "UTC"},
@@ -52,7 +52,7 @@ def hours_in(dj_conn, prefix):
 def test_a_block_and_trial_just_after_an_hours_in_run_start_are_in_its_file(hours_in):
     """Neither is dropped from the NWB file, and each keeps the time measured,
     not one rounded to 0.1 s or to float32."""
-    from wl_preproc.nwb.gather import _blocks, _trials
+    from wl_xpreproc.nwb.gather import _blocks, _trials
 
     (block,) = _blocks(hours_in, _SESSION)
     assert (block["block_number"], block["run_number"], block["block_in_run"]) == (1, 1, 1)
@@ -63,7 +63,7 @@ def test_a_block_and_trial_just_after_an_hours_in_run_start_are_in_its_file(hour
 
 
 def test_the_listing_finds_the_block_in_its_run(hours_in):
-    from wl_preproc.listing.entry import session_entry
+    from wl_xpreproc.listing.entry import session_entry
 
     entry = session_entry(_SESSION)
     (run,) = entry["runs"]
@@ -74,7 +74,7 @@ def test_the_listing_finds_the_block_in_its_run(hours_in):
 def test_a_short_trial_hours_in_has_its_coverage_computed(hours_in):
     """20 ms read as 18000.1 to 18000.1 is no length at all, and
     `classify_coverage` refuses it: the stage would fail on every pass."""
-    from wl_preproc.schema import core, coverage
+    from wl_xpreproc.schema import core, coverage
 
     core.AcquisitionSystem.insert1({**_SESSION, "system": "syncbox"}, skip_duplicates=True)
     core.Segment.insert1({**_SESSION, "system": "syncbox", "segment_id": "syncbox/a.bin",

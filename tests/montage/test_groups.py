@@ -1,5 +1,5 @@
-from wl_preproc.montage.derive import DerivedMontage, DerivedProbe
-from wl_preproc.montage.groups import DerivedGroup, shared_groups
+from wl_xpreproc.montage.derive import DerivedMontage, DerivedProbe
+from wl_xpreproc.montage.groups import DerivedGroup, shared_groups
 
 A = frozenset(range(8))
 B = frozenset({0, 1, 2, 3, 8, 9, 10, 11})

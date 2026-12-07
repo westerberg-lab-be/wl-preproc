@@ -1,7 +1,7 @@
 """NSLR-HMM's stages, each held to the reference (gated on
-`WLPP_NSLR_REFERENCE`) and to the rule design spec
+`WLXPP_NSLR_REFERENCE`) and to the rule design spec
 `2026-09-27-nslr-design.md` section 1 states (ungated). Pure numpy:
-nothing here imports `wl_preproc.schema`."""
+nothing here imports `wl_xpreproc.schema`."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import pytest
 from tests.eye.detect._nslr_reference import reference
 from tests.eye.detect._nslr_traces import overshoot_trace
 from tests.eye.detect._remodnav_traces import gaze_trace
-from wl_preproc.eye.detect.nslr import (
+from wl_xpreproc.eye.detect.nslr import (
     DEFAULT_NSLR_PARAMS,
     continuous_fit,
     decode,
@@ -205,7 +205,7 @@ def test_forbidden_transitions_are_never_taken():
 
 
 def test_a_zero_speed_segment_turns_to_zero():
-    from wl_preproc.eye.detect.nslr import PieceFit
+    from wl_xpreproc.eye.detect.nslr import PieceFit
 
     piece = PieceFit(splits=[0, 10, 20, 30], times=np.array([0.0, 0.02, 0.04, 0.058]),
                      endpoints=[np.array([0.0, 0.0]), np.array([1.0, 0.0]),
@@ -220,7 +220,7 @@ def test_a_zero_speed_segment_turns_to_zero():
 
 
 def _available(usable):
-    from wl_preproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.labels import Label
 
     return np.array([None if ok else Label.INVALID for ok in usable], dtype=object)
 
@@ -228,7 +228,7 @@ def _available(usable):
 @pytest.mark.parametrize("unusable_fraction", [0.1, 0.9])
 def test_no_run_contains_an_unusable_sample(unusable_fraction):
     """Review Focus 1."""
-    from wl_preproc.eye.detect.nslr import detect_nslr
+    from wl_xpreproc.eye.detect.nslr import detect_nslr
 
     rng = np.random.default_rng(10)
     gaze = gaze_trace(500.0, 10, duration_s=8.0)
@@ -248,7 +248,7 @@ def test_no_run_contains_an_unusable_sample(unusable_fraction):
 def test_pieces_of_one_two_and_zero_samples():
     """Review Focus 2: a one-sample piece is unlabelled, a two-sample piece is
     labelled, and no usable sample at all is no runs."""
-    from wl_preproc.eye.detect.nslr import detect_nslr
+    from wl_xpreproc.eye.detect.nslr import detect_nslr
 
     gaze = np.zeros((7, 2))
     gaze[:, 0] = [0.0, 1.0, 0.0, 2.0, 2.1, 0.0, 0.0]
@@ -264,7 +264,7 @@ def test_pieces_of_one_two_and_zero_samples():
 
 def test_the_shared_velocity_is_ignored():
     """Spec 3: NSLR never differentiates, so the velocity argument changes nothing."""
-    from wl_preproc.eye.detect.nslr import detect_nslr
+    from wl_xpreproc.eye.detect.nslr import detect_nslr
 
     gaze = np.nan_to_num(gaze_trace(500.0, 11, duration_s=4.0))
     usable = np.ones(len(gaze), bool)
@@ -275,8 +275,8 @@ def test_the_shared_velocity_is_ignored():
 
 def test_the_detector_runs_at_the_rigs_real_rate():
     """Review Focus 4."""
-    from wl_preproc.eye.detect.labels import Label
-    from wl_preproc.eye.detect.nslr import detect_nslr
+    from wl_xpreproc.eye.detect.labels import Label
+    from wl_xpreproc.eye.detect.nslr import detect_nslr
 
     gaze = gaze_trace(498.55, 12, duration_s=6.0)
     usable = ~np.isnan(gaze[:, 0])
@@ -293,7 +293,7 @@ def test_a_nan_the_mask_offers_is_withheld_and_leaves_every_other_piece_alone():
     whole eye: all 50 passes ran, and a piece holding no NaN was relabelled.
     `detect_nslr` now withholds non-finite gaze itself, so a NaN the mask
     offers is labelled exactly as if the mask had withheld that sample."""
-    from wl_preproc.eye.detect.nslr import detect_nslr
+    from wl_xpreproc.eye.detect.nslr import detect_nslr
 
     clean = overshoot_trace(500.0, 12, 6.0)
     offered = np.ones(len(clean), bool)
@@ -322,7 +322,7 @@ def test_a_capped_noise_estimate_warns_and_keeps_the_last_pass():
     import warnings
     from dataclasses import replace
 
-    from wl_preproc.eye.detect.nslr import classify
+    from wl_xpreproc.eye.detect.nslr import classify
 
     ts, xy = _trace(500.0, 4)
     capped = replace(DEFAULT_NSLR_PARAMS, max_noise_passes=1)

@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from wl_preproc.synth.recipe import SyntheticTask
-from wl_preproc.synth.recipe import BENCHMARK_RECIPE, CI_RECIPE, BlockSpec, MontageSpec, SessionRecipe
+from wl_xpreproc.synth.recipe import SyntheticTask
+from wl_xpreproc.synth.recipe import BENCHMARK_RECIPE, CI_RECIPE, BlockSpec, MontageSpec, SessionRecipe
 
 
 def test_duration_is_derived_from_blocks():
@@ -89,7 +89,7 @@ def test_channels_default_to_empty_and_the_recipe_names_nothing():
     write_rhs_header, which is the code that owns that convention; write_spikeglx
     names AP0..APn and never consults this field.
     """
-    from wl_preproc.synth.recipe import CI_RECIPE
+    from wl_xpreproc.synth.recipe import CI_RECIPE
 
     assert CI_RECIPE.channels == ()
     assert not hasattr(CI_RECIPE, "resolved_channels")
@@ -98,7 +98,7 @@ def test_channels_default_to_empty_and_the_recipe_names_nothing():
 def test_explicit_channels_are_stored_unchanged():
     """`channels` is the override an emitter reads, so it must survive verbatim —
     including a naming convention that is nobody's default."""
-    from wl_preproc.synth.recipe import CI_RECIPE, ChannelSpec
+    from wl_xpreproc.synth.recipe import CI_RECIPE, ChannelSpec
 
     named = tuple(
         ChannelSpec(name=f"B-{i:03d}", impedance_ohms=2.5e6) for i in range(4)
@@ -114,13 +114,13 @@ def test_channel_count_must_match_the_channel_number():
     import pytest
     from pydantic import ValidationError
 
-    from wl_preproc.synth.recipe import (
+    from wl_xpreproc.synth.recipe import (
         BlockSpec,
         ChannelSpec,
         MontageSpec,
         SessionRecipe,
     )
-    from wl_preproc.synth.recipe import SyntheticTask
+    from wl_xpreproc.synth.recipe import SyntheticTask
 
     with pytest.raises(ValidationError):
         SessionRecipe(
@@ -145,7 +145,7 @@ def test_impedance_must_be_positive():
     import pytest
     from pydantic import ValidationError
 
-    from wl_preproc.synth.recipe import ChannelSpec
+    from wl_xpreproc.synth.recipe import ChannelSpec
 
     with pytest.raises(ValidationError):
         ChannelSpec(name="A-000", impedance_ohms=-1.0)

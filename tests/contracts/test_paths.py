@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from wl_sync.session import SessionId
 
-from wl_preproc.contracts.paths import SYSTEMS, SessionLayout
+from wl_xpreproc.contracts.paths import SYSTEMS, SessionLayout
 
 
 def layout():
@@ -49,7 +49,7 @@ def test_the_xcon_directory_is_named_for_the_role_not_the_vendor():
     controller wl-xcon and the directory with it; `xcon` is also short for
     "experiment controller". wl-xcon has said its tests will import this
     constant.*"""
-    from wl_preproc.contracts.paths import XCON_DIRNAME
+    from wl_xpreproc.contracts.paths import XCON_DIRNAME
 
     assert XCON_DIRNAME == "xcon"
     assert "monkeylogic" not in XCON_DIRNAME
@@ -65,13 +65,13 @@ def test_the_xcon_directory_is_not_an_acquisition_system():
     barcode and needs no alignment, so listing it there would demand an
     extractor that cannot exist and break that assertion.
     """
-    from wl_preproc.contracts.paths import XCON_DIRNAME, SYSTEMS
+    from wl_xpreproc.contracts.paths import XCON_DIRNAME, SYSTEMS
 
     assert XCON_DIRNAME not in SYSTEMS
 
 
 def test_the_xcon_directory_sits_beside_the_system_directories():
-    from wl_preproc.contracts.paths import XCON_DIRNAME
+    from wl_xpreproc.contracts.paths import XCON_DIRNAME
 
     session = layout()
 

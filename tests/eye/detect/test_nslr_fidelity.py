@@ -5,7 +5,7 @@ implementations must fail it:
 - no per-step emission normalisation;
 - no Fisher transform on the turn.
 
-Gated on `WLPP_NSLR_REFERENCE`, which CI sets; pure numpy otherwise."""
+Gated on `WLXPP_NSLR_REFERENCE`, which CI sets; pure numpy otherwise."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ import pytest
 
 from tests.eye.detect._nslr_reference import reference
 from tests.eye.detect._nslr_traces import overshoot_trace
-from wl_preproc.eye.detect import nslr as module
-from wl_preproc.eye.detect.nslr import DEFAULT_NSLR_PARAMS, classify
+from wl_xpreproc.eye.detect import nslr as module
+from wl_xpreproc.eye.detect.nslr import DEFAULT_NSLR_PARAMS, classify
 
 #: 3 s each, because the reference takes ~5-8 s per 1,000 samples. Each of
 #: these contains all four classes (`_nslr_traces.py`), and each was proven

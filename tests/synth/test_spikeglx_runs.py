@@ -14,7 +14,7 @@ spikeinterface = pytest.importorskip("spikeinterface.extractors")
 def _recipe(**update):
     """CI_RECIPE with `update`, VALIDATED: `model_copy(update=...)` runs no
     validator, so a fixture built that way can be one the recipe forbids."""
-    from wl_preproc.synth.recipe import CI_RECIPE, SessionRecipe
+    from wl_xpreproc.synth.recipe import CI_RECIPE, SessionRecipe
 
     return SessionRecipe.model_validate({**CI_RECIPE.model_dump(), **update})
 
@@ -24,8 +24,8 @@ def _fields(meta):
 
 
 def test_a_second_probe_is_its_own_imec_stream(tmp_path):
-    from wl_preproc.ephys.spikeglx_probes import read_run
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = _recipe(extra_probes=[{"serial": "19011110002", "part_number": "NP1032", "bank": 1}])
     generate_session(tmp_path, recipe)
@@ -45,10 +45,10 @@ def test_a_second_probe_is_its_own_imec_stream(tmp_path):
 def test_a_restart_writes_a_second_run_with_the_new_bank(tmp_path):
     """SpikeGLX stops every stream and starts them again: two runs, each with
     its own NI stream and its own probes, the second at the new bank."""
-    from wl_preproc.ephys.spikeglx_probes import read_run
-    from wl_preproc.synth.session import generate_session
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
-    from wl_preproc.timebase.segments import scan_system
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.synth.session import generate_session
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S
+    from wl_xpreproc.timebase.segments import scan_system
 
     recipe = _recipe(spikeglx_restart={"at_s": 9.0, "gap_s": 0.5, "probe_bank": 1})
     generate_session(tmp_path, recipe)
@@ -78,8 +78,8 @@ def test_a_restart_writes_a_second_run_with_the_new_bank(tmp_path):
 
 
 def test_a_restart_that_keeps_the_bank_keeps_the_sites(tmp_path):
-    from wl_preproc.ephys.spikeglx_probes import read_run
-    from wl_preproc.synth.session import generate_session
+    from wl_xpreproc.ephys.spikeglx_probes import read_run
+    from wl_xpreproc.synth.session import generate_session
 
     recipe = _recipe(spikeglx_restart={"at_s": 9.0})
     generate_session(tmp_path, recipe)

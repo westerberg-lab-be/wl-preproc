@@ -3,9 +3,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wl_preproc.eye.calibration import CalibrationMap, CalibrationModel, apply_map
-from wl_preproc.eye.gaze import gaze_trace, purkinje_vector, tracking_loss_fraction
-from wl_preproc.eye.ohdpi import read_columns
+from wl_xpreproc.eye.calibration import CalibrationMap, CalibrationModel, apply_map
+from wl_xpreproc.eye.gaze import gaze_trace, purkinje_vector, tracking_loss_fraction
+from wl_xpreproc.eye.ohdpi import read_columns
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "ohdpi" / "OpenIris-sample.txt"
 _AFFINE = CalibrationModel.AFFINE

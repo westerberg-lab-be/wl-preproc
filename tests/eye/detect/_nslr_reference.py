@@ -2,7 +2,7 @@
 (design spec `2026-09-27-nslr-design.md` section 7). Both are AGPL-3.0,
 used test-only by the requester's decision of 2026-09-27.
 
-`WLPP_NSLR_REFERENCE` names a directory holding the two checkouts at the
+`WLXPP_NSLR_REFERENCE` names a directory holding the two checkouts at the
 pinned commits: `nslr/` (67d03f8...) and `nslr-hmm/` (3598fee...). CI
 fetches them (.github/workflows/ci.yml); locally they live outside the
 repository.
@@ -65,8 +65,8 @@ def _loaded(root: str):
 
 
 def reference():
-    """`(slow_nslr, nslr_hmm)`, or skip when `WLPP_NSLR_REFERENCE` is unset."""
-    root = os.environ.get("WLPP_NSLR_REFERENCE")
+    """`(slow_nslr, nslr_hmm)`, or skip when `WLXPP_NSLR_REFERENCE` is unset."""
+    root = os.environ.get("WLXPP_NSLR_REFERENCE")
     if not root:
-        pytest.skip("WLPP_NSLR_REFERENCE is not set -- see tests/eye/detect/_nslr_reference.py")
+        pytest.skip("WLXPP_NSLR_REFERENCE is not set -- see tests/eye/detect/_nslr_reference.py")
     return _loaded(root)

@@ -105,9 +105,9 @@ from collections import Counter
 import numpy as np
 import pytest
 
-from wl_preproc.synth.recipe import SyntheticTask
-from wl_preproc.ephys.sorter_geometry import kilosort_spacing
-from wl_preproc.synth.recipe import BlockSpec, MontageSpec, SPATIAL_RECIPE
+from wl_xpreproc.synth.recipe import SyntheticTask
+from wl_xpreproc.ephys.sorter_geometry import kilosort_spacing
+from wl_xpreproc.synth.recipe import BlockSpec, MontageSpec, SPATIAL_RECIPE
 
 pytest.importorskip("kilosort")
 pytestmark = pytest.mark.slow
@@ -157,7 +157,7 @@ def _long_recipe(seed):
     relative to the 103 um gap that amplitude on the FAR column never drops
     below ~100 uV for any placement, against this fixture's 8 uV noise floor
     -- checked directly for all three seeds via
-    `wl_preproc.synth.waveforms.unit_templates`, not assumed: worst-case
+    `wl_xpreproc.synth.waveforms.unit_templates`, not assumed: worst-case
     weakest-column peak amplitude was 107.1 uV (seed 20270317), 97.1 uV
     (20270318) and 128.1 uV (20270319).
 
@@ -316,8 +316,8 @@ def test_planted_unit_fragmentation_under_default_and_derived_dminx(tmp_path):
     mechanism verified in KS4's own source, and the design spec's section 7
     amendment for what the tie does and does not settle.
     """
-    from wl_preproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S, write_spikeglx
-    from wl_preproc.synth.timeline import build_timeline
+    from wl_xpreproc.synth.spikeglx import SPIKEGLX_PRE_ROLL_S, write_spikeglx
+    from wl_xpreproc.synth.timeline import build_timeline
 
     per_seed = []
     n_sorts_completed = 0
