@@ -84,6 +84,17 @@ From the review, left for the requester to choose:
 **Environments are never pruned** (spec section 12 left it to the builder): one per wl-xeval commit under
 `<root>/envs/`, removable by hand at any time, since a missing one is built again.
 
+## The suite
+
+With every reference set and `TC_MAX_TRIES=600`:
+
+- **At `9ee4018`:** 4099 passed and 6 failed on each interpreter. The behaviour tests left published files in the
+  shared test database, and later daemon passes tried to publish and correct them. Fixed in `a2324a2`: each behaviour
+  test's planted rows are removed after it.
+- **At `a2324a2`, the two interpreters run side by side:** 4103 passed and 2 failed on each. Both failures were
+  `tests/ingest/test_land_without.py`'s known timing flake (a stalled sync box read as incomplete under load). That
+  file then passed 13 of 13 on each interpreter run alone.
+
 ## Deploy
 
 - **Both units take `--behaviour-root PATH`**, the same path: the daemon runs jobs there, and the responder serves
