@@ -189,7 +189,8 @@ from urllib.parse import parse_qs
 
 from pydantic import ValidationError
 
-from wl_xpreproc.contracts.protocol import ActiveSetRequest, JobRequest, PositionsRequest
+from wl_xpreproc.contracts.protocol import ActiveSetRequest, BehaviourRequest, JobRequest, PositionsRequest
+from wl_xpreproc.responder.actions import DOMAIN_LABELS
 
 _HEALTH_PATH = "/health"
 _JOBS_PATH = "/jobs"
@@ -400,7 +401,7 @@ def _error_body(exc: Exception) -> dict[str, Any]:
 def make_handler(
     token: str,
     health_fn: Callable[[], Any],
-    accept_fn: Callable[[JobRequest], dict],
+    accept_fn: Callable[[JobRequest | BehaviourRequest], dict],
     nwb_list_fn: Callable[[int | None, int | None], dict] | None = None,
     nwb_active_fn: Callable[[ActiveSetRequest], dict] | None = None,
     sessions_list_fn: Callable[[int | None, int | None], dict] | None = None,
@@ -836,7 +837,12 @@ def make_handler(
                 # become a HANDLED 500 with a safe body.
                 self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
             else:
-                self._send_json(200, {"activation": result, "accepted": True})
+                # A behaviour request's answer is the job, whole (spec
+                # section 3.3); a neural one's is unchanged.
+                if isinstance(request, BehaviourRequest):
+                    self._send_json(200, result)
+                else:
+                    self._send_json(200, {"activation": result, "accepted": True})
 
         def _get_since(self, list_fn: Callable[[int | None, int | None], dict]) -> None:
             """`GET /nwb` or `GET /sessions`, `[?since=<cursor>][&limit=<n>]`:
@@ -954,13 +960,30 @@ def make_handler(
             A missing header reads as `"0"` (`self.headers.get`'s own
             default, a digit string) -- an empty body then fails at
             `json.loads(b"")`, still a `ValueError`, just one step later.
+
+            **The model is chosen by `domain`** (design spec
+            `2026-12-07-behaviour-job-design.md` section 3.1): read from the
+            parsed object before validating it, `"behaviour"` is a
+            `BehaviourRequest`; any other published domain, and a missing or
+            non-string one, a `JobRequest`, unchanged, whose own error stands;
+            any other string a `ValueError` naming the domains.
             """
-            return self._parse_body(JobRequest)
+            body = self._read_json()
+            domain = body.get("domain") if isinstance(body, dict) else None
+            if domain == "behaviour":
+                return BehaviourRequest.model_validate(body)
+            if isinstance(domain, str) and domain not in DOMAIN_LABELS:
+                raise ValueError(f"unknown domain {domain!r}; the domains are {', '.join(sorted(DOMAIN_LABELS))}")
+            return JobRequest.model_validate(body)
 
         def _parse_body(self, model):
             """The body as a validated `model`, under exactly the
             `Content-Length`, size and timeout rules `_parse_job_request`
             documents; `PUT /nwb/active` reads its body the same way."""
+            return model.model_validate(self._read_json())
+
+        def _read_json(self):
+            """The body as parsed JSON, under `_parse_body`'s rules."""
             raw_length = self.headers.get("Content-Length", "0")
             if not raw_length.isdigit():
                 raise ValueError(f"Content-Length {raw_length!r} is not a valid non-negative integer")
@@ -968,7 +991,7 @@ def make_handler(
             if length > _MAX_CONTENT_LENGTH:
                 raise ValueError(f"Content-Length {length} exceeds the {_MAX_CONTENT_LENGTH}-byte limit")
             raw = self.rfile.read(length) if length else b""
-            return model.model_validate(json.loads(raw.decode("utf-8")))
+            return json.loads(raw.decode("utf-8"))
 
         # Review Important 5: every verb neither endpoint answers still
         # authenticates FIRST, exactly like do_GET/do_POST -- the

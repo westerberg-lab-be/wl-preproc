@@ -141,6 +141,7 @@ import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from wl_xpreproc.contracts.protocol import BehaviourRequest
 from wl_xpreproc.responder import health, jobs
 from wl_xpreproc.responder import nwb as nwb_endpoints
 from wl_xpreproc.responder import positions as positions_endpoint
@@ -170,6 +171,13 @@ def _translate_accept_errors(request, *, prefix: str) -> dict:
     `dj.errors.LostConnectionError` to confirm one does NOT.
     """
     try:
+        if isinstance(request, BehaviourRequest):
+            # Design spec `2026-12-07-behaviour-job-design.md` section 3: a
+            # behaviour request is its own model, accepted as a job. Read
+            # through the module, so a test's monkeypatch reaches it.
+            from wl_xpreproc.behaviour import accept as behaviour_accept
+
+            return behaviour_accept.accept_behaviour(request, prefix=prefix)
         return jobs.accept(request, prefix=prefix)
     except (KeyReuseError, SupersedeConflict, jobs.RunIdConflict) as exc:
         # Each is a disagreement resending cannot fix: a reused key; a
