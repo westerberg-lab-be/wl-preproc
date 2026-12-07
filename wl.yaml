@@ -376,8 +376,9 @@ status:
   # Was `c44e0a7` until the demo marking's merge `f1c1cf8` on 2026-12-06.
   # Was `f1c1cf8` until lab time's merge `d0c19d1` on 2026-12-06.
   # Was `d0c19d1` until automatic reclamation's merge `d0cb211` on 2026-12-06.
+  # Was `d0cb211` until the rename's merge `6f39f2e` on 2026-12-07.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "d0cb211"
+  describes: "6f39f2e"
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and

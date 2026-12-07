@@ -1,6 +1,12 @@
 # Where this build actually is
 
-**Last updated 2026-12-06**, describing `main` at `d0cb211`: the merge of `feat/auto-reclaim`. `wlxpp daemon --auto-reclaim`
+**Last updated 2026-12-07**, describing `main` at `6f39f2e`: the merge of `feat/rename-xpreproc`. **wl-preproc is
+wl-xpreproc** (`handoffs/2026-12-06-rename-xpreproc.md`). The repository is renamed on GitHub, the checkout is
+`~/GitHub/wl-xpreproc`, and wl-orchestrator's registry has it with the alias `wl-preproc` (its `94ebd0f`). CI read off
+`6f39f2e` is green on both interpreters (`gh run view 47771356941`). wl-phantom has switched (its `0b8fc2a`); wl-xcon
+and wl-xeval switch on wl-xcon's next branch bound for main, and the `wl_preproc` alias goes only after both.
+
+**Before that, `d0cb211`**: the merge of `feat/auto-reclaim`. `wlxpp daemon --auto-reclaim`
 frees a session's scratch copy once every reclamation condition clears unforced and its canonicals have been published
 7 days, at most 5 a pass, through `free_session`, recorded as the daemon's (`handoffs/2026-12-06-auto-reclaim.md`).
 CI read off `d0cb211` is green (`gh run view 47669299553`). The full suite with every reference set passed 4001 on each
