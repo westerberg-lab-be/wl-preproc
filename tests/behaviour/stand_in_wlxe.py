@@ -16,6 +16,7 @@ file's subject, identifier and tasks come from `<xtasks>/stand_in_identity.json`
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import subprocess
@@ -60,16 +61,21 @@ def main() -> int:
         child = subprocess.Popen(["sleep", "600"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         (reports / "child.pid").write_text(str(child.pid))
 
+    if args.task and args.task not in identity["tasks"]:
+        # wl-xeval's `runner.run`, as its CLI reports it: exit 1.
+        print(f"the file records no task {args.task!r}; it records {', '.join(identity['tasks']) or 'none'}",
+              file=sys.stderr)
+        return 1
     folder = reports / identity["subject"] / identity["identifier"]
     folder.mkdir(parents=True, exist_ok=True)
     tasks = [args.task] if args.task else identity["tasks"]
+    # wl-xeval stamps every row it writes with the manifest's `created_at`.
+    created = datetime.datetime.now(datetime.timezone.utc).isoformat()
     rows = []
     for task in tasks:
-        if task not in identity["tasks"]:
-            continue
         if mode == "no_declaration":
             rows.append({"task": task, "status": "no_declaration", "reason": f"wl-xtasks declares no analysis for {task}",
-                         "lines": ["no analysis.toml"], "run_at": "2027-01-05T12:00:00"})
+                         "lines": ["no analysis.toml"], "run_at": created})
             continue
         block = folder / task / "behavior_summary"
         block.mkdir(parents=True, exist_ok=True)
@@ -78,8 +84,12 @@ def main() -> int:
         (block / "numbers.json").write_bytes(numbers)
         (block / "rate.png").write_bytes(b"not a png" if mode == "bad_png" else PNG)
         rows.append({"task": task, "status": "analyzed", "report": f"{task}/report.json", "reason": "",
-                     "run_at": "2027-01-05T12:00:00"})
-    (folder / "manifest.json").write_text(json.dumps({"identifier": identity["identifier"],
+                     "run_at": created})
+    # wl-xeval's `merge_manifest`: the rows of tasks not run this time are kept.
+    manifest = folder / "manifest.json"
+    if manifest.exists():
+        rows += [row for row in json.loads(manifest.read_text()).get("tasks", []) if row.get("task") not in tasks]
+    manifest.write_text(json.dumps({"identifier": identity["identifier"], "created_at": created,
                                                       "subject": identity["subject"], "tasks": rows,
                                                       "side": bool(args.past_from), "pid": os.getpid()}))
     return 0

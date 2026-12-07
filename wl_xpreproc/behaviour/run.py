@@ -47,6 +47,18 @@ def _valid_task(task: object) -> bool:
     return isinstance(task, str) and _NAME_MIN <= len(task) <= _NAME_MAX and bool(_NAME_RULE.fullmatch(task))
 
 
+def _this_run(manifest: dict) -> dict[str, dict]:
+    """Task name to row, for the rows this run of wlxe wrote: those whose
+    `run_at` is the manifest's `created_at`. wl-xeval keeps the rows of tasks
+    it did not run this time (`merge_manifest`), and stamps both from one
+    datetime, so they are compared as written. A manifest without the stamps
+    has no row of this run's."""
+    created = manifest.get("created_at")
+    if created is None:
+        return {}
+    return {row["task"]: row for row in manifest["tasks"] if row.get("run_at") == created}
+
+
 def bounds_for(xeval_checkout: Path | None) -> dict[str, int]:
     """The byte bound of each kind of file, read from the wl-xeval checkout's
     `docs/schemas/`: each schema's top-level `x-max-bytes`, and the PNG's from
@@ -297,7 +309,7 @@ def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAUL
 
     try:
         manifest = json.loads((tree / subject / identifier / "manifest.json").read_text())
-        rows = {row["task"]: row for row in manifest["tasks"]}
+        rows = _this_run(manifest)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return record_error(job, f"wlxe exited 0 but its manifest.json could not be read: {exc}", commits, prefix)
     if job["origin"] == "wl_works":

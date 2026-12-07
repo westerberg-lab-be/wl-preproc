@@ -238,7 +238,9 @@ def test_a_second_run_leaves_the_first_copy_unchanged(dj_conn, prefix, setting):
         assert (config.root / "results" / str(first["result_id"]) / path).read_bytes() == content
 
 
-def test_a_task_the_file_does_not_record_is_an_error(dj_conn, prefix, setting):
+def test_a_task_the_file_does_not_record_is_wlxes_own_error(dj_conn, prefix, setting):
+    """Minor 11: wl-xeval refuses a task the file does not record (exit 1,
+    its own words last on stderr); the stand-in does the same."""
     from wl_xpreproc.behaviour.run import run_job
 
     config, code, xtasks = setting
@@ -247,8 +249,53 @@ def test_a_task_the_file_does_not_record_is_an_error(dj_conn, prefix, setting):
     job = _job(key, task="search")
     run_job(job, config, code, prefix=prefix)
     [result] = _results(job)
-    assert (result["outcome"], result["task"]) == ("error", "search")
-    assert result["reason"] == "task 'search' is not recorded in this file"
+    assert result["outcome"] == "error" and result["task"] is None
+    assert result["reason"].startswith("wlxe exited 1\n")
+    assert result["reason"].endswith("the file records no task 'search'; it records popout")
+
+
+def _identifier_folder(config, key) -> Path:
+    return Path(config.root) / "reports" / key["subject"] / f"{key['subject']}_2027-01-05_01_m1_a1"
+
+
+def test_rows_an_earlier_run_left_are_not_this_runs(dj_conn, prefix, setting):
+    """Minor 1: wl-xeval keeps the rows of tasks it did not run this time;
+    only rows stamped with this run's `created_at` become results."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn14", prefix, config)
+    folder = _identifier_folder(config, key)
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(json.dumps({
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "tasks": [{"task": "rf_map", "status": "analyzed", "run_at": "2026-01-01T00:00:00+00:00"}]}))
+    _stand_in(xtasks, "ok", key)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    assert [result["task"] for result in _results(job)] == ["popout"]
+
+
+def test_a_manifest_with_no_run_stamps_is_one_error(dj_conn, prefix, setting, monkeypatch):
+    """Review Focus 1: a manifest from a wl-xeval that stamps no run has no
+    row of this run's: one error, never a crash."""
+    from wl_xpreproc.behaviour import run
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn15", prefix, config)
+
+    def unstamped(line, timeout_s, home, *args, **kwargs):
+        folder = _identifier_folder(config, key)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "manifest.json").write_text(json.dumps({"tasks": [{"task": "popout", "status": "analyzed"}]}))
+        return 0, ""
+
+    monkeypatch.setattr(run, "_run_wlxe", unstamped)
+    job = _job(key, origin="auto")
+    run.run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error"
+    assert result["reason"] == "wlxe wrote no task's report: the file records no task wl-xeval reads"
 
 
 def test_an_unplaced_file_waits(dj_conn, prefix, setting):
