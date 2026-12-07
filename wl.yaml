@@ -172,8 +172,14 @@ status:
     wl-preproc on 2026-12-06 (import wl_xpreproc, command wlxpp, prefix
     wlxpp_; a wl_preproc alias kept one release;
     docs/handoffs/2026-12-06-rename-xpreproc.md).
+    The behaviour job runs wl-xeval's wlxe on canonical NWB files and serves
+    the frozen results to wl.works (POST /jobs with domain behaviour, GET
+    /behaviour/results); until wl-xeval's ask P1, this repository's NWB
+    reader, every real job's result is an error naming P1
+    (docs/handoffs/2026-12-07-behaviour-job.md).
     Fine-tuning U'n'Eye waits for hand-labelled lab data.
-    Done: automatic reclamation (d0cb211). Before it,
+    Done: the behaviour job. Before it,
+    automatic reclamation (d0cb211). Before it,
     lab time, part 4a (d0c19d1). Before it,
     the demo marking (f1c1cf8). Before it,
     the ethics approval fields (c44e0a7). Before it,
@@ -692,6 +698,19 @@ third_party:
       U'n'Eye's copied classifier imports matplotlib.pyplot at module level,
       though this pipeline draws nothing with it. It arrived only through
       remodnav and kilosort before.
+  - name: git
+    why: >-
+      The behaviour job fetches wl-xeval, wl-xtasks and wl-xcon at their main
+      branch for every job and records the commit each result was made by
+      (wl_xpreproc/behaviour/code.py; design spec
+      2026-12-07-behaviour-job-design.md section 5.2). Needed only where the
+      daemon is given --behaviour-root.
+  - name: uv
+    why: >-
+      Builds the environment wl-xeval runs in, one per (wl-xeval commit,
+      wl-xpreproc commit), apart from this package's own, so wl-xeval's
+      dependencies never enter the daemon's (wl_xpreproc/behaviour/code.py).
+      Needed only where the daemon is given --behaviour-root.
 
 # The only place this edge is written down where another repository can see it.
 # The dependency itself lives in pyproject.toml, which nothing outside this
@@ -742,6 +761,25 @@ publishes:
       A unit of work handed to the pipeline: domain, selection, parameters and
       an idempotency key. A published contract wl.works builds against, and
       its Phase 18b tests run against a fake wl-xpreproc that honours it.
+
+  - name: behaviour-request
+    kind: json-schema
+    at: docs/schemas/behaviour_request.json
+    stability: provisional
+    what: >-
+      POST /jobs with domain "behaviour": one canonical file's activation, a
+      task by its declared name, and the runs, with an idempotency key and no
+      experimenter. Answered {"job", "accepted"}; a retry gets the same.
+
+  - name: behaviour-results
+    kind: json-schema
+    at: docs/schemas/behaviour_results.json
+    stability: provisional
+    what: >-
+      GET /behaviour/results?since=<cursor>: each finished result once, oldest
+      first, with its outcome (ok, not_analysed or error), the commits that
+      made it, and its files' paths, sizes and SHA-256; each file is served
+      unchanged at /behaviour/results/<result_id>/<path>.
 
   - name: health-response
     kind: json-schema
@@ -835,6 +873,21 @@ consumes:
   - name: barcode-codec
     why: >-
       Alignment onto one clock is decoded from the barcodes the sync box emits.
+  - name: wlxe-run
+    why: >-
+      The behaviour job runs `wlxe run` from a fetch of wl-xeval at main, for
+      each job, in a uv environment of its own; each result records the
+      commit it used, so nothing is pinned. It passes a wl-xtasks checkout as
+      --xtasks and wl-xcon's docs/references/library.bib as --library. Not a
+      `requires`: wl-xeval already requires this package for its NWB readers,
+      and the edge back would close a cycle (wl-orchestrator, 2026-12-07, the
+      lab owner's decision). wl-xtasks and wl-xcon are wl-xeval's inputs,
+      declared there.
+  - name: analysis-report-tree
+    why: >-
+      The behaviour job freezes the tree wlxe writes, file by file, and reads
+      each file's byte bound from its schema's x-max-bytes; a file over it is
+      refused, never cut.
   - name: task-event-vocabulary
     why: >-
       TaskEvent 256-4095 is ALLOCATED in wl-xtasks and decoded here. Agreed

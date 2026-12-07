@@ -170,6 +170,7 @@ def build_health(
     root: Path,
     prefix: str = DEFAULT_PREFIX,
     now: datetime.datetime | None = None,
+    behaviour_root: Path | None = None,
 ) -> HealthResponse:
     """The response served at wl.works' polled health check URL.
 
@@ -299,5 +300,5 @@ def build_health(
     # publishing none, since wl.works renders every action as a button any
     # lab member can press. Empty today because no stage exists yet.
     return HealthResponse(
-        verdict=verdict, readings=readings_out, actions=available_actions(prefix=prefix)
+        verdict=verdict, readings=readings_out, actions=available_actions(prefix=prefix, behaviour_root=behaviour_root)
     )

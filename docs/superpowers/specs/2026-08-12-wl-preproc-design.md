@@ -33,7 +33,7 @@ An automated pipeline that runs after every session in an NHP systems neuroscien
 
 Role B is not later work. Three of those five stages are the mechanism by which role A's own outputs are re-run with different parameters, so a design that builds only role A cannot be re-run at all. **Both roles share one job runner** (§11.3): two runners each concluding the machine is free is the defect Plan 22 §2.3 refused for VRAM allocation.
 
-Consequences carried through this spec: a network responder (§11), outbound egress to GitHub to pull `wl-bhveval` and report resolved commit SHAs, and the ability to run tools with nothing to do with ephys.
+Consequences carried through this spec: a network responder (§11), outbound egress to GitHub to pull wl-xeval and wl-xtasks (once called `wl-bhveval`) and report resolved commit SHAs, and the ability to run tools with nothing to do with ephys.
 
 ### 1.1 Guiding principles
 
@@ -759,7 +759,7 @@ Per-channel RMS noise in AP and LFP bands; bad-channel labels (`good` / `dead` /
 
 **Session-level**
 
-Yield (units, good units, units/channel, by area); total drift magnitude; behavioural summary (trials, hit rate, RT distribution, per block); eye quality (tracking-loss %, blink rate, calibration residual); video dropped-frame count. Plus **ELN metadata carried in from wl.works** — probe serials, insertion coordinates, experimenter, subject, recording counts (§11.2).
+Yield (units, good units, units/channel, by area); total drift magnitude; ~~behavioural summary (trials, hit rate, RT distribution, per block)~~ *(struck 2026-12-07: it is wl-xeval's `behavior_summary` and `reaction_times` blocks, run here by the behaviour job, [`2026-12-07-behaviour-job-design.md`](2026-12-07-behaviour-job-design.md) §8)*; eye quality (tracking-loss %, blink rate, calibration residual); video dropped-frame count. Plus **ELN metadata carried in from wl.works** — probe serials, insertion coordinates, experimenter, subject, recording counts (§11.2).
 
 **Monosynaptic connectivity is explicitly not here.** GLM-per-pair over ~500 units is six figures of fits — hours to days. It becomes an on-demand activation under role B, never part of the canonical run.
 
@@ -1284,7 +1284,7 @@ The DataJoint populate daemon **is** that job runner. The responder does not com
 
 | Stage | Domain | What this host runs |
 |---|---|---|
-| Plan 18 · 18b | `behaviour` | Per-task behavioural analysis. Pulls `wl-bhveval` from GitHub, reports the **resolved commit SHA it actually pulled** |
+| Plan 18 · 18b | `behaviour` | Per-task behavioural analysis. Runs wl-xeval's `wlxe` with wl-xtasks' declarations, both fetched from GitHub per job, and reports the **resolved commit SHA of each** *(was `wl-bhveval`, which became wl-xeval; [`2026-12-07-behaviour-job-design.md`](2026-12-07-behaviour-job-design.md))* |
 | Plan 20 · 20b | `neural` | Spike sorting — one run per probe, fanned out from one activation |
 | Plan 24 · 24b | `export` | Trim-and-export an NWB to a block subset for DANDI deposit |
 | Row 27 · 27b | — | `@animal_warper` atlas registration; leaves a ~690 MB output directory |
@@ -1343,7 +1343,7 @@ The five domains are not equally urgent, and the split is clean:
 | **Responder + action list + job queue** | Phase 1 | It is the entry point all five share, and role A's queue is the same queue. Cheap if built with the ingest watcher; expensive to retrofit. |
 | **20b spike sorting on request** | Phase 2 | Ships with the ephys branch — it is the same code with a different trigger. |
 | **24b trim-and-export** | Phase 3 | Ships with NWB export, same reason. |
-| **18b behavioural analysis** | Post-January | Needs `wl-bhveval`, which does not exist yet, plus outbound GitHub egress. |
+| **18b behavioural analysis** | Built 2026-12-07 | The behaviour job ([`2026-12-07-behaviour-job-design.md`](2026-12-07-behaviour-job-design.md)); real files wait on wl-xeval's ask P1, this repository's NWB reader, plus outbound GitHub egress on serv. |
 | **27b atlas registration, 29b calibration** | Post-January | Independent tools with no dependency on anything else here. |
 
 So three of five fold into existing phases at near-zero marginal cost, and two are genuinely later. **The phases above are amended in the table sense rather than restructured** — no phase moves, one line is added to each of 1, 2 and 3.

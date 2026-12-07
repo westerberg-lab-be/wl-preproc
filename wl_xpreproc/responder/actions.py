@@ -29,6 +29,8 @@ being discovered.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from wl_xpreproc.contracts.protocol import Action
 from wl_xpreproc.schema import DEFAULT_PREFIX
 
@@ -107,7 +109,7 @@ def _stage_domains(prefix: str = DEFAULT_PREFIX) -> set[str]:
     }
 
 
-def available_actions(prefix: str = DEFAULT_PREFIX) -> list[Action]:
+def available_actions(prefix: str = DEFAULT_PREFIX, behaviour_root: Path | None = None) -> list[Action]:
     """The actions `build_health` publishes in `HealthResponse.actions`.
 
     One `Action` per domain `_stage_domains` reports as having a computed stage behind it --
@@ -117,6 +119,14 @@ def available_actions(prefix: str = DEFAULT_PREFIX) -> list[Action]:
     underlying state must render identical JSON. Unlike `health.py`'s readings, actions carry
     no `featured`-style priority to sort by instead — wl.works renders every published action,
     not just one — so alphabetical is the simplest order available without inventing one.
+
+    The `behaviour` stage is bespoke, not a `_computed_tables()` entry
+    (design spec `2026-12-07-behaviour-job-design.md` section 5.1), so its
+    action is published when the responder is given the behaviour root and
+    its `results/` folder exists: then it can both take a request and serve
+    the result.
     """
     domains = _stage_domains(prefix=prefix)
+    if behaviour_root is not None and (Path(behaviour_root) / "results").is_dir():
+        domains = domains | {"behaviour"}
     return [Action(name=domain, label=DOMAIN_LABELS[domain]) for domain in sorted(domains)]

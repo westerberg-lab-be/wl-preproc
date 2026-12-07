@@ -1,0 +1,322 @@
+{
+  "$defs": {
+    "ActivationKey": {
+      "additionalProperties": false,
+      "description": "One activation, as wl.works names it back to this host. A naive\n`session_datetime` is UTC, as every one this host issues is.",
+      "properties": {
+        "activation_id": {
+          "minimum": 0,
+          "title": "Activation Id",
+          "type": "integer"
+        },
+        "montage_id": {
+          "maximum": 127,
+          "minimum": -128,
+          "title": "Montage Id",
+          "type": "integer"
+        },
+        "session_datetime": {
+          "format": "date-time",
+          "title": "Session Datetime",
+          "type": "string"
+        },
+        "subject": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Subject",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "session_datetime",
+        "montage_id",
+        "activation_id"
+      ],
+      "title": "ActivationKey",
+      "type": "object"
+    },
+    "BehaviourCommits": {
+      "additionalProperties": false,
+      "description": "The commits a result was made by; null where it never got that far.",
+      "properties": {
+        "wl_xcon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wl Xcon"
+        },
+        "wl_xeval": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wl Xeval"
+        },
+        "wl_xpreproc": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wl Xpreproc"
+        },
+        "wl_xtasks": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wl Xtasks"
+        }
+      },
+      "required": [
+        "wl_xeval",
+        "wl_xtasks",
+        "wl_xcon",
+        "wl_xpreproc"
+      ],
+      "title": "BehaviourCommits",
+      "type": "object"
+    },
+    "BehaviourResultEntry": {
+      "additionalProperties": false,
+      "description": "One finished result: one (file, task), or a job's error before any\ntask was read. Listed once it is finished, and never changed after.",
+      "properties": {
+        "activation": {
+          "$ref": "#/$defs/ActivationKey"
+        },
+        "commits": {
+          "$ref": "#/$defs/BehaviourCommits"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/ResultFile"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "finished_at": {
+          "format": "date-time",
+          "title": "Finished At",
+          "type": "string"
+        },
+        "idempotency_keys": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Idempotency Keys",
+          "type": "array"
+        },
+        "identifier": {
+          "title": "Identifier",
+          "type": "string"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "integer"
+        },
+        "origin": {
+          "enum": [
+            "wl_works",
+            "auto"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "ok",
+            "not_analysed",
+            "error"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "refused": {
+          "items": {
+            "$ref": "#/$defs/RefusedFile"
+          },
+          "title": "Refused",
+          "type": "array"
+        },
+        "result_id": {
+          "title": "Result Id",
+          "type": "integer"
+        },
+        "run_numbers": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Run Numbers"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Started At"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Status"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task"
+        },
+        "tree": {
+          "enum": [
+            "live",
+            "side"
+          ],
+          "title": "Tree",
+          "type": "string"
+        }
+      },
+      "required": [
+        "result_id",
+        "job_id",
+        "origin",
+        "idempotency_keys",
+        "activation",
+        "identifier",
+        "task",
+        "run_numbers",
+        "tree",
+        "outcome",
+        "status",
+        "reason",
+        "commits",
+        "started_at",
+        "finished_at",
+        "files",
+        "refused"
+      ],
+      "title": "BehaviourResultEntry",
+      "type": "object"
+    },
+    "RefusedFile": {
+      "additionalProperties": false,
+      "description": "A file wl-xeval wrote that the copy refused whole: over its bound, a\nPNG without its signature, or a link.",
+      "properties": {
+        "bound": {
+          "title": "Bound",
+          "type": "integer"
+        },
+        "n_bytes": {
+          "title": "N Bytes",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "n_bytes",
+        "bound",
+        "reason"
+      ],
+      "title": "RefusedFile",
+      "type": "object"
+    },
+    "ResultFile": {
+      "additionalProperties": false,
+      "description": "One file of a result's frozen copy, by its path inside the result.",
+      "properties": {
+        "n_bytes": {
+          "title": "N Bytes",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "n_bytes",
+        "sha256"
+      ],
+      "title": "ResultFile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "`GET /behaviour/results?since=<cursor>`: every result after the cursor,\noldest first, and the cursor to send next time. The cursor only\nincreases.",
+  "properties": {
+    "cursor": {
+      "title": "Cursor",
+      "type": "integer"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/BehaviourResultEntry"
+      },
+      "title": "Results",
+      "type": "array"
+    }
+  },
+  "required": [
+    "cursor",
+    "results"
+  ],
+  "title": "BehaviourResults",
+  "type": "object"
+}

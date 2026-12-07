@@ -299,6 +299,9 @@ Sorted alphabetically by `name`, so two polls against the same state render byte
 JSON. When a stage lands, its action appears here with **no change in wl.works** — which
 is what "the host publishes its own action list" was written to buy.
 
+*Amended 2026-12-07:* the `behaviour` stage is not a computed table, so it is not in either list. Its action is
+published when the responder is started with `--behaviour-root` and that root's `results/` exists (§ Behaviour).
+
 ---
 
 ## `POST /jobs`
@@ -1175,6 +1178,80 @@ built keep the value they were built with** (their `quality.reference_source` an
 
 ---
 
+## Behaviour (since 2026-12-07)
+
+The behaviour job runs wl-xeval's `wlxe run` on a canonical NWB file and serves what it wrote, frozen, back over this
+link (design spec `docs/superpowers/specs/2026-12-07-behaviour-job-design.md`). It answers only when the responder is
+started with `--behaviour-root`; the `behaviour` action is published then, and only once that root's `results/`
+exists, so the button never appears on a host that cannot run it.
+
+### `POST /jobs` with `domain: "behaviour"`
+
+`POST /jobs` reads `domain` first and validates the body against that domain's model. A behaviour request is
+[`docs/schemas/behaviour_request.json`](../schemas/behaviour_request.json); every other domain is still
+[`job_request.json`](../schemas/job_request.json), unchanged. An unknown domain is a `422` naming the published ones.
+
+```json
+{
+  "domain": "behaviour",
+  "idempotency_key": "18b-run-0001",
+  "activation": {"subject": "monkeyA", "session_datetime": "2027-01-05T09:00:00", "montage_id": 1, "activation_id": 1},
+  "task": "popout",
+  "run_numbers": [1, 2]
+}
+```
+
+- **No `metadata`, so no experimenter**: a body carrying it is a `422`. The file's metadata was frozen when it was
+  written.
+- `task` is the task's declared name, as wl-xeval names it; `run_numbers` are the file's runs of it, at least one.
+- **Refused with a `422`, before anything is written:** an activation with no NWB file on this host, or one not
+  `written`; a derivative's file; a wl-xcon demo's file; run numbers the session does not hold. A file written but not
+  yet placed on a share is accepted, and its job waits until it is placed.
+- **A task the file does not record is not refused here.** The job runs, and its result is an `error` saying so.
+- **The answer is `200` with `{"job": <id>, "accepted": true}`.** The same key with the same body gets the same answer;
+  the same key with another body is a `409`. A request for the same file, task and runs while a job for them waits or
+  runs is answered with that job, and its key is recorded against it. Once that job has finished, a new key runs it
+  again: that is a re-run.
+- **A request naming only some of the file's runs of the task** runs apart from the file's own history: its result says
+  `tree: "side"`, it reads the earlier reports as its past, and nothing it writes becomes another report's past.
+
+### `GET /behaviour/results`
+
+The log of finished results, by `GET /nwb`'s rules: `?since=<cursor>` and `&limit=<n>`, oldest first, the next cursor
+in the answer. A result is listed once it is finished and never changes after. Its shape is
+[`docs/schemas/behaviour_results.json`](../schemas/behaviour_results.json):
+
+- `result_id`, `job_id`, `origin` (`wl_works`, or `auto` for one this host started itself), and `idempotency_keys`:
+  every wl.works key the job answers, empty for `auto`.
+- `activation` and `identifier`: the file. `task` (null for an error before any task was read), `run_numbers` (null
+  for `auto`), `tree`.
+- `outcome`: `ok`, `not_analysed` (wl-xeval wrote no report for the task; `status` is its manifest's, such as
+  `no_declaration`, with its `reason`), or `error` (with a `reason`: wl-xeval's exit and the last part of its stderr,
+  the time limit, a fetch that failed, or a task the file does not record).
+- `commits`: the wl-xeval, wl-xtasks, wl-xcon and wl-xpreproc commits that made it.
+- `files`: each frozen file's `path`, `n_bytes` and `sha256`. `refused`: each file kept back whole, with its size, its
+  bound and why (over wl-xeval's own byte bound for it, a PNG that is not one, or a link). Nothing is ever cut.
+
+**Until wl-xeval's ask P1, this repository's NWB reader, merges, every real file's result is an `error`** whose reason
+is `wl-xeval cannot read this file: wl-xpreproc publishes no NWB reader yet (wl-xeval's ask P1)`. And until wl-xtasks
+declares a task's analysis, a result that runs is `not_analysed` with status `no_declaration`.
+
+### `GET /behaviour/results/<result_id>/<path>`
+
+One listed file's bytes, unchanged: `application/json` for JSON, `image/png` for a PNG, the first answers on this link
+that may not be JSON. A path the result does not list is a `404`, as is any path that would leave the result's folder.
+A refused file is a `404` whose body carries the refusal's reason. A file whose bytes no longer match its `sha256` is a
+`500` and is never served.
+
+### Analyses this host starts itself
+
+With `wlxpp daemon --auto-analyse` (off unless asked, and needing `--behaviour-root`), the daemon queues one `auto` job
+for each written, placed canonical file, demos included, oldest session first. Their results are in the same log.
+wl.works files its own by key and may ignore these. `wlxpp behaviour rerun SUBJECT SESSION_DATETIME MONTAGE_ID
+ACTIVATION_ID --behaviour-root PATH` queues one more for a file.
+
+---
+
 ## Status codes
 
 Every code this host can return, on any endpoint.
@@ -1494,7 +1571,7 @@ Wants=network-online.target
 Type=simple
 User=wlxpp
 EnvironmentFile=/etc/wlxpp/responder.env
-ExecStart=/opt/wlxpp/venv/bin/wlxpp responder --port 8420 --root /srv/sessions
+ExecStart=/opt/wlxpp/venv/bin/wlxpp responder --port 8420 --root /srv/sessions --behaviour-root /srv/behaviour
 Restart=on-failure
 RestartSec=5s
 
@@ -1568,6 +1645,8 @@ discovering an option.
     description, which a reading's single `label`/`value` string cannot carry
     (`docs/superpowers/specs/2026-09-29-nwb-publishing-design.md` section 6). Job progress
     itself is unchanged by this: still a reading when it arrives.*
+  - *Amended 2026-12-07 for behaviour results: `GET /behaviour/results` is a log of finished results, not a status
+    endpoint. A job's waiting or running is still not observable here.*
 - **No result upload.** wl.works pulls; this host never pushes. Rows 27 and 29 already
   discover their outputs by polling the NAS.
 - **No TLS.** Plan 10 §5.4 makes plain HTTP the stated default for this leg and argues it:

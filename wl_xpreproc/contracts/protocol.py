@@ -388,6 +388,99 @@ class ActivationKey(BaseModel):
     activation_id: Annotated[int, Field(ge=0)]
 
 
+# -- The behaviour job: POST /jobs with domain "behaviour", and GET
+# /behaviour/results (design spec `2026-12-07-behaviour-job-design.md`
+# sections 3.1 and 7). ------------------------------------------------------
+
+
+class BehaviourRequest(BaseModel):
+    """`POST /jobs`, `domain: "behaviour"`: run wl-xeval on one task of one
+    canonical file. It carries no `metadata`, so no person's name (wl.works'
+    ask 2): the file exists, and its metadata was frozen when it was
+    written."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    domain: Literal["behaviour"]
+    idempotency_key: Annotated[str, Field(min_length=1, max_length=64)]
+    activation: ActivationKey
+    # The task's declared name (wl.works' Plan 18 section 15, answer 1).
+    task: Annotated[str, Field(min_length=1, max_length=255)]
+    # The file's runs of that task that wl.works holds.
+    run_numbers: Annotated[list[Annotated[int, Field(ge=1)]], Field(min_length=1)]
+
+
+class BehaviourCommits(BaseModel):
+    """The commits a result was made by; null where it never got that far."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    wl_xeval: str | None
+    wl_xtasks: str | None
+    wl_xcon: str | None
+    wl_xpreproc: str | None
+
+
+class ResultFile(BaseModel):
+    """One file of a result's frozen copy, by its path inside the result."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    path: str
+    n_bytes: int
+    sha256: str
+
+
+class RefusedFile(BaseModel):
+    """A file wl-xeval wrote that the copy refused whole: over its bound, a
+    PNG without its signature, or a link."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    path: str
+    n_bytes: int
+    bound: int
+    reason: str
+
+
+class BehaviourResultEntry(BaseModel):
+    """One finished result: one (file, task), or a job's error before any
+    task was read. Listed once it is finished, and never changed after."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    result_id: int
+    job_id: int
+    origin: Literal["wl_works", "auto"]
+    # Every wl.works key the job answers; empty for "auto".
+    idempotency_keys: list[str]
+    activation: ActivationKey
+    identifier: str
+    task: str | None
+    run_numbers: list[int] | None
+    tree: Literal["live", "side"]
+    outcome: Literal["ok", "not_analysed", "error"]
+    # wl-xeval's manifest status for "not_analysed"; null otherwise.
+    status: str | None
+    reason: str
+    commits: BehaviourCommits
+    started_at: datetime.datetime | None
+    finished_at: datetime.datetime
+    files: list[ResultFile]
+    refused: list[RefusedFile]
+
+
+class BehaviourResults(BaseModel):
+    """`GET /behaviour/results?since=<cursor>`: every result after the cursor,
+    oldest first, and the cursor to send next time. The cursor only
+    increases."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    cursor: int
+    results: list[BehaviourResultEntry]
+
+
 class ActiveSetRequest(BaseModel):
     """`PUT /nwb/active`: the WHOLE set of activations wl.works wants on the
     fast share, every time. Sending the same set twice changes nothing."""

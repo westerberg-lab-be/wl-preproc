@@ -185,11 +185,12 @@ import hmac
 import json
 from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, unquote
 
 from pydantic import ValidationError
 
-from wl_xpreproc.contracts.protocol import ActiveSetRequest, JobRequest, PositionsRequest
+from wl_xpreproc.contracts.protocol import ActiveSetRequest, BehaviourRequest, JobRequest, PositionsRequest
+from wl_xpreproc.responder.actions import DOMAIN_LABELS
 
 _HEALTH_PATH = "/health"
 _JOBS_PATH = "/jobs"
@@ -205,7 +206,13 @@ _POSITIONS_PATH = "/positions"
 # `2026-10-01-session-listing-and-run-requests-design.md` section 2): the
 # other path that takes `?since=<cursor>`.
 _SESSIONS_PATH = "/sessions"
-_CURSOR_PATHS = frozenset({_NWB_PATH, _SESSIONS_PATH})
+# Behaviour results (design spec `2026-12-07-behaviour-job-design.md`
+# section 7): the log takes `?since=<cursor>`; one result's file is
+# `/behaviour/results/<result_id>/<path>`, the one family of paths matched by
+# prefix, and never with a query string.
+_BEHAVIOUR_RESULTS_PATH = "/behaviour/results"
+_BEHAVIOUR_FILE_PREFIX = "/behaviour/results/"
+_CURSOR_PATHS = frozenset({_NWB_PATH, _SESSIONS_PATH, _BEHAVIOUR_RESULTS_PATH})
 
 # The two known paths, mapped to which HTTP method each one answers -- used
 # by both do_GET and do_POST (and do_PUT's five aliases) to decide 404 (path
@@ -400,11 +407,13 @@ def _error_body(exc: Exception) -> dict[str, Any]:
 def make_handler(
     token: str,
     health_fn: Callable[[], Any],
-    accept_fn: Callable[[JobRequest], dict],
+    accept_fn: Callable[[JobRequest | BehaviourRequest], dict],
     nwb_list_fn: Callable[[int | None, int | None], dict] | None = None,
     nwb_active_fn: Callable[[ActiveSetRequest], dict] | None = None,
     sessions_list_fn: Callable[[int | None, int | None], dict] | None = None,
     positions_fn: Callable[[PositionsRequest], dict] | None = None,
+    behaviour_list_fn: Callable[[int | None, int | None], dict] | None = None,
+    behaviour_file_fn: Callable[[int, str], tuple[int, str, bytes]] | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     """Build a `BaseHTTPRequestHandler` subclass closing over `token` and the
     two callables. A fresh class per call -- not a module-level singleton --
@@ -470,6 +479,8 @@ def make_handler(
         _nwb_active_fn = staticmethod(nwb_active_fn) if nwb_active_fn is not None else None
         _sessions_list_fn = staticmethod(sessions_list_fn) if sessions_list_fn is not None else None
         _positions_fn = staticmethod(positions_fn) if positions_fn is not None else None
+        _behaviour_list_fn = staticmethod(behaviour_list_fn) if behaviour_list_fn is not None else None
+        _behaviour_file_fn = staticmethod(behaviour_file_fn) if behaviour_file_fn is not None else None
         # This handler's route table: the two fixed endpoints, plus the NWB
         # ones when their callables were given.
         _paths = {
@@ -478,6 +489,7 @@ def make_handler(
             **({_NWB_ACTIVE_PATH: "PUT"} if nwb_active_fn is not None else {}),
             **({_SESSIONS_PATH: "GET"} if sessions_list_fn is not None else {}),
             **({_POSITIONS_PATH: "PUT"} if positions_fn is not None else {}),
+            **({_BEHAVIOUR_RESULTS_PATH: "GET"} if behaviour_list_fn is not None else {}),
         }
 
         # Review Important 5: BaseHTTPRequestHandler's version_string() joins
@@ -567,6 +579,31 @@ def make_handler(
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _send_bytes(self, status: int, content_type: str, body: bytes) -> None:
+            """`body` as given, typed: a behaviour result's file, the one
+            answer on this link that may not be JSON (a PNG)."""
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _get_behaviour_file(self) -> None:
+            """`GET /behaviour/results/<result_id>/<path>`: a 404 for an id
+            that is not digits or an empty path; the path is percent-decoded
+            and handed over whole, and `behaviour_file_fn` decides the rest."""
+            result_id, _, path = self.path[len(_BEHAVIOUR_FILE_PREFIX):].partition("/")
+            if not (result_id.isascii() and result_id.isdigit()) or not path:
+                self._send_json(404, {"error": "not found"})
+                return
+            try:
+                status, content_type, body = self._behaviour_file_fn(int(result_id), unquote(path))
+            except Exception as exc:  # noqa: BLE001 -- see module docstring's table
+                self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+                return
+            self._send_bytes(status, content_type, body)
 
         def _send_json(self, status: int, payload: dict[str, Any]) -> None:
             """`payload` as a JSON body. Cannot itself raise past this
@@ -683,6 +720,8 @@ def make_handler(
             """
             path, _, query = self.path.partition("?")
             expected = self._paths.get(path)
+            if expected is None and self._behaviour_file_fn is not None and path.startswith(_BEHAVIOUR_FILE_PREFIX):
+                expected = "GET"
             # A query string is `/nwb`'s and `/sessions`' alone; anywhere
             # else it is a path this host does not answer, exactly as before
             # `/nwb` existed.
@@ -705,6 +744,12 @@ def make_handler(
                 return
             if self.path.partition("?")[0] == _SESSIONS_PATH:
                 self._get_since(self._sessions_list_fn)
+                return
+            if self.path.partition("?")[0] == _BEHAVIOUR_RESULTS_PATH:
+                self._get_since(self._behaviour_list_fn)
+                return
+            if self.path.startswith(_BEHAVIOUR_FILE_PREFIX):
+                self._get_behaviour_file()
                 return
             # Otherwise only _HEALTH_PATH answers GET (see _PATH_METHODS).
             try:
@@ -836,7 +881,12 @@ def make_handler(
                 # become a HANDLED 500 with a safe body.
                 self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
             else:
-                self._send_json(200, {"activation": result, "accepted": True})
+                # A behaviour request's answer is the job, whole (spec
+                # section 3.3); a neural one's is unchanged.
+                if isinstance(request, BehaviourRequest):
+                    self._send_json(200, result)
+                else:
+                    self._send_json(200, {"activation": result, "accepted": True})
 
         def _get_since(self, list_fn: Callable[[int | None, int | None], dict]) -> None:
             """`GET /nwb` or `GET /sessions`, `[?since=<cursor>][&limit=<n>]`:
@@ -954,13 +1004,30 @@ def make_handler(
             A missing header reads as `"0"` (`self.headers.get`'s own
             default, a digit string) -- an empty body then fails at
             `json.loads(b"")`, still a `ValueError`, just one step later.
+
+            **The model is chosen by `domain`** (design spec
+            `2026-12-07-behaviour-job-design.md` section 3.1): read from the
+            parsed object before validating it, `"behaviour"` is a
+            `BehaviourRequest`; any other published domain, and a missing or
+            non-string one, a `JobRequest`, unchanged, whose own error stands;
+            any other string a `ValueError` naming the domains.
             """
-            return self._parse_body(JobRequest)
+            body = self._read_json()
+            domain = body.get("domain") if isinstance(body, dict) else None
+            if domain == "behaviour":
+                return BehaviourRequest.model_validate(body)
+            if isinstance(domain, str) and domain not in DOMAIN_LABELS:
+                raise ValueError(f"unknown domain {domain!r}; the domains are {', '.join(sorted(DOMAIN_LABELS))}")
+            return JobRequest.model_validate(body)
 
         def _parse_body(self, model):
             """The body as a validated `model`, under exactly the
             `Content-Length`, size and timeout rules `_parse_job_request`
             documents; `PUT /nwb/active` reads its body the same way."""
+            return model.model_validate(self._read_json())
+
+        def _read_json(self):
+            """The body as parsed JSON, under `_parse_body`'s rules."""
             raw_length = self.headers.get("Content-Length", "0")
             if not raw_length.isdigit():
                 raise ValueError(f"Content-Length {raw_length!r} is not a valid non-negative integer")
@@ -968,7 +1035,7 @@ def make_handler(
             if length > _MAX_CONTENT_LENGTH:
                 raise ValueError(f"Content-Length {length} exceeds the {_MAX_CONTENT_LENGTH}-byte limit")
             raw = self.rfile.read(length) if length else b""
-            return model.model_validate(json.loads(raw.decode("utf-8")))
+            return json.loads(raw.decode("utf-8"))
 
         # Review Important 5: every verb neither endpoint answers still
         # authenticates FIRST, exactly like do_GET/do_POST -- the

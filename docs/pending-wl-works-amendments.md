@@ -1,9 +1,36 @@
 # Amendments to wl-works
 
-**Twenty-four are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30, one 2026-12-01, one 2026-12-02, two 2026-12-03, two 2026-12-05.** The earlier two
+**Twenty-five are outstanding: two opened 2026-08-22, one 2026-09-28, one 2026-09-29, two 2026-09-30, one 2026-10-01, one 2026-10-05, one 2026-10-14, one 2026-10-18, one 2026-11-07, one 2026-11-20, two 2026-11-24, two 2026-11-28, one 2026-11-29, one 2026-11-30, one 2026-12-01, one 2026-12-02, two 2026-12-03, two 2026-12-05, one 2026-12-07.** The earlier two
 batches are closed; their records are kept below, because
 [`specs/2026-08-12-wl-preproc-design.md`](superpowers/specs/2026-08-12-wl-preproc-design.md)
 §14 items 10–11 point at it and a reference that dead-ends teaches nothing.
+
+---
+
+# OPEN — the behaviour job: 18b's requests, a results log, and each result's files
+
+**Added by the behaviour job (2026-12-07).** Opened with
+[`specs/2026-12-07-behaviour-job-design.md`](superpowers/specs/2026-12-07-behaviour-job-design.md), which answers
+wl.works' three asks for Plan 18's 18b and wl-xeval's P3. **Shipped at that merge**, not before. The protocol document's
+`## Behaviour` section ([`ops/lab-host-protocol.md`](ops/lab-host-protocol.md)) is the full text.
+
+- **Ask 1, results:** `GET /behaviour/results?since=<cursor>` lists each finished result once, oldest first
+  (`docs/schemas/behaviour_results.json`), and `GET /behaviour/results/<result_id>/<path>` serves each listed file
+  unchanged, PNGs as `image/png`. Each file has wl-xeval's own byte bound; one over it is refused whole and listed
+  under `refused` with its reason. An error is a result whose `outcome` is `error`, with its reason.
+- **Ask 2, no experimenter:** `POST /jobs` with `domain: "behaviour"` is its own model
+  (`docs/schemas/behaviour_request.json`) with no `metadata` at all. `job_request.json` is unchanged.
+- **Ask 3, one request per (file, task):** a request names the canonical file's activation, the task by its declared
+  name, and the runs. The answer is `{"job": <id>, "accepted": true}`. A request for the same file, task and runs
+  while a job for them waits or runs joins it; after it finished, a new key re-runs it. A request naming only some of
+  the task's runs is analysed apart (`tree: "side"`).
+- **Results this host starts itself** (`origin: "auto"`, empty `idempotency_keys`) are in the same log, once the
+  requester turns `--auto-analyse` on after P1. Whether 18b's go-live adopts them is wl.works' to decide.
+- **Until wl-xeval's ask P1 merges, every real file's result is an `error` naming P1.** Until wl-xtasks declares a
+  task's analysis, a result that runs is `not_analysed` with status `no_declaration`.
+- **Refused with a `422`:** a file not written on this host, a derivative's, a demo's, run numbers the session lacks,
+  a body with `metadata`, and an unknown `domain`.
+- **The `behaviour` action** is published only by a responder started with `--behaviour-root`.
 
 ---
 

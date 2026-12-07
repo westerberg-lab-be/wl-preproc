@@ -1577,8 +1577,10 @@ def test_a_real_key_reuse_conflict_through_the_translation_seam_is_409(
     # _reject_key_reuse compares (task_type, origin, payload, requested_by)
     # against what this key already produced, and origin is always
     # "wl_works" (accept() hardcodes it), so varying domain is enough to
-    # trip it without needing a second subject or session.
-    payload_b = dict(payload_a, domain="a-materially-different-domain")
+    # trip it without needing a second subject or session. A published domain
+    # read as a `JobRequest` (`export`): an unpublished one is refused before
+    # any key is read (behaviour-job design spec section 3.1).
+    payload_b = dict(payload_a, domain="export")
 
     first_status, _ = _request(f"{base}/jobs", method="POST", token=TOKEN, body=payload_a)
     second_status, second_body = _request(f"{base}/jobs", method="POST", token=TOKEN, body=payload_b)
