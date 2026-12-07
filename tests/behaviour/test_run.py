@@ -73,6 +73,14 @@ def _files(result: dict) -> dict[str, dict]:
     return {row["path"]: row for row in (behaviour.BehaviourResult.File & {"result_id": result["result_id"]}).to_dicts()}
 
 
+def _refused(result: dict) -> list[dict]:
+    from wl_xpreproc.schema import behaviour
+
+    return [{k: row[k] for k in ("path", "n_bytes", "bound", "reason")}
+            for row in (behaviour.BehaviourResult.Refused & {"result_id": result["result_id"]}).to_dicts(
+                order_by="path")]
+
+
 def _placed(subject, prefix, config, **kwargs):
     return placed_canonical(subject, prefix=prefix, share_root=config.slow.mount, runs={1: "popout", 2: "popout"},
                             **kwargs)
@@ -419,3 +427,90 @@ def test_a_child_left_after_a_normal_exit_is_killed(dj_conn, prefix, setting):
         time.sleep(0.1)
     else:
         pytest.fail(f"wlxe's child {child} outlived wlxe")
+
+
+def test_the_manifest_is_read_under_the_lock(dj_conn, prefix, setting, monkeypatch):
+    """Minor 2: the manifest that decides the outcomes is read under
+    wl-xeval's identifier lock, so a wlxe holding it is waited for."""
+    import fcntl
+    import threading
+
+    from wl_xpreproc.behaviour import run
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn16", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    real = run._run_wlxe
+    held = threading.Event()
+
+    def rewrite_under_the_lock():
+        folder = _identifier_folder(config, key)
+        with open(folder.parent / f".{folder.name}.lock", "a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            held.set()
+            time.sleep(0.5)
+            manifest = json.loads((folder / "manifest.json").read_text())
+            for row in manifest["tasks"]:
+                row["status"] = "no_declaration"
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+    def run_then_hold(*args, **kwargs):
+        out = real(*args, **kwargs)
+        threading.Thread(target=rewrite_under_the_lock).start()
+        held.wait(10)
+        return out
+
+    monkeypatch.setattr(run, "_run_wlxe", run_then_hold)
+    job = _job(key, origin="auto")
+    run.run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "not_analysed"
+
+
+def test_a_linked_identifier_folder_is_an_error(dj_conn, prefix, setting):
+    """Minor 3: nothing is read through a linked identifier folder."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn17", prefix, config)
+    _stand_in(xtasks, "link_identifier", key)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "is a link" in result["reason"]
+
+
+def test_a_linked_task_folder_is_refused_whole(dj_conn, prefix, setting):
+    """Minor 3: a linked task folder is one refusal; nothing under it is copied."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn18", prefix, config)
+    _stand_in(xtasks, "link_task", key)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "ok" and set(_files(result)) == {"manifest.json"}
+    assert _refused(result) == [{"path": "popout/", "n_bytes": 0, "bound": 0, "reason": "a link"}]
+
+
+def test_an_oversize_file_is_refused_unread(dj_conn, prefix, setting, monkeypatch):
+    """Minor 4: a file over its bound is refused from its size, never read."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn19", prefix, config)
+    _stand_in(xtasks, "oversize", key)
+    real = Path.read_bytes
+
+    def read_bytes(self):
+        assert self.name != "numbers.json", "an oversize file was read"
+        return real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "ok"
+    assert "popout/behavior_summary/numbers.json" in [row["path"] for row in _refused(result)]

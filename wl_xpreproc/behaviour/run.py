@@ -14,6 +14,7 @@ refused whole and listed with its reason: never cut, never served."""
 
 from __future__ import annotations
 
+import contextlib
 import datetime
 import fcntl
 import hashlib
@@ -21,6 +22,7 @@ import json
 import os
 import signal
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 from wl_xpreproc.behaviour.accept import _NAME_MAX, _NAME_MIN, _NAME_RULE
@@ -148,52 +150,72 @@ def record_error(job: dict, reason: str, commits: dict, prefix: str = DEFAULT_PR
     return 1
 
 
-def freeze(tree_root: Path, subject: str, identifier: str, task: str, result_id: int, bounds: dict[str, int],
-           root: Path) -> tuple[list[dict], list[dict]]:
-    """Copy `manifest.json` and every regular file under `<task>/` of the
-    identifier's folder in `tree_root` into `<root>/results/<result_id>/`,
-    under wl-xeval's identifier lock. Returns `(files, refused)`: each file's
-    path, size and SHA-256; each refusal's path, size, bound and reason."""
-    folder = Path(tree_root) / subject / identifier
-    target = Path(root) / "results" / str(result_id)
-    files: list[dict] = []
-    refused: list[dict] = []
-    lock = Path(tree_root) / subject / f".{identifier}.lock"
+@contextlib.contextmanager
+def identifier_lock(tree: Path, subject: str, identifier: str) -> Iterator[None]:
+    """Hold wl-xeval's lock for the identifier (`<tree>/<subject>/.<identifier>.lock`,
+    an exclusive `flock`), as `wl_xeval/report.py`'s `locked` takes it."""
+    lock = Path(tree) / subject / f".{identifier}.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     with open(lock, "a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         try:
-            candidates = [folder / "manifest.json"]
-            for directory, dirnames, filenames in os.walk(folder / task):
-                for name in sorted(dirnames):
-                    if (Path(directory) / name).is_symlink():
-                        candidates.append(Path(directory) / name)
-                candidates += [Path(directory) / name for name in sorted(filenames)]
-            for source in candidates:
-                path = source.relative_to(folder).as_posix()
-                bound, refusal = _bound(path, bounds)
-                if source.is_symlink():
-                    refused.append({"path": path, "n_bytes": 0, "bound": bound, "reason": "a link"})
-                    continue
-                if not source.is_file():
-                    continue
-                body = source.read_bytes()
-                if refusal is None and len(body) > bound:
-                    refusal = f"{len(body)} bytes, over its bound of {bound}"
-                if refusal is None and path.endswith(".png") and not body.startswith(PNG_SIGNATURE):
-                    refusal = "not a PNG"
-                if refusal is not None:
-                    refused.append({"path": path, "n_bytes": len(body), "bound": bound, "reason": refusal})
-                    continue
-                destination = target / path
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                partial = destination.with_name(destination.name + ".partial")
-                partial.write_bytes(body)
-                partial.rename(destination)
-                destination.chmod(0o444)
-                files.append({"path": path, "n_bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()})
+            yield
         finally:
             fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def freeze(tree_root: Path, subject: str, identifier: str, task: str, result_id: int, bounds: dict[str, int],
+           root: Path) -> tuple[list[dict], list[dict]]:
+    """Copy `manifest.json` and every regular file under `<task>/` of the
+    identifier's folder in `tree_root` into `<root>/results/<result_id>/`.
+    The caller holds `identifier_lock`. Returns `(files, refused)`: each
+    file's path, size and SHA-256; each refusal's path, size, bound and
+    reason. A linked task folder is one refusal, `<task>/`, and nothing
+    under it is read; a file over its bound is refused from its size."""
+    folder = Path(tree_root) / subject / identifier
+    target = Path(root) / "results" / str(result_id)
+    files: list[dict] = []
+    refused: list[dict] = []
+    candidates = [folder / "manifest.json"]
+    if (folder / task).is_symlink():
+        refused.append({"path": f"{task}/", "n_bytes": 0, "bound": 0, "reason": "a link"})
+    else:
+        for directory, dirnames, filenames in os.walk(folder / task):
+            for name in sorted(dirnames):
+                if (Path(directory) / name).is_symlink():
+                    candidates.append(Path(directory) / name)
+            candidates += [Path(directory) / name for name in sorted(filenames)]
+    for source in candidates:
+        path = source.relative_to(folder).as_posix()
+        bound, refusal = _bound(path, bounds)
+        if source.is_symlink():
+            refused.append({"path": path, "n_bytes": 0, "bound": bound, "reason": "a link"})
+            continue
+        if not source.is_file():
+            continue
+        size = source.stat().st_size
+        if refusal is None and size > bound:
+            refused.append({"path": path, "n_bytes": size, "bound": bound,
+                            "reason": f"{size} bytes, over its bound of {bound}"})
+            continue
+        if refusal is not None:
+            refused.append({"path": path, "n_bytes": size, "bound": bound, "reason": refusal})
+            continue
+        body = source.read_bytes()
+        if len(body) > bound:
+            refusal = f"{len(body)} bytes, over its bound of {bound}"
+        elif path.endswith(".png") and not body.startswith(PNG_SIGNATURE):
+            refusal = "not a PNG"
+        if refusal is not None:
+            refused.append({"path": path, "n_bytes": len(body), "bound": bound, "reason": refusal})
+            continue
+        destination = target / path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        partial = destination.with_name(destination.name + ".partial")
+        partial.write_bytes(body)
+        partial.rename(destination)
+        destination.chmod(0o444)
+        files.append({"path": path, "n_bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()})
     return files, refused
 
 
@@ -307,6 +329,21 @@ def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAUL
     if exit_code != 0:
         return record_error(job, f"wlxe exited {exit_code}\n{stderr}".rstrip("\n"), commits, prefix)
 
+    # Minor 2: the manifest that decides the outcomes, and every copy made
+    # from it, are read under one hold of wl-xeval's lock.
+    with identifier_lock(tree, subject, identifier):
+        return _read_and_record(job, code, tree=tree, subject=subject, identifier=identifier, root=root,
+                                prefix=prefix)
+
+
+def _read_and_record(job: dict, code: Code, *, tree: Path, subject: str, identifier: str,
+                     root: Path, prefix: str) -> int:
+    """The results of the run whose report tree is `tree`; the caller holds
+    the identifier's lock."""
+    commits = code.commits
+    if (tree / subject).is_symlink() or (tree / subject / identifier).is_symlink():
+        return record_error(job, "wlxe's report folder for this file is a link, so nothing was read from it",
+                            commits, prefix)
     try:
         manifest = json.loads((tree / subject / identifier / "manifest.json").read_text())
         rows = _this_run(manifest)

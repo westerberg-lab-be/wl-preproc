@@ -1,7 +1,8 @@
 """A stand-in for `wlxe run` (wl-xeval's CLI), for the behaviour job's tests.
 
 It parses `wlxe run`'s options and does what `<xtasks>/stand_in_mode` says:
-ok, no_declaration, exit3, exit1, hang, fork_and_hang, fork_and_exit, oversize, bad_png. The
+ok, no_declaration, exit3, exit1, hang, fork_and_hang, fork_and_exit, oversize, bad_png,
+link_identifier, link_task. The
 file's subject, identifier and tasks come from `<xtasks>/stand_in_identity.json`
 (the real `wlxe` reads them from the NWB file). It records its argv in
 `<reports>/argv.json` and writes the report tree as wl-xeval lays it out
@@ -67,6 +68,12 @@ def main() -> int:
               file=sys.stderr)
         return 1
     folder = reports / identity["subject"] / identity["identifier"]
+    if mode == "link_identifier" and not folder.exists():
+        # The identifier's folder is a link to one outside the tree.
+        elsewhere = reports.parent / "elsewhere" / identity["identifier"]
+        elsewhere.mkdir(parents=True, exist_ok=True)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        folder.symlink_to(elsewhere)
     folder.mkdir(parents=True, exist_ok=True)
     tasks = [args.task] if args.task else identity["tasks"]
     # wl-xeval stamps every row it writes with the manifest's `created_at`.
@@ -77,6 +84,11 @@ def main() -> int:
             rows.append({"task": task, "status": "no_declaration", "reason": f"wl-xtasks declares no analysis for {task}",
                          "lines": ["no analysis.toml"], "run_at": created})
             continue
+        if mode == "link_task" and not (folder / task).exists():
+            # The task's folder is a link to one outside the tree.
+            elsewhere = reports.parent / "elsewhere" / task
+            elsewhere.mkdir(parents=True, exist_ok=True)
+            (folder / task).symlink_to(elsewhere)
         block = folder / task / "behavior_summary"
         block.mkdir(parents=True, exist_ok=True)
         (folder / task / "report.json").write_text(json.dumps({"task": task, "at": time.time_ns()}))
