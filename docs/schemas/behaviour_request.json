@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "ActivationKey": {
+      "additionalProperties": false,
+      "description": "One activation, as wl.works names it back to this host. A naive\n`session_datetime` is UTC, as every one this host issues is.",
+      "properties": {
+        "activation_id": {
+          "minimum": 0,
+          "title": "Activation Id",
+          "type": "integer"
+        },
+        "montage_id": {
+          "maximum": 127,
+          "minimum": -128,
+          "title": "Montage Id",
+          "type": "integer"
+        },
+        "session_datetime": {
+          "format": "date-time",
+          "title": "Session Datetime",
+          "type": "string"
+        },
+        "subject": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Subject",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "session_datetime",
+        "montage_id",
+        "activation_id"
+      ],
+      "title": "ActivationKey",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "`POST /jobs`, `domain: \"behaviour\"`: run wl-xeval on one task of one\ncanonical file. It carries no `metadata`, so no person's name (wl.works'\nask 2): the file exists, and its metadata was frozen when it was\nwritten.",
+  "properties": {
+    "activation": {
+      "$ref": "#/$defs/ActivationKey"
+    },
+    "domain": {
+      "const": "behaviour",
+      "title": "Domain",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "run_numbers": {
+      "items": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "minItems": 1,
+      "title": "Run Numbers",
+      "type": "array"
+    },
+    "task": {
+      "maxLength": 255,
+      "minLength": 1,
+      "title": "Task",
+      "type": "string"
+    }
+  },
+  "required": [
+    "domain",
+    "idempotency_key",
+    "activation",
+    "task",
+    "run_numbers"
+  ],
+  "title": "BehaviourRequest",
+  "type": "object"
+}

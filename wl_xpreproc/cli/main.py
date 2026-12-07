@@ -26,6 +26,8 @@ from wl_xpreproc.contracts.manifest import SessionManifest
 from wl_xpreproc.contracts.nwb_description import NwbDescription
 from wl_xpreproc.contracts.protocol import (
     ActiveSetRequest,
+    BehaviourRequest,
+    BehaviourResults,
     HealthResponse,
     JobRequest,
     NwbListing,
@@ -50,6 +52,8 @@ EXPORTED_MODELS: dict[str, type[BaseModel]] = {
     "nwb_listing": NwbListing,
     "session_listing": SessionListing,
     "positions_request": PositionsRequest,
+    "behaviour_request": BehaviourRequest,
+    "behaviour_results": BehaviourResults,
 }
 
 
