@@ -11,6 +11,7 @@ commit, the reader that reads every file this host has written."""
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -25,6 +26,8 @@ _REPOSITORIES = ("wl-xeval", "wl-xtasks", "wl-xcon")
 # on `main`), passed to `wlxe` as `--library` so a report's citation keys are
 # checked.
 _LIBRARY = Path("docs/references/library.bib")
+# Written into an environment once its build finished.
+_BUILT = ".wl-xpreproc-built"
 
 
 class CodeUnavailable(Exception):
@@ -121,8 +124,14 @@ def resolve(config: BehaviourConfig) -> Code:
     xeval_clone, xeval = checkouts["wl-xeval"]
     env = Path(config.root) / "envs" / f"{xeval[:12]}-{xpreproc[:12]}"
     wlxe = env / "bin" / "wlxe"
-    if not wlxe.exists():
+    built = env / _BUILT
+    if not (built.exists() and wlxe.exists()):
+        # Built only once its build finished: a failed or interrupted one is
+        # removed and built again, never reused (the final review's I3). A
+        # venv is built where it stays, since its scripts name their path.
+        shutil.rmtree(env, ignore_errors=True)
         wlxe = config.build_env(env, xeval_clone, Path(config.xpreproc_source))
+        built.write_text(f"wl-xeval {xeval}\nwl-xpreproc {xpreproc}\n")
     return Code(wlxe=wlxe, xtasks=checkouts["wl-xtasks"][0], library=checkouts["wl-xcon"][0] / _LIBRARY,
                 xeval=xeval_clone,
                 commits={"wl_xeval": xeval, "wl_xtasks": checkouts["wl-xtasks"][1],

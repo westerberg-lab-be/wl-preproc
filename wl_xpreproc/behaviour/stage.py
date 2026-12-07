@@ -143,9 +143,13 @@ def _run_waiting(config: BehaviourConfig, prefix: str) -> tuple[int, list[str]]:
     from wl_xpreproc.schema import behaviour
 
     # Review Focus 1: a job a crash left running is run again; under the
-    # lock nothing else can be running it.
+    # lock nothing else can be running it. One that already has results was
+    # finished in the same transaction as them, so it is finished, never run
+    # twice (the final review's I2).
     for job_id in (behaviour.BehaviourJob & {"state": "running"}).to_arrays("job_id"):
-        behaviour.BehaviourJob.update1({"job_id": int(job_id), "state": "waiting", "started_at": None})
+        done = len(behaviour.BehaviourResult & {"job_id": int(job_id)}) > 0
+        behaviour.BehaviourJob.update1({"job_id": int(job_id), "state": "finished" if done else "waiting",
+                                        **({} if done else {"started_at": None})})
     waiting = (behaviour.BehaviourJob & {"state": "waiting"}).to_dicts(order_by=["session_datetime", "job_id"])
     placed = {tuple(a[k] for k in _ACTIVATION) for a in _placed([{k: j[k] for k in _ACTIVATION} for j in waiting])}
     written = 0
@@ -159,18 +163,19 @@ def _run_waiting(config: BehaviourConfig, prefix: str) -> tuple[int, list[str]]:
             try:
                 code = resolve(config)
             except CodeUnavailable as exc:
+                # An error result, the job finished with it.
                 written += record_error(job, str(exc), {}, prefix)
-            else:
-                count = run_job(job, config, code, prefix)
-                if count == 0:
-                    # Its file left its share between the check and the run.
-                    behaviour.BehaviourJob.update1({"job_id": job["job_id"], "state": "waiting", "started_at": None})
-                    continue
-                written += count
+                continue
+            count = run_job(job, config, code, prefix)
+            if count is None:
+                # Its file left its share between the check and the run.
+                behaviour.BehaviourJob.update1({"job_id": job["job_id"], "state": "waiting", "started_at": None})
+                continue
+            # `run_job` finished the job with its results.
+            written += count
         except Exception as exc:  # noqa: BLE001 -- one job's failure must not stop the others
             behaviour.BehaviourJob.update1({"job_id": job["job_id"], "state": "waiting", "started_at": None})
             errors.append(f"Behaviour: job {job['job_id']} failed and waits for the next pass: "
                           f"{type(exc).__name__}: {exc}")
             continue
-        behaviour.BehaviourJob.update1({"job_id": job["job_id"], "state": "finished", "finished_at": _now()})
     return written, errors

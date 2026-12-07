@@ -96,3 +96,25 @@ def test_an_env_is_built_once_per_pair(tmp_path):
     _push_another(tmp_path / "work" / "wl-xeval")
     resolve(config)
     assert len(built) == 2 and built[0] != built[1]
+
+
+def test_an_unfinished_environment_is_built_again(tmp_path):
+    """The review's I3: an environment counts as built only once its build
+    finished; a failed or interrupted one is removed and built again."""
+    built = []
+
+    def build_env(env: Path, xeval: Path, source: Path) -> Path:
+        built.append(env.name)
+        wlxe = env / "bin" / "wlxe"
+        wlxe.parent.mkdir(parents=True, exist_ok=True)
+        wlxe.write_text("#!/bin/sh\n")
+        if len(built) == 1:
+            raise CodeUnavailable("installing wl-xeval: the network went away")
+        return wlxe
+
+    config = _config(tmp_path, build_env=build_env)
+    with pytest.raises(CodeUnavailable):
+        resolve(config)
+    resolve(config)
+    resolve(config)
+    assert len(built) == 2

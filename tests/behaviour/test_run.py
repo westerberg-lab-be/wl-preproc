@@ -257,5 +257,118 @@ def test_an_unplaced_file_waits(dj_conn, prefix, setting):
     config, code, xtasks = setting
     key = _placed("bhvrn10", prefix, config, placed=False)
     job = _job(key)
-    assert run_job(job, config, code, prefix=prefix) == 0
+    assert run_job(job, config, code, prefix=prefix) is None
     assert _results(job) == []
+
+
+def _state(job: dict) -> str:
+    from wl_xpreproc.schema import behaviour
+
+    return (behaviour.BehaviourJob & {"job_id": job["job_id"]}).fetch1("state")
+
+
+def test_run_job_finishes_the_job_with_its_results(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn11", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    job = _job(key)
+    run_job(job, config, code, prefix=prefix)
+    assert _state(job) == "finished"
+
+
+def test_a_file_with_no_tasks_is_one_error(dj_conn, prefix, setting):
+    """The review's I1: wlxe exits 0 with a manifest of no rows."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn12", prefix, config)
+    _stand_in(xtasks, "ok", key, tasks=())
+    job = _job(key, origin="auto")
+    assert run_job(job, config, code, prefix=prefix) == 1
+    [result] = _results(job)
+    assert (result["outcome"], result["task"]) == ("error", None)
+    assert result["reason"] == "wlxe wrote no task's report: the file records no task wl-xeval reads"
+    assert _state(job) == "finished"
+
+
+def test_a_failure_while_recording_leaves_one_error_and_no_copies(dj_conn, prefix, setting, monkeypatch):
+    """The review's I2: a job's results are written all together or not at
+    all, and a copy made for results that were rolled back is removed."""
+    from wl_xpreproc.behaviour import run
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn13", prefix, config)
+    _stand_in(xtasks, "ok", key, tasks=("popout", "rf_map"))
+    real_freeze = run.freeze
+    calls = []
+
+    def freeze_then_fail(*args, **kwargs):
+        calls.append(args)
+        out = real_freeze(*args, **kwargs)
+        if len(calls) == 2:
+            raise OSError("the disk went away")
+        return out
+
+    monkeypatch.setattr(run, "freeze", freeze_then_fail)
+    job = _job(key, origin="auto")
+    assert run.run_job(job, config, code, prefix=prefix) == 1
+    [result] = _results(job)
+    assert (result["outcome"], result["task"]) == ("error", None)
+    assert result["reason"] == "recording wlxe's results failed: OSError: the disk went away"
+    assert _state(job) == "finished"
+    assert sorted(p.name for p in (config.root / "results").iterdir()) == []
+
+
+def test_a_wlxe_that_cannot_start_is_an_error(dj_conn, prefix, setting):
+    import dataclasses
+
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn14", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    job = _job(key)
+    run_job(job, config, dataclasses.replace(code, wlxe=config.root / "no-such-wlxe"), prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and result["reason"].startswith("wlxe could not be started: ")
+    assert _state(job) == "finished"
+
+
+def test_wlxe_runs_away_from_the_daemons_home_and_folder(dj_conn, prefix, setting):
+    """Spec section 5.3: it has no credentials, so it reads no config file
+    from the daemon's home or working folder."""
+    import os
+
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn15", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    run_job(_job(key), config, code, prefix=prefix)
+    where = json.loads((config.root / "reports" / "where.json").read_text())
+    assert Path(where["home"]).resolve() == (config.root / "home").resolve()
+    assert Path(where["cwd"]).resolve() == (config.root / "home").resolve()
+    assert where["home"] != os.environ.get("HOME")
+
+
+def test_a_child_left_after_a_normal_exit_is_killed(dj_conn, prefix, setting):
+    """Review Focus 4, after an exit rather than a hang."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn16", prefix, config)
+    _stand_in(xtasks, "fork_and_exit", key)
+    job = _job(key)
+    run_job(job, config, code, prefix=prefix)
+    assert [r["outcome"] for r in _results(job)] == ["ok"]
+    child = int((config.root / "reports" / "child.pid").read_text())
+    for _ in range(50):
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail(f"wlxe's child {child} outlived wlxe")

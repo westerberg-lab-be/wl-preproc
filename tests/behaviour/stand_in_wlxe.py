@@ -1,7 +1,7 @@
 """A stand-in for `wlxe run` (wl-xeval's CLI), for the behaviour job's tests.
 
 It parses `wlxe run`'s options and does what `<xtasks>/stand_in_mode` says:
-ok, no_declaration, exit3, exit1, hang, fork_and_hang, oversize, bad_png. The
+ok, no_declaration, exit3, exit1, hang, fork_and_hang, fork_and_exit, oversize, bad_png. The
 file's subject, identifier and tasks come from `<xtasks>/stand_in_identity.json`
 (the real `wlxe` reads them from the NWB file). It records its argv in
 `<reports>/argv.json` and writes the report tree as wl-xeval lays it out
@@ -38,6 +38,7 @@ def main() -> int:
     identity = json.loads((xtasks / "stand_in_identity.json").read_text())
     reports.mkdir(parents=True, exist_ok=True)
     (reports / "argv.json").write_text(json.dumps(sys.argv[1:]))
+    (reports / "where.json").write_text(json.dumps({"cwd": os.getcwd(), "home": os.environ.get("HOME")}))
 
     if mode == "exit3":
         print("wl-preproc publishes no NWB reader yet", file=sys.stderr)
@@ -53,6 +54,11 @@ def main() -> int:
         (reports / "child.pid").write_text(str(child.pid))
         time.sleep(600)
         return 0
+
+    if mode == "fork_and_exit":
+        # A child left behind, holding none of wlxe's pipes.
+        child = subprocess.Popen(["sleep", "600"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        (reports / "child.pid").write_text(str(child.pid))
 
     folder = reports / identity["subject"] / identity["identifier"]
     folder.mkdir(parents=True, exist_ok=True)

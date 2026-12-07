@@ -28,7 +28,11 @@ def stage_setting(tmp_path, monkeypatch):
     monkeypatch.setattr(stage, "resolve", lambda config: code)
 
     def run_job(job, config, code, prefix):
+        # As the real one does: its results and the job's finish together.
+        from wl_xpreproc.schema import behaviour
+
         ran.append(job["subject"])
+        behaviour.BehaviourJob.update1({"job_id": job["job_id"], "state": "finished"})
         return 1
 
     monkeypatch.setattr(stage, "run_job", run_job)
@@ -222,3 +226,54 @@ def test_the_daily_report_names_results_and_errors(dj_conn, prefix, stage_settin
     assert f"result {error_id}" in text and "bhvstgp_2027-01-05_01_m1_a1" in text and "wlxe exited 1" in text
     assert "boom" not in text
     assert not any("bhvstgp" in line for line in _behaviour_lines(NOW + datetime.timedelta(days=2), prefix=prefix))
+
+
+def test_a_file_with_no_tasks_runs_once_with_the_real_runner(dj_conn, prefix, tmp_path, monkeypatch):
+    """The review's I1, through the stage with the real `run_job` and the
+    stand-in wlxe: the job finishes with one error and is not run again."""
+    import json
+    import sys
+    from pathlib import Path
+
+    from wl_xpreproc.behaviour import stage
+    from wl_xpreproc.behaviour.code import BehaviourConfig, Code
+    from wl_xpreproc.nwb.publish import Share
+    from wl_xpreproc.schema import behaviour
+
+    stand_in = Path(__file__).with_name("stand_in_wlxe.py")
+    wlxe = tmp_path / "wlxe"
+    wlxe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{stand_in}" "$@"\n')
+    wlxe.chmod(0o755)
+    xtasks = tmp_path / "xtasks"
+    xtasks.mkdir()
+    code = Code(wlxe=wlxe, xtasks=xtasks, library=tmp_path / "library.bib", commits=COMMITS)
+    monkeypatch.setattr(stage, "resolve", lambda config: code)
+    config = BehaviourConfig(root=tmp_path / "root", slow=Share("slow", tmp_path / "slow", "nas", "slow"))
+    key = _placed("bhvstgn", prefix, config)
+    (xtasks / "stand_in_mode").write_text("ok")
+    (xtasks / "stand_in_identity.json").write_text(json.dumps(
+        {"subject": "bhvstgn", "identifier": "bhvstgn_2027-01-05_01_m1_a1", "tasks": []}))
+    stage.queue_auto(prefix=prefix)
+    stage.run_stage(config, prefix=prefix)
+    [job] = _jobs(["bhvstgn"])
+    assert job["state"] == "finished"
+    (config.root / "reports" / "argv.json").unlink()
+    stage.run_stage(config, prefix=prefix)
+    assert not (config.root / "reports" / "argv.json").exists()
+    assert len(behaviour.BehaviourResult & {"job_id": job["job_id"]}) == 1
+    assert key["subject"] == "bhvstgn"
+
+
+def test_a_job_left_running_with_its_results_is_finished_not_run(dj_conn, prefix, stage_setting):
+    from wl_xpreproc.behaviour.stage import queue_auto, run_stage
+    from wl_xpreproc.schema import behaviour
+
+    config, ran = stage_setting
+    _placed("bhvstgq", prefix, config)
+    queue_auto(prefix=prefix)
+    [job] = _jobs(["bhvstgq"])
+    behaviour.BehaviourJob.update1({"job_id": job["job_id"], "state": "running"})
+    behaviour.BehaviourResult.insert1({"job_id": job["job_id"], "task": "popout", "outcome": "ok", "reason": "",
+                                       "finished_at": datetime.datetime(2027, 1, 6)})
+    run_stage(config, prefix=prefix)
+    assert "bhvstgq" not in ran and _jobs(["bhvstgq"])[0]["state"] == "finished"

@@ -113,9 +113,18 @@ def _insert_result(job: dict, *, task: str | None, outcome: str, commits: dict, 
     return int(dj.conn().query("SELECT LAST_INSERT_ID()").fetchone()[0])
 
 
+def _finish(job: dict) -> None:
+    """Mark `job` finished, inside the caller's transaction: a job's results
+    and its finish are written together, so a job is never finished without
+    them nor left to run again with them (the final review's I2)."""
+    from wl_xpreproc.schema import behaviour
+
+    behaviour.BehaviourJob.update1({"job_id": job["job_id"], "state": "finished", "finished_at": _now()})
+
+
 def record_error(job: dict, reason: str, commits: dict, prefix: str = DEFAULT_PREFIX, task: str | None = None) -> int:
-    """One `error` result for `job`, in its own transaction. Returns 1, the
-    number of results written."""
+    """One `error` result for `job`, and the job finished, in one
+    transaction. Returns 1, the number of results written."""
     import datajoint as dj
 
     from wl_xpreproc.schema import behaviour
@@ -123,6 +132,7 @@ def record_error(job: dict, reason: str, commits: dict, prefix: str = DEFAULT_PR
     behaviour.activate(prefix=prefix)
     with dj.conn().transaction:
         _insert_result(job, task=task, outcome="error", commits=commits, reason=reason)
+        _finish(job)
     return 1
 
 
@@ -175,28 +185,78 @@ def freeze(tree_root: Path, subject: str, identifier: str, task: str, result_id:
     return files, refused
 
 
-def _run_wlxe(line: list[str], timeout_s: float) -> tuple[int | None, str]:
-    """`(exit code, stderr's last part)`; `None` when killed at the limit."""
-    environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("HOME", "/")}
+def _run_wlxe(line: list[str], timeout_s: float, home: Path) -> tuple[int | None, str]:
+    """`(exit code, stderr's last part)`; `None` when killed at the limit.
+    `wlxe` runs in `home`, which is also its `HOME`, so it reads no
+    configuration file of the daemon's (spec section 5.3: it has no
+    credentials). Its process group is killed when it ends, so nothing it
+    started outlives it. `OSError` when it cannot be started."""
+    environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home)}
     process = subprocess.Popen(line, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                               stderr=subprocess.PIPE, env=environment)
+                               stderr=subprocess.PIPE, env=environment, cwd=home)
     try:
         _, stderr = process.communicate(timeout=timeout_s)
+        code: int | None = process.returncode
     except subprocess.TimeoutExpired:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
+        _kill_group(process.pid)
         _, stderr = process.communicate()
-        return None, stderr[-STDERR_TAIL:].decode("utf-8", "replace")
-    return process.returncode, stderr[-STDERR_TAIL:].decode("utf-8", "replace")
+        code = None
+    _kill_group(process.pid)
+    return code, stderr[-STDERR_TAIL:].decode("utf-8", "replace")
 
 
-def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAULT_PREFIX) -> int:
-    """Run `job` and record its results; returns how many it wrote, or 0
-    when its file is not placed (the job then waits)."""
+def _kill_group(pgid: int) -> None:
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _record_tasks(job: dict, covered: list[str], rows: dict, *, tree: Path, subject: str, identifier: str,
+                  root: Path, bounds: dict[str, int], commits: dict, prefix: str) -> int:
+    """Every covered task's result, its frozen copy and parts, and the job
+    finished, in one transaction. On any failure nothing of it is kept: the
+    copies made are removed and the job finishes with one error naming the
+    failure, never to be run again by itself (spec section 5.4)."""
+    import shutil
+
     import datajoint as dj
 
+    from wl_xpreproc.schema import behaviour
+
+    made: list[Path] = []
+    try:
+        with dj.conn().transaction:
+            for task in covered:
+                row = rows[task]
+                if not _valid_task(task):
+                    raise ValueError(f"wl-xeval's manifest names a task {task!r} that is not a task name")
+                if row.get("status") == "analyzed":
+                    result_id = _insert_result(job, task=task, outcome="ok", commits=commits)
+                    made.append(root / "results" / str(result_id))
+                    files, refused = freeze(tree, subject, identifier, task, result_id, bounds, root)
+                    for entry in files:
+                        behaviour.BehaviourResult.File.insert1({"result_id": result_id, **entry})
+                    for entry in refused:
+                        behaviour.BehaviourResult.Refused.insert1({"result_id": result_id, **entry})
+                else:
+                    parts = [row.get("reason") or "", *(row.get("lines") or [])]
+                    _insert_result(job, task=task, outcome="not_analysed", commits=commits,
+                                   status=str(row.get("status"))[:32],
+                                   reason="\n".join(str(part) for part in parts).strip("\n"))
+            _finish(job)
+    except Exception as exc:  # noqa: BLE001 -- recorded as the job's one error, below
+        for folder in made:
+            shutil.rmtree(folder, ignore_errors=True)
+        return record_error(job, f"recording wlxe's results failed: {type(exc).__name__}: {exc}", commits, prefix)
+    return len(covered)
+
+
+def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAULT_PREFIX) -> int | None:
+    """Run `job`, record its results and finish it; returns how many results
+    it wrote, or None when its file is not placed (the job then waits).
+    Raises only what recording an error cannot survive, such as a lost
+    database connection: the stage then leaves the job waiting."""
     from wl_xpreproc.nwb.publish import current_placement
     from wl_xpreproc.schema import behaviour
     from wl_xpreproc.schema import nwb as nwb_schema
@@ -207,7 +267,7 @@ def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAUL
     commits = code.commits
     placement = current_placement(activation)
     if placement is None:
-        return 0
+        return None
     share = {"slow": config.slow, "fast": config.fast}.get(placement["tier"])
     if share is None:
         return record_error(job, f"the file is on the {placement['tier']} share, which this host is not given",
@@ -217,18 +277,23 @@ def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAUL
     subject = job["subject"]
     root = Path(config.root)
     (root / "reports").mkdir(parents=True, exist_ok=True)
+    home = root / "home"
+    home.mkdir(exist_ok=True)
     tree = root / "side" / str(job["job_id"]) if job["tree"] == "side" else root / "reports"
     tree.mkdir(parents=True, exist_ok=True)
 
-    code_, stderr = _run_wlxe(argv(job, config, code, nwb, {"subject": subject, "identifier": identifier}),
-                              config.timeout_s)
-    if code_ is None:
+    try:
+        exit_code, stderr = _run_wlxe(argv(job, config, code, nwb, {"subject": subject, "identifier": identifier}),
+                                      config.timeout_s, home)
+    except OSError as exc:
+        return record_error(job, f"wlxe could not be started: {exc}", commits, prefix)
+    if exit_code is None:
         reason = f"wlxe was still running after {config.timeout_s:g} s and was killed, with its children"
         return record_error(job, f"{reason}\n{stderr}".rstrip("\n"), commits, prefix)
-    if code_ == 3:
+    if exit_code == 3:
         return record_error(job, P1_REASON, commits, prefix)
-    if code_ != 0:
-        return record_error(job, f"wlxe exited {code_}\n{stderr}".rstrip("\n"), commits, prefix)
+    if exit_code != 0:
+        return record_error(job, f"wlxe exited {exit_code}\n{stderr}".rstrip("\n"), commits, prefix)
 
     try:
         manifest = json.loads((tree / subject / identifier / "manifest.json").read_text())
@@ -242,26 +307,10 @@ def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAUL
         covered = [job["task"]]
     else:
         covered = sorted(rows)
-
-    bounds = bounds_for(code.xeval)
-    written = 0
-    for task in covered:
-        row = rows[task]
-        if not _valid_task(task):
-            written += record_error(job, f"wl-xeval's manifest names a task {task!r} that is not a task name",
-                                    commits, prefix)
-            continue
-        with dj.conn().transaction:
-            if row.get("status") == "analyzed":
-                result_id = _insert_result(job, task=task, outcome="ok", commits=commits)
-                files, refused = freeze(tree, subject, identifier, task, result_id, bounds, root)
-                for entry in files:
-                    behaviour.BehaviourResult.File.insert1({"result_id": result_id, **entry})
-                for entry in refused:
-                    behaviour.BehaviourResult.Refused.insert1({"result_id": result_id, **entry})
-            else:
-                reason = "\n".join([row.get("reason") or "", *[str(line) for line in row.get("lines") or []]])
-                _insert_result(job, task=task, outcome="not_analysed", commits=commits,
-                               status=str(row.get("status"))[:32], reason=reason.strip("\n"))
-        written += 1
-    return written
+    if not covered:
+        # Spec section 4: a job that ends before writing any task folder is
+        # one result with no task (the final review's I1).
+        return record_error(job, "wlxe wrote no task's report: the file records no task wl-xeval reads",
+                            commits, prefix)
+    return _record_tasks(job, covered, rows, tree=tree, subject=subject, identifier=identifier, root=root,
+                         bounds=bounds_for(code.xeval), commits=commits, prefix=prefix)
