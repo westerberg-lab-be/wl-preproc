@@ -142,6 +142,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from wl_xpreproc.contracts.protocol import BehaviourRequest
+from wl_xpreproc.responder import behaviour as behaviour_endpoints
 from wl_xpreproc.responder import health, jobs
 from wl_xpreproc.responder import nwb as nwb_endpoints
 from wl_xpreproc.responder import positions as positions_endpoint
@@ -194,6 +195,7 @@ def serve(
     root: Path,
     prefix: str = DEFAULT_PREFIX,
     ready: threading.Event | None = None,
+    behaviour_root: Path | None = None,
 ) -> None:
     """Run the responder in the foreground. Binds every interface (`("",
     port)`) -- this host is reachable only from the lab LAN wl.works polls
@@ -224,7 +226,7 @@ def serve(
         # takes, and for the identical reason (one shared DataJoint
         # connection, not per-request database traffic).
         with lock:
-            return health.build_health(root, prefix=prefix)
+            return health.build_health(root, prefix=prefix, behaviour_root=behaviour_root)
 
     def locked_accept_fn(request):
         with lock:
@@ -252,8 +254,22 @@ def serve(
         with lock:
             return positions_endpoint.put_positions(request, prefix=prefix)
 
-    handler_cls = make_handler(token, locked_health_fn, locked_accept_fn, locked_nwb_list_fn,
-                               locked_nwb_active_fn, locked_sessions_list_fn, locked_positions_fn)
+    # GET /behaviour/results and one result's files (design spec
+    # `2026-12-07-behaviour-job-design.md` section 7), under the same lock,
+    # answered only when the responder is given the behaviour root.
+    def locked_behaviour_list_fn(since, limit):
+        with lock:
+            return behaviour_endpoints.list_results(since, limit, prefix=prefix)
+
+    def locked_behaviour_file_fn(result_id, path):
+        with lock:
+            return behaviour_endpoints.result_file(behaviour_root, result_id, path, prefix=prefix)
+
+    handler_cls = make_handler(
+        token, locked_health_fn, locked_accept_fn, locked_nwb_list_fn, locked_nwb_active_fn,
+        locked_sessions_list_fn, locked_positions_fn,
+        behaviour_list_fn=locked_behaviour_list_fn if behaviour_root is not None else None,
+        behaviour_file_fn=locked_behaviour_file_fn if behaviour_root is not None else None)
     httpd = ThreadingHTTPServer(("", port), handler_cls)
     try:
         if ready is not None:

@@ -346,6 +346,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     responder_parser.add_argument("--root", required=True, help="directory holding session dirs")
     responder_parser.add_argument("--prefix", default=DEFAULT_PREFIX)
+    responder_parser.add_argument("--behaviour-root", type=absolute_path, default=None,
+                                  help="the behaviour job's root: serve its results and publish its action")
 
     archive_p = subparsers.add_parser("archive", help="compress and verify a session")
     archive_p.add_argument("--session", required=True, help="path to the session directory")
@@ -1086,7 +1088,7 @@ def main(argv: list[str] | None = None) -> int:
         from wl_xpreproc.responder.server import serve
 
         try:
-            serve(args.port, token, root, prefix=args.prefix)
+            serve(args.port, token, root, prefix=args.prefix, behaviour_root=args.behaviour_root)
         except ValueError as exc:
             # `serve()` raises `ValueError` from inside `make_handler` for a
             # non-ASCII token, before any socket is bound (responder/

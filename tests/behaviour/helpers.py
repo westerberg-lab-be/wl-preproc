@@ -67,3 +67,35 @@ def placed_canonical(
         insert_change(key, "published", {"tier": "slow", "host": "nas", "share": "slow", "path": relative,
                                          "n_bytes": target.stat().st_size})
     return key
+
+
+def finished_result(key: dict, *, root: Path, files: dict[str, bytes], refused: list[dict] | None = None,
+                    origin: str = "wl_works", keys: tuple[str, ...] = (), task: str | None = "popout",
+                    outcome: str = "ok") -> int:
+    """A finished job with one result whose frozen copy is `files` under
+    `root/results/<result_id>/`, planted directly. Returns the result id."""
+    import hashlib
+
+    import datajoint as dj
+
+    from wl_xpreproc.schema import behaviour, request
+
+    behaviour.BehaviourJob.insert1({**key, "origin": origin, "task": task, "tree": "live", "state": "finished",
+                                    "requested_at": NOW, "started_at": NOW, "finished_at": NOW})
+    job_id = int(dj.conn().query("SELECT LAST_INSERT_ID()").fetchone()[0])
+    for idempotency_key in keys:
+        request.Request.insert1({"idempotency_key": idempotency_key, "task_type": "behaviour", "origin": origin,
+                                 "payload": {}, "requested_at": NOW}, skip_duplicates=True)
+        behaviour.BehaviourJob.Key.insert1({"job_id": job_id, "idempotency_key": idempotency_key})
+    behaviour.BehaviourResult.insert1({"job_id": job_id, "task": task, "outcome": outcome, "reason": "",
+                                       "commit_wl_xpreproc": "abc", "finished_at": NOW})
+    result_id = int(dj.conn().query("SELECT LAST_INSERT_ID()").fetchone()[0])
+    for path, content in files.items():
+        target = Path(root) / "results" / str(result_id) / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+        behaviour.BehaviourResult.File.insert1({"result_id": result_id, "path": path, "n_bytes": len(content),
+                                                "sha256": hashlib.sha256(content).hexdigest()})
+    for row in refused or []:
+        behaviour.BehaviourResult.Refused.insert1({"result_id": result_id, **row})
+    return result_id

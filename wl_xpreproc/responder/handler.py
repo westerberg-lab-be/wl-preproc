@@ -185,7 +185,7 @@ import hmac
 import json
 from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, unquote
 
 from pydantic import ValidationError
 
@@ -206,7 +206,13 @@ _POSITIONS_PATH = "/positions"
 # `2026-10-01-session-listing-and-run-requests-design.md` section 2): the
 # other path that takes `?since=<cursor>`.
 _SESSIONS_PATH = "/sessions"
-_CURSOR_PATHS = frozenset({_NWB_PATH, _SESSIONS_PATH})
+# Behaviour results (design spec `2026-12-07-behaviour-job-design.md`
+# section 7): the log takes `?since=<cursor>`; one result's file is
+# `/behaviour/results/<result_id>/<path>`, the one family of paths matched by
+# prefix, and never with a query string.
+_BEHAVIOUR_RESULTS_PATH = "/behaviour/results"
+_BEHAVIOUR_FILE_PREFIX = "/behaviour/results/"
+_CURSOR_PATHS = frozenset({_NWB_PATH, _SESSIONS_PATH, _BEHAVIOUR_RESULTS_PATH})
 
 # The two known paths, mapped to which HTTP method each one answers -- used
 # by both do_GET and do_POST (and do_PUT's five aliases) to decide 404 (path
@@ -406,6 +412,8 @@ def make_handler(
     nwb_active_fn: Callable[[ActiveSetRequest], dict] | None = None,
     sessions_list_fn: Callable[[int | None, int | None], dict] | None = None,
     positions_fn: Callable[[PositionsRequest], dict] | None = None,
+    behaviour_list_fn: Callable[[int | None, int | None], dict] | None = None,
+    behaviour_file_fn: Callable[[int, str], tuple[int, str, bytes]] | None = None,
 ) -> type[BaseHTTPRequestHandler]:
     """Build a `BaseHTTPRequestHandler` subclass closing over `token` and the
     two callables. A fresh class per call -- not a module-level singleton --
@@ -471,6 +479,8 @@ def make_handler(
         _nwb_active_fn = staticmethod(nwb_active_fn) if nwb_active_fn is not None else None
         _sessions_list_fn = staticmethod(sessions_list_fn) if sessions_list_fn is not None else None
         _positions_fn = staticmethod(positions_fn) if positions_fn is not None else None
+        _behaviour_list_fn = staticmethod(behaviour_list_fn) if behaviour_list_fn is not None else None
+        _behaviour_file_fn = staticmethod(behaviour_file_fn) if behaviour_file_fn is not None else None
         # This handler's route table: the two fixed endpoints, plus the NWB
         # ones when their callables were given.
         _paths = {
@@ -479,6 +489,7 @@ def make_handler(
             **({_NWB_ACTIVE_PATH: "PUT"} if nwb_active_fn is not None else {}),
             **({_SESSIONS_PATH: "GET"} if sessions_list_fn is not None else {}),
             **({_POSITIONS_PATH: "PUT"} if positions_fn is not None else {}),
+            **({_BEHAVIOUR_RESULTS_PATH: "GET"} if behaviour_list_fn is not None else {}),
         }
 
         # Review Important 5: BaseHTTPRequestHandler's version_string() joins
@@ -568,6 +579,31 @@ def make_handler(
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _send_bytes(self, status: int, content_type: str, body: bytes) -> None:
+            """`body` as given, typed: a behaviour result's file, the one
+            answer on this link that may not be JSON (a PNG)."""
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _get_behaviour_file(self) -> None:
+            """`GET /behaviour/results/<result_id>/<path>`: a 404 for an id
+            that is not digits or an empty path; the path is percent-decoded
+            and handed over whole, and `behaviour_file_fn` decides the rest."""
+            result_id, _, path = self.path[len(_BEHAVIOUR_FILE_PREFIX):].partition("/")
+            if not (result_id.isascii() and result_id.isdigit()) or not path:
+                self._send_json(404, {"error": "not found"})
+                return
+            try:
+                status, content_type, body = self._behaviour_file_fn(int(result_id), unquote(path))
+            except Exception as exc:  # noqa: BLE001 -- see module docstring's table
+                self._send_json(500, {"error": f"{type(exc).__name__}: {exc}"})
+                return
+            self._send_bytes(status, content_type, body)
 
         def _send_json(self, status: int, payload: dict[str, Any]) -> None:
             """`payload` as a JSON body. Cannot itself raise past this
@@ -684,6 +720,8 @@ def make_handler(
             """
             path, _, query = self.path.partition("?")
             expected = self._paths.get(path)
+            if expected is None and self._behaviour_file_fn is not None and path.startswith(_BEHAVIOUR_FILE_PREFIX):
+                expected = "GET"
             # A query string is `/nwb`'s and `/sessions`' alone; anywhere
             # else it is a path this host does not answer, exactly as before
             # `/nwb` existed.
@@ -706,6 +744,12 @@ def make_handler(
                 return
             if self.path.partition("?")[0] == _SESSIONS_PATH:
                 self._get_since(self._sessions_list_fn)
+                return
+            if self.path.partition("?")[0] == _BEHAVIOUR_RESULTS_PATH:
+                self._get_since(self._behaviour_list_fn)
+                return
+            if self.path.startswith(_BEHAVIOUR_FILE_PREFIX):
+                self._get_behaviour_file()
                 return
             # Otherwise only _HEALTH_PATH answers GET (see _PATH_METHODS).
             try:
