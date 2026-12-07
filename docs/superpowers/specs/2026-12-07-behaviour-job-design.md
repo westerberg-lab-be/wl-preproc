@@ -3,6 +3,9 @@
 - **Date:** 2026-12-07.
 - **Written at:** `c0edb0e` on `main` (the rename's pointer).
 - **Status:** brainstormed with the requester 2026-12-07 in the question menu. Not approved, not planned, not built.
+- **Builder check:** a fresh subagent read it read-only on 2026-12-07. It raised seven questions and found four
+  statements false. The four are corrected here. One question was the requester's (ruling 4). The other six are
+  settled below as my calls, each marked *(builder check)*.
 - **Answers:** wl-xeval's P3 (`~/GitHub/wl-xeval/docs/pending-wl-preproc-amendments.md`, read at its `main` `42eb17f` and
   its `build-1`) and wl.works' three asks for the behaviour job (its
   `docs/superpowers/specs/2026-12-06-base-analyses-on-wl-works-design.md` §3 and §10, read at its `origin/main`
@@ -24,12 +27,15 @@ serves what it wrote.
 1. **The job now, the reader next.** wl-xeval cannot open a real canonical file until this repository publishes an NWB
    reader (its P1): `wl_xeval.preproc.open_nwb` raises `ReaderUnpublished`, and `wlxe` exits 3. The job is built and
    tested now against a stand-in `wlxe`, and P1 is designed straight after. Until P1 merges, every real job ends as
-   an error naming P1 (§5.4).
+   an error naming P1 (§5.4). **Before that, wl-xeval's own `build-1` must merge:** its `main` (`42eb17f`) is still
+   the scaffold, with no `wlxe`, so a job fetching `main` today fails while setting `wlxe` up (§5.4's third row).
 2. **Also run on our own.** Besides wl.works' requests, this host analyses each canonical file it writes, without
    waiting to be asked, so January's sessions have reports on lab storage from day one (§4). wl.works' own requests
    still run as asked, even when that runs a file a second time.
 3. **A daemon stage.** The jobs run in the existing populate daemon, the one job runner that holds the machine
    (parent design §11.3), not in a second worker.
+4. **A request covering only some of a task's runs is kept apart.** It is analysed into a side tree, served as usual,
+   and never replaces the file's report in the live tree, so it never enters history or flags (§5.3).
 
 ## 2. Goals, non-goals, anti-goals
 
@@ -59,10 +65,13 @@ serves what it wrote.
 
 ### 3.1 Its shape
 
-`POST /jobs` with `domain: "behaviour"`. Today `POST /jobs` reads every request as a neural activation whatever its
-`domain` (`responder/jobs.py::accept` stores `request.domain` as `task_type` and checks nothing else), so a
-behaviour request would be refused for lacking `montage_id`. **`accept()` dispatches on `domain` first**, and an
-unknown domain is a 422 naming the published ones. A behaviour request is its own model in `contracts/protocol.py`:
+`POST /jobs` with `domain: "behaviour"`. Today `POST /jobs` reads every body as a neural `JobRequest` whatever its
+`domain` (`responder/handler.py`'s `_parse_job_request` validates the body as `JobRequest`, which requires
+`selection`, `parameters` and `metadata` and forbids other fields; `jobs.py::accept` then stores `request.domain` as
+`task_type` and checks nothing else). So a behaviour request is refused today by validation. **The handler's parse
+dispatches on `domain` first** (read from the body before validating it against a model), and an unknown domain is a
+422 naming the published ones. `accept_fn`'s type widens to take either model *(builder check)*. A behaviour request
+is its own model in `contracts/protocol.py`:
 
 ```
 BehaviourRequest {
@@ -82,7 +91,8 @@ choice of how, as long as wl.works' vendored neural shape still validates unchan
 ### 3.2 What is refused
 
 A 422, before anything is written, for:
-- an activation with no `NwbFile` row, or one whose status is not `written`;
+- an activation with no `NwbFile` row, or one whose status is not `written` (a file written but **not yet placed** is
+  accepted, and its job waits until the file is placed, §5.1) *(builder check)*;
 - a derivative's file (a behaviour request analyses canonicals only, as wl.works' design does);
 - a demo's file (wl.works never fires a demo; a request naming one is a mistake) *(my call)*;
 - run numbers the file does not hold.
@@ -103,7 +113,11 @@ As parent design §11.3 and the existing `POST /jobs`:
 - **once that job has finished, the same `(activation, task, run_numbers)` under a new key runs again.** That is what
   wl.works' Re-run is.
 
-The answer is `202` with the job's id and its state (`waiting`, `running`, or `finished` with its result's id).
+The answer is `200` with `{"job": <job id>, "accepted": true}`, as the neural domain's is `{"activation", "accepted"}`,
+and a retry gets exactly that stored answer. **It carries no state**: an idempotency key's answer never changes
+(`schema/request.py`'s `answered`), and the state is read from the log (§7) *(builder check)*. A request attached to a
+job already in flight is answered with that job's id, and its key is recorded against the job, so the log names every
+key a result answers (§7).
 
 ## 4. Analyses this host starts itself
 
@@ -115,6 +129,7 @@ The answer is `202` with the job's id and its state (`waiting`, `running`, or `f
   tasks itself (`SessionView.tasks()`). Each task folder it writes becomes **one result**, so a result is always one
   (file, task), the unit wl.works uses. *(My call: this host does not reimplement wl-xeval's task naming to split the
   job beforehand.)* A job that ends before writing any task folder is one result with no task (§5.4).
+- **Only placed files.** A written file not yet placed waits for its placement *(builder check)*.
 - **Opt-in**, `wlxpp daemon --auto-analyse`, as `--auto-reclaim` is. **The requester turns it on after P1 merges.**
   Before then each job would only record the reader's absence.
 - **Oldest first.** The stage takes the canonicals with no job of origin `auto` yet, ordered by session time, one at a
@@ -127,25 +142,41 @@ The answer is `202` with the job's id and its state (`waiting`, `running`, or `f
 
 ### 5.1 Where it runs
 
-A new `dj.Computed` stage in `daemon._computed_tables()`, keyed by the behaviour job, mapped to `behaviour` in
-`responder/actions.py::_TABLE_DOMAINS`. That puts the `behaviour` action in `/health` once the stage exists. Its
-`make()`:
+**A bespoke stage in `daemon.run_once`, after the NWB stages**, as the NWB and archive stages are, not a
+`dj.Computed` in `_computed_tables()` *(builder check, correcting the draft)*:
+- `_computed_tables()` runs before the montage, link and NWB stages in `run_once`, and every table in it is keyed by
+  session and skipped for a freed session (`_not_freed`). A behaviour job reads only the placed file on the share, so
+  **a freed session's file is still analysed**.
+- A `make()` runs inside populate's transaction, here for up to 30 minutes, and cannot be given a configured root
+  (`schema/nwb.py`'s docstring says why the NWB stage avoided it). The jobs are `dj.Manual` rows, filled by the stage
+  and by `wlxpp behaviour rerun`.
 
-1. resolves the code (§5.2);
-2. runs `wlxe` as a subprocess (§5.3);
-3. freezes what it wrote (§6);
-4. records the outcome.
+The stage, for each waiting job whose file is placed, one at a time, oldest session first:
+1. takes **a host-wide behaviour lock** (a file lock under the behaviour root), held from the subprocess's start to the
+   end of the freeze, so no other `wlxe` started by this host can write into the tree between them, and an
+   overlapping daemon pass waits *(builder check: `wlxe`'s own identifier lock is released when it exits, before the
+   copy)*;
+2. resolves the code (§5.2);
+3. runs `wlxe` as a subprocess (§5.3);
+4. freezes what it wrote (§6);
+5. records the outcome.
 
-**The stage runs after the NWB stages in the daemon's pass** *(my call)*, so an analysis never holds up a file being
-written, and a file is written before its analysis is attempted.
+Running after the NWB stages means an analysis never holds up a file being written. **The `behaviour` action is
+published in `/health` when the responder is given the behaviour root**, which it needs to serve results (§7).
+`actions.py` gains that one condition beside its `_TABLE_DOMAINS` mapping *(builder check)*.
 
 ### 5.2 Where the code comes from
 
-As parent design §11.4 says: each job **fetches `main` of wl-xeval and of wl-xtasks from GitHub** into clones this
-host keeps, checks out the commits fetched, and records them. wl-xeval runs in **its own environment**, one per
-wl-xeval commit, built once and reused (`uv`). It holds wl-xeval at that commit and **wl-xpreproc at this host's own
-installed commit**, because the reader that reads the file must be the one that wrote it. wl-xtasks is a checkout
-passed as `--xtasks DIR`, not an installed package.
+As parent design §11.4 says: each job **fetches `main` of wl-xeval, of wl-xtasks and of wl-xcon from GitHub** into
+clones this host keeps, checks out the commits fetched, and records them. wl-xtasks is a checkout passed as
+`--xtasks DIR`. wl-xcon is fetched only for its `library.bib`, passed as `--library`, so a report's citation keys are
+checked *(builder check: without it every task row carries the note that its keys were not checked)*.
+
+wl-xeval runs in **its own environment**, built once and reused (`uv`), keyed by **the pair (wl-xeval commit,
+wl-xpreproc commit)**. It holds wl-xeval at its commit and **wl-xpreproc at this host's own installed commit**: the
+reader this host publishes now, which is to read every file this host has written, older ones included (an obligation
+on P1's design). The commit that wrote each file is in its description (`pipeline.commit`); the result records the
+reader's commit, and the file's identifier says which file it read *(builder check)*.
 
 - **This host needs outbound access to GitHub and a git client** (§11.4 named this). A fetch that fails is an error
   result naming it. No older clone is used in its place *(my call: a result always says which code made it, and a
@@ -163,8 +194,13 @@ wlxe run --nwb <the canonical file> --xtasks <the wl-xtasks checkout> --reports 
 
 - **The file** is read where it is placed now (the latest `placement`), never copied.
 - **The reports root** is wl-xeval's own live tree, the one its flags and history read (`read_past`). It is a
-  directory on lab storage given to the daemon (`--behaviour-root`), so people can read reports there by hand
-  *(builder: one root holding `reports/`, `results/`, `clones/` and `envs/`)*.
+  directory on lab storage given to the daemon and the responder (`--behaviour-root`), so people can read reports
+  there by hand *(builder: one root holding `reports/`, `side/`, `results/`, `clones/` and `envs/`)*.
+- **A request covering only some of the task's runs** (its `run_numbers` are not all of the file's runs of that task)
+  runs with `--reports` set to a fresh, empty side tree of its own (`side/<job id>/`), never the live one. Its report
+  therefore reads no past and carries no flags, and its result says `tree: "side"` (ruling 4). *(Builder: whether
+  `wlxe` can read the live tree's past while writing elsewhere is an ask of wl-xeval, not assumed here.)* All of a
+  task's runs, and every `auto` job, use the live tree.
 - **A time limit**, 30 minutes by default and configurable, after which the process is killed and the result is an
   error naming the limit *(my call; to be re-measured on real sessions)*.
 - **Its own environment and its own process group**, with a bounded copy of its stderr kept (64 KiB, the last part)
@@ -174,9 +210,14 @@ wlxe run --nwb <the canonical file> --xtasks <the wl-xtasks checkout> --reports 
 
 | `wlxe` exit | The result |
 |---|---|
-| 0 | `ok` for each task folder written (wl-xeval writes a report even when blocks failed; their statuses are in it) |
+| 0 | **one result per task the job covers, read from `manifest.json`'s row for it**: `ok` where wl-xeval wrote the task's folder (a report is written even when blocks failed; their statuses are in it); `not_analysed` where it wrote none (`no_declaration`, `declaration_refused`, `no_trials`), carrying the row's status and reason |
 | 3 | `error`, reason "wl-xeval cannot read this file: wl-xpreproc publishes no NWB reader yet (wl-xeval's ask P1)" |
 | any other, a kill at the limit, a fetch or environment failure | `error`, with a reason naming which, and the stderr's last part as plain text |
+
+*(Builder check:)* `not_analysed` is today's usual case, not an edge: wl-xtasks' `main` declares no task's analysis
+yet, so every task of every file is `no_declaration` until wl-xtasks declares them. wl.works' session line has that
+state, and learns it only from us. An exit-0 job whose task (a wl.works request's) has no manifest row is an `error`
+naming the task as not recorded in the file. An `error` with no task is one result for the job.
 
 An error is a result like any other: listed in the log, with no files, and with its reason. Silence means not yet.
 **An error is not retried by itself.** wl.works re-runs by asking again. For an `auto` job, the requester re-runs it
@@ -184,13 +225,14 @@ with `wlxpp behaviour rerun <activation>` *(my call: a command beside `wlxpp rec
 
 ## 6. The frozen copy
 
-When `wlxe` exits 0, for each task folder it wrote, the daemon copies into `results/<result_id>/`:
+When `wlxe` exits 0, for each `ok` task, the daemon copies into `results/<result_id>/`:
 - `manifest.json` as it stands at that moment;
 - the task's `report.json`, each `numbers.json` and each PNG, keeping their paths inside the task folder.
 
-**Then the copy is never changed.** A later run of the same file writes a new result under a new id. It is copied
-under the identifier's lock that wl-xeval itself takes (`report.locked`, a `flock` on `<subject>/.<identifier>.lock`),
-so a concurrent `wlxe` cannot replace the tree mid-copy.
+**Then the copy is never changed.** A later run of the same file writes a new result under a new id. The copy is made
+under the host-wide behaviour lock (§5.1) and also under wl-xeval's identifier lock (`report.locked`, a `flock` on
+`<subject>/.<identifier>.lock`), taken after `wlxe` has exited and released it, so nothing this host starts, and no
+hand-run `wlxe`, can replace the tree mid-copy *(builder check)*.
 
 Each file's **bound** is the `x-max-bytes` of its schema in the wl-xeval commit that ran it (today: `manifest.json`
 and `report.json` 256 KiB, `numbers.json` 8 MiB, a PNG 2 MiB). A file over its bound is not copied. It is recorded as
@@ -209,13 +251,15 @@ each result changed after the cursor, oldest change first, and the next cursor. 
 finished, and never changes after that, so the cursor only moves forward over new results. Each entry:
 
 ```
-{ result_id, origin: "wl_works" | "auto",
-  idempotency_key,                   # wl.works' key; null for "auto"
+{ result_id, job_id, origin: "wl_works" | "auto",
+  idempotency_keys: [ ... ],         # every wl.works key the job answers (§3.3); empty for "auto"
   activation: ActivationKey, identifier,   # the file
-  task,                              # null for an error before any task folder was written
+  task,                              # null for an error before any task was read
   run_numbers,                       # as requested; null for "auto"
-  outcome: "ok" | "error", reason,
-  commits: { wl_xeval, wl_xtasks, wl_xpreproc },
+  tree: "live" | "side",             # ruling 4
+  outcome: "ok" | "not_analysed" | "error",
+  status, reason,                    # the manifest row's status for "not_analysed"; the reason for each non-ok
+  commits: { wl_xeval, wl_xtasks, wl_xcon, wl_xpreproc },
   started_at, finished_at,
   files: [ { path, n_bytes, sha256 } ],
   refused: [ { path, n_bytes, bound, reason } ] }
@@ -249,13 +293,16 @@ Parent design §6.7's "behavioural summary (trials, hit rate, RT distribution, p
 - **wl.works**: the request's shape (§3.1), the refusals, the two endpoints and the entry's shape, that `auto`
   results exist and are listed, and that real files fail with P1's error until the reader merges.
 - **wl-xeval (through `xcon`)**: P3 accepted as amended here. We rely on exit code 3 meaning `ReaderUnpublished`, on
-  `--commit` and `--xtasks-commit`, on `x-max-bytes` in its exported schemas, and on its identifier lock. Changing any
-  of them is an ask of us.
+  `--commit`, `--xtasks-commit` and `--library`, on `x-max-bytes` in its exported schemas, on `manifest.json`'s
+  per-task status rows, and on its identifier lock. Changing any of them is an ask of us. These exist on its
+  `build-1`, which must merge before any real job can run. Asked: whether a side tree's report can read the live
+  tree's past (ruling 4).
 
 ## 11. Testing
 
 - **A stand-in `wlxe`**: a small script that writes a sample tree (wl-xeval's own `docs/fixtures/reports/`, T14) or
-  exits as told (0, 3, other, hang, a file over its bound, a PNG without its signature). The stage's tests run it in
+  exits as told (0, 0 with a task `no_declaration`, 3, other, hang, a file over its bound, a PNG without its
+  signature). The stage's tests run it in
   place of the fetched one. No test reaches GitHub. The fetch step is tested against local bare repositories.
 - **The refusals and retries** of §3 against the existing responder test database.
 - **Immutability**: a second run of the same file leaves the first result's bytes and SHA-256 unchanged.
