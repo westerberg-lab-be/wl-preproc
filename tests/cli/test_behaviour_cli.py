@@ -3,6 +3,8 @@ spec `2026-12-07-behaviour-job-design.md` sections 5.1 and 5.5)."""
 
 from __future__ import annotations
 
+from tests.behaviour.helpers import purged  # noqa: F401 -- autouse: planted rows go after each test
+
 from wl_xpreproc.cli.main import main
 
 

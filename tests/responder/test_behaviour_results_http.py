@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from tests.behaviour.helpers import purged  # noqa: F401 -- autouse: planted rows go after each test
+
 import json
 import os
 import threading

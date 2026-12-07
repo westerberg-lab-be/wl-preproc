@@ -6,6 +6,8 @@ import datetime
 import datajoint as dj
 import pytest
 
+from tests.behaviour.helpers import purged  # noqa: F401 -- autouse: planted rows go after each test
+
 _NOW = datetime.datetime(2027, 1, 5, 12, 0)
 
 

@@ -873,6 +873,16 @@ consumes:
   - name: barcode-codec
     why: >-
       Alignment onto one clock is decoded from the barcodes the sync box emits.
+  - name: wlxe-run
+    why: >-
+      The behaviour job runs `wlxe run` from a fetch of wl-xeval at main, for
+      each job, in a uv environment of its own; each result records the
+      commit it used, so nothing is pinned. It passes a wl-xtasks checkout as
+      --xtasks and wl-xcon's docs/references/library.bib as --library. Not a
+      `requires`: wl-xeval already requires this package for its NWB readers,
+      and the edge back would close a cycle (wl-orchestrator, 2026-12-07, the
+      lab owner's decision). wl-xtasks and wl-xcon are wl-xeval's inputs,
+      declared there.
   - name: analysis-report-tree
     why: >-
       The behaviour job freezes the tree wlxe writes, file by file, and reads

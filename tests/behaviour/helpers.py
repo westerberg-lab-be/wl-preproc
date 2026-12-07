@@ -8,7 +8,36 @@ from __future__ import annotations
 import datetime
 from pathlib import Path
 
+import pytest
+
 NOW = datetime.datetime(2027, 1, 5, 12, 0)
+# Every subject `placed_canonical` planted, removed by `purge_planted` after
+# each test: the test database is shared by the whole suite, and a file left
+# published here is one every later daemon pass tries to publish and correct.
+_PLANTED: list[str] = []
+
+
+def purge_planted() -> None:
+    """Delete every planted subject's rows, with everything that hangs from
+    them, and every behaviour request."""
+    if not _PLANTED:
+        return
+    from wl_xpreproc.schema import pipeline, request
+    from wl_xpreproc.schema import nwb as nwb_schema
+
+    subjects = [{"subject": subject} for subject in _PLANTED]
+    (nwb_schema.NwbFile & subjects).delete(prompt=False)
+    (pipeline.subject.Subject & subjects).delete(prompt=False)
+    (request.Request & [{"idempotency_key": f"{subject}-canonical"} for subject in _PLANTED]).delete(prompt=False)
+    (request.Request & {"task_type": "behaviour"}).delete(prompt=False)
+    _PLANTED.clear()
+
+
+@pytest.fixture(autouse=True)
+def purged():
+    """Autouse wherever imported: each test's planted rows are gone after it."""
+    yield
+    purge_planted()
 
 
 def placed_canonical(
@@ -34,6 +63,8 @@ def placed_canonical(
     from wl_xpreproc.schema import nwb as nwb_schema
 
     daemon.activate_all(prefix=prefix)
+    if subject not in _PLANTED:
+        _PLANTED.append(subject)
     pipeline.lab.Lab.insert1({"lab": "wl", "lab_name": "Westerberg", "address": "y", "time_zone": "UTC"},
                              skip_duplicates=True)
     pipeline.subject.Subject.insert1({"subject": subject, "sex": "M", "subject_birth_date": datetime.date(2020, 1, 1),
