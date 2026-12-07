@@ -39,7 +39,8 @@ _COMMITS = ("wl_xeval", "wl_xtasks", "wl_xcon", "wl_xpreproc")
 
 
 def _now() -> datetime.datetime:
-    return datetime.datetime.now()
+    # Naive UTC, as every other behaviour time (accept.py, stage.py).
+    return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 
 
 def _valid_task(task: object) -> bool:

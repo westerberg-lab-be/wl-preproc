@@ -1007,6 +1007,8 @@ def run_once(
     nwb_slow=None,
     nwb_fast=None,
     auto_reclaim: bool = False,
+    behaviour=None,
+    auto_analyse: bool = False,
 ) -> dict:
     """One pass of the runner. Returns what it did, for the daily report.
 
@@ -1240,6 +1242,29 @@ def run_once(
         nwb_corrected = None if nwb_root is None and nwb_slow is None else 0
         errors.append(f"NwbPlacement: {busy}")
 
+    # Behaviour (design spec `2026-12-07-behaviour-job-design.md` section
+    # 5.1): after placement, so a job reads the file where it is now, and
+    # before archival. `behaviour` is a `BehaviourConfig`, or None when this
+    # host is not given the behaviour root; `auto_analyse` queues an `auto`
+    # job for each written, placed canonical first.
+    behaviour_written: int | None = None
+    behaviour_queued: int | None = None
+    if behaviour is not None:
+        from wl_xpreproc.behaviour import stage as behaviour_stage
+
+        if auto_analyse:
+            try:
+                behaviour_queued = behaviour_stage.queue_auto(prefix=prefix)
+            except Exception as exc:  # a failing stage must not stop the others
+                behaviour_queued = 0
+                errors.append(f"Behaviour: queueing auto jobs failed: {exc}")
+        try:
+            behaviour_written, behaviour_errors = behaviour_stage.run_stage(behaviour, prefix=prefix)
+            errors.extend(behaviour_errors)
+        except Exception as exc:  # a failing stage must not stop the others
+            behaviour_written = 0
+            errors.append(f"Behaviour: the stage failed: {exc}")
+
     archived: int | None
     if nas_root is None or host is None or share is None:
         archived = None
@@ -1263,6 +1288,10 @@ def run_once(
         "nwb_corrected": nwb_corrected,
         # Sessions freed by `--auto-reclaim` this pass; None when it is off.
         "auto_reclaimed": auto_reclaimed,
+        # Behaviour results written this pass, and auto jobs queued; None
+        # without the behaviour root, and queued None without --auto-analyse.
+        "behaviour": behaviour_written,
+        "behaviour_queued": behaviour_queued,
         # How many sessions were freed, and so skipped, when the pass began --
         # a count, so a skip never reads as an all-clear.
         "freed_skipped": freed_skipped,

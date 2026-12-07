@@ -269,6 +269,15 @@ def main(argv: list[str] | None = None) -> int:
                           help="free sessions whose every reclamation check passes, 7 days after publication")
     daemon_p.add_argument("--host", default=None)
     daemon_p.add_argument("--share", default=None)
+    # The behaviour job (design spec `2026-12-07-behaviour-job-design.md`
+    # section 5.1): absent, the stage is skipped and says so. Auto analysis
+    # is off unless asked, and needs the root.
+    daemon_p.add_argument("--behaviour-root", type=absolute_path, default=None,
+                          help="run behaviour jobs, keeping clones, environments and results here")
+    daemon_p.add_argument("--auto-analyse", action="store_true",
+                          help="queue a behaviour job for every written, placed canonical file")
+    daemon_p.add_argument("--behaviour-timeout", type=float, default=1800.0,
+                          help="seconds wlxe may run before it is killed (default 1800)")
     # Optional like `--nas-root`: absent, the NWB builder stage is skipped
     # and says so (design spec `2026-09-28-nwb-builder-design.md` section 2).
     daemon_p.add_argument("--nwb-root", type=absolute_path, default=None)
@@ -348,6 +357,16 @@ def main(argv: list[str] | None = None) -> int:
     responder_parser.add_argument("--prefix", default=DEFAULT_PREFIX)
     responder_parser.add_argument("--behaviour-root", type=absolute_path, default=None,
                                   help="the behaviour job's root: serve its results and publish its action")
+
+    behaviour_p = subparsers.add_parser("behaviour", help="the behaviour job")
+    behaviour_sub = behaviour_p.add_subparsers(dest="behaviour_command", required=True)
+    rerun_p = behaviour_sub.add_parser("rerun", help="queue one more behaviour job for a file")
+    rerun_p.add_argument("subject")
+    rerun_p.add_argument("session_datetime", help="the session's start, as ISO 8601")
+    rerun_p.add_argument("montage_id", type=int)
+    rerun_p.add_argument("activation_id", type=int)
+    rerun_p.add_argument("--behaviour-root", type=absolute_path, required=True)
+    rerun_p.add_argument("--prefix", default=DEFAULT_PREFIX)
 
     archive_p = subparsers.add_parser("archive", help="compress and verify a session")
     archive_p.add_argument("--session", required=True, help="path to the session directory")
@@ -864,6 +883,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.auto_reclaim and args.nas_root is None:
             # It frees only what the NAS's artifact is proven to hold.
             parser.error("--auto-reclaim needs --nas-root: a session is freed only from its proven archive")
+        if args.auto_analyse and args.behaviour_root is None:
+            parser.error("--auto-analyse needs --behaviour-root: a job keeps its code and results there")
+        if args.behaviour_timeout <= 0:
+            parser.error("--behaviour-timeout must be positive")
         shares = {}
         if args.nwb_fast_headroom_gb is not None and args.nwb_fast_headroom_gb < 0:
             parser.error("--nwb-fast-headroom-gb cannot be negative")
@@ -888,10 +911,17 @@ def main(argv: list[str] | None = None) -> int:
             for name, why in unavailable.items():
                 print(f"refusing to run: {name}: {why}")
             return 1
+        behaviour_config = None
+        if args.behaviour_root is not None:
+            from wl_xpreproc.behaviour.code import BehaviourConfig
+
+            behaviour_config = BehaviourConfig(root=args.behaviour_root, timeout_s=args.behaviour_timeout,
+                                               slow=shares.get("slow"), fast=shares.get("fast"))
         report = run_once(
             prefix=args.prefix, nas_root=args.nas_root, host=args.host, share=args.share,
             nwb_root=args.nwb_root, nwb_slow=shares.get("slow"), nwb_fast=shares.get("fast"),
             auto_reclaim=args.auto_reclaim,
+            behaviour=behaviour_config, auto_analyse=args.auto_analyse,
         )
         print(f"populated: {report['populated']}")
         print(f"stale jobs reaped: {report['stale_jobs_reaped']}")
@@ -923,12 +953,37 @@ def main(argv: list[str] | None = None) -> int:
             print("nwb corrected: skipped (no --nwb-root or --nwb-slow-root)")
         else:
             print(f"nwb corrected: {report['nwb_corrected']}")
+        if report.get("behaviour") is None:
+            print("behaviour results: skipped (no --behaviour-root)")
+        else:
+            print(f"behaviour results: {report['behaviour']}")
+        if report.get("behaviour_queued") is not None:
+            print(f"behaviour jobs queued: {report['behaviour_queued']}")
         if report["errors"]:
             print("errors:")
             for err in report["errors"]:
                 print(f"  {err}")
         else:
             print("errors: none")
+        return 0
+
+    if args.group == "behaviour":
+        # `wlxpp behaviour rerun` (design spec section 5.5): one more `auto`
+        # job for a file; the daemon's behaviour stage runs it.
+        import datetime as _datetime
+
+        from wl_xpreproc.behaviour.stage import rerun
+        from wl_xpreproc.behaviour.code import BehaviourConfig
+
+        activation = {"subject": args.subject,
+                      "session_datetime": _datetime.datetime.fromisoformat(args.session_datetime),
+                      "montage_id": args.montage_id, "activation_id": args.activation_id}
+        try:
+            job_id = rerun(activation, BehaviourConfig(root=args.behaviour_root), prefix=args.prefix)
+        except ValueError as exc:
+            print(f"error: {exc}")
+            return 1
+        print(f"queued behaviour job {job_id}; the daemon's behaviour stage runs it")
         return 0
 
     if args.group == "ingest":

@@ -1777,6 +1777,40 @@ def _auto_reclaim_lines(at: datetime.datetime, *, prefix: str = DEFAULT_PREFIX) 
     return report_lines(freed, waiting(now, prefix=prefix), due(now, prefix=prefix))
 
 
+def _behaviour_lines(at: datetime.datetime, *, prefix: str = DEFAULT_PREFIX) -> list[str]:
+    """`## Behaviour (24 h)` (design spec `2026-12-07-behaviour-job-design.md`
+    section 5.1): how many results each outcome had in the last day, and one
+    line per error, naming the result, its file and its reason's first line."""
+    from wl_xpreproc.schema import behaviour
+    from wl_xpreproc.schema import nwb as nwb_schema
+
+    behaviour.activate(prefix=prefix)
+    nwb_schema.activate(prefix=prefix)
+    if at.tzinfo is not None:
+        at = at.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+    since = at - datetime.timedelta(hours=24)
+    rows = (behaviour.BehaviourResult * behaviour.BehaviourJob.proj(
+        "subject", "session_datetime", "montage_id", "activation_id", "origin")
+        & f"finished_at > '{since:%Y-%m-%d %H:%M:%S}'" & f"finished_at <= '{at:%Y-%m-%d %H:%M:%S}'").to_dicts(
+        order_by="result_id")
+    counts = {outcome: sum(row["outcome"] == outcome for row in rows) for outcome in ("ok", "not_analysed", "error")}
+    lines = [f"## Behaviour (24 h) — {len(rows)}", ""]
+    if not rows:
+        return lines + ["- none"]
+    lines.append("- " + ", ".join(f"{outcome} {count}" for outcome, count in counts.items()))
+    keys = ("subject", "session_datetime", "montage_id", "activation_id")
+    for row in rows:
+        if row["outcome"] != "error":
+            continue
+        files = (nwb_schema.NwbFile & {k: row[k] for k in keys}).to_arrays("nwb_identifier")
+        identifier = files[0] if len(files) else row["subject"]
+        first = (row["reason"] or "").splitlines()[0] if row["reason"] else "no reason recorded"
+        task = f" {row['task']}" if row["task"] else ""
+        lines.append(f"- error: result {row['result_id']} (job {row['job_id']}, {row['origin']}) {identifier}{task}: "
+                     f"{first}")
+    return lines
+
+
 def build_report(
     root: Path,
     prefix: str = DEFAULT_PREFIX,
@@ -1941,6 +1975,7 @@ def build_report(
     # Automatic reclamation's sections follow the blocked list and its note
     # (design spec `2026-12-06-auto-reclaim-design.md` goal 5).
     lines += [""] + _auto_reclaim_lines(at, prefix=prefix)
+    lines += [""] + _behaviour_lines(at, prefix=prefix)
 
     # Design spec section 3.2: "somebody has to tell the rig it is safe" --
     # the rig holds its own copy until THIS line says the archive verified,
