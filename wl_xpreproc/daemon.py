@@ -37,6 +37,7 @@ from wl_xpreproc.archive.stage import (
 from wl_xpreproc.schema import (
     DEFAULT_PREFIX,
     archive,
+    behaviour,
     consensus,
     core,
     coverage,
@@ -345,6 +346,7 @@ _COMPUTED_TABLES_EXEMPT: frozenset[str] = frozenset()
 # detector to compare -- see `wl_xpreproc/schema/consensus.py`'s own docstring.
 _PROJECT_SCHEMA_MODULES: tuple[tuple[str, object], ...] = (
     ("archive", archive),
+    ("behaviour", behaviour),
     ("consensus", consensus),
     ("core", core),
     ("coverage", coverage),
