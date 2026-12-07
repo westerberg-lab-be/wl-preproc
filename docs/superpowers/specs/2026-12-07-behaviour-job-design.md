@@ -198,10 +198,11 @@ wlxe run --nwb <the canonical file> --xtasks <the wl-xtasks checkout> --reports 
   directory on lab storage given to the daemon and the responder (`--behaviour-root`), so people can read reports
   there by hand *(builder: one root holding `reports/`, `side/`, `results/`, `clones/` and `envs/`)*.
 - **A request covering only some of the task's runs** (its `run_numbers` are not all of the file's runs of that task)
-  runs with `--reports` set to a fresh, empty side tree of its own (`side/<job id>/`), never the live one. Its report
-  therefore reads no past and carries no flags, and its result says `tree: "side"` (ruling 4). *(Builder: whether
-  `wlxe` can read the live tree's past while writing elsewhere is an ask of wl-xeval, not assumed here.)* All of a
-  task's runs, and every `auto` job, use the live tree.
+  runs with `--reports` set to a fresh, empty side tree of its own (`side/<job id>/`), never the live one, and
+  `--past-from` set to the live tree, so its history and flags read the live past while nothing is written there.
+  Its result says `tree: "side"` (ruling 4). *(Amended 2026-12-07: wl-xeval accepted `--past-from DIR` and is
+  building it on its `build-1`, a partial report marked so it is never read as past.)* All of a task's runs, and
+  every `auto` job, use the live tree.
 - **A time limit**, 30 minutes by default and configurable, after which the process is killed and the result is an
   error naming the limit *(my call; to be re-measured on real sessions)*.
 - **Its own environment and its own process group**, with a bounded copy of its stderr kept (64 KiB, the last part)
@@ -296,8 +297,8 @@ Parent design §6.7's "behavioural summary (trials, hit rate, RT distribution, p
 - **wl-xeval (through `xcon`)**: P3 accepted as amended here. We rely on exit code 3 meaning `ReaderUnpublished`, on
   `--commit`, `--xtasks-commit` and `--library`, on `x-max-bytes` in its exported schemas, on `manifest.json`'s
   per-task status rows, and on its identifier lock. Changing any of them is an ask of us. These exist on its
-  `build-1`, which must merge before any real job can run. Asked: whether a side tree's report can read the live
-  tree's past (ruling 4).
+  `build-1`, which must merge before any real job can run (after wl-xtasks' and wl-xcon's `popout-analysis`), and
+  `--past-from` (accepted 2026-12-07).
 
 ## 11. Testing
 
