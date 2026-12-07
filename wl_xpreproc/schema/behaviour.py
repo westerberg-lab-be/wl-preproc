@@ -57,7 +57,7 @@ class BehaviourResult(dj.Manual):
     task = null : varchar(255)
     outcome : enum('ok','not_analysed','error')
     status = null : varchar(32)          # wl-xeval's manifest status for 'not_analysed'
-    reason = '' : varchar(4096)
+    reason : mediumtext   # up to 64 KiB of wlxe's stderr (design spec section 5.3); '' when none
     commit_wl_xeval = null : varchar(64)
     commit_wl_xtasks = null : varchar(64)
     commit_wl_xcon = null : varchar(64)

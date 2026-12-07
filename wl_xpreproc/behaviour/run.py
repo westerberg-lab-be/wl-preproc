@@ -1,0 +1,266 @@
+"""One behaviour job: `wlxe run` in its own process, its outcomes, and the
+frozen copy of what it wrote (design spec `2026-12-07-behaviour-job-design.md`
+sections 5.3, 5.4 and 6).
+
+`wlxe` runs in its own process group, with only `PATH` and `HOME` from this
+host's environment (it has no database credentials and needs none), and is
+killed with its whole group at the time limit. What it wrote is read from the
+tree it was given: `manifest.json`'s row for each task the job covers. A task
+it analysed is frozen: `manifest.json` and every regular file under the task's
+folder are copied into `<root>/results/<result_id>/`, each checked against
+wl-xeval's own bound for it and, for a PNG, its signature, then hashed and
+made read-only. A file over its bound, a PNG that is not one, or a link, is
+refused whole and listed with its reason: never cut, never served."""
+
+from __future__ import annotations
+
+import datetime
+import fcntl
+import hashlib
+import json
+import os
+import signal
+import subprocess
+from pathlib import Path
+
+from wl_xpreproc.behaviour.accept import _NAME_MAX, _NAME_MIN, _NAME_RULE
+from wl_xpreproc.behaviour.code import BehaviourConfig, Code
+from wl_xpreproc.schema import DEFAULT_PREFIX
+
+P1_REASON = "wl-xeval cannot read this file: wl-xpreproc publishes no NWB reader yet (wl-xeval's ask P1)"
+# The last part of wlxe's stderr kept in an error's reason (spec section 5.3).
+STDERR_TAIL = 65536
+# wl-xeval's published bounds (`wl_xeval/report.py` `BOUNDS` on its build-1,
+# each also `x-max-bytes` in `docs/schemas/`), used where a checkout states none.
+DEFAULT_BOUNDS = {"manifest": 262144, "report": 262144, "numbers": 8388608, "png": 2097152}
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_ACTIVATION = ("subject", "session_datetime", "montage_id", "activation_id")
+_COMMITS = ("wl_xeval", "wl_xtasks", "wl_xcon", "wl_xpreproc")
+
+
+def _now() -> datetime.datetime:
+    return datetime.datetime.now()
+
+
+def _valid_task(task: object) -> bool:
+    return isinstance(task, str) and _NAME_MIN <= len(task) <= _NAME_MAX and bool(_NAME_RULE.fullmatch(task))
+
+
+def bounds_for(xeval_checkout: Path | None) -> dict[str, int]:
+    """The byte bound of each kind of file, read from the wl-xeval checkout's
+    `docs/schemas/`: each schema's top-level `x-max-bytes`, and the PNG's from
+    `task_report.json`'s `FigureEntry`. A file that is missing or unreadable
+    keeps its default."""
+    bounds = dict(DEFAULT_BOUNDS)
+    if xeval_checkout is None:
+        return bounds
+    schemas = Path(xeval_checkout) / "docs" / "schemas"
+    for kind, name in (("manifest", "report_manifest.json"), ("report", "task_report.json"),
+                       ("numbers", "block_numbers.json")):
+        try:
+            schema = json.loads((schemas / name).read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(schema, dict) and isinstance(schema.get("x-max-bytes"), int):
+            bounds[kind] = schema["x-max-bytes"]
+        if kind == "report" and isinstance(schema, dict):
+            figure = schema.get("$defs", {}).get("FigureEntry", {}).get("x-max-bytes")
+            if isinstance(figure, int):
+                bounds["png"] = figure
+    return bounds
+
+
+def _bound(path: str, bounds: dict[str, int]) -> tuple[int, str | None]:
+    """`(bound, refusal)` for one tree-relative path: a refusal when the file
+    is of a kind this host does not serve."""
+    name = path.rsplit("/", 1)[-1]
+    if path == "manifest.json":
+        return bounds["manifest"], None
+    if name == "numbers.json":
+        return bounds["numbers"], None
+    if name.endswith(".png"):
+        return bounds["png"], None
+    if name.endswith(".json"):
+        return bounds["report"], None
+    return 0, "not a JSON file or a PNG"
+
+
+def argv(job: dict, config: BehaviourConfig, code: Code, nwb: Path, identity: dict) -> list[str]:
+    """`wlxe run`'s command line for `job` (`identity` is unused by wl-xeval's
+    options and kept for the caller's record)."""
+    root = Path(config.root)
+    reports = root / "side" / str(job["job_id"]) if job["tree"] == "side" else root / "reports"
+    line = [str(code.wlxe), "run", "--nwb", str(nwb), "--xtasks", str(code.xtasks), "--reports", str(reports),
+            "--library", str(code.library), "--commit", code.commits["wl_xeval"] or "",
+            "--xtasks-commit", code.commits["wl_xtasks"] or ""]
+    if job["origin"] == "wl_works":
+        line += ["--task", job["task"], "--runs", ",".join(str(n) for n in json.loads(job["run_numbers"]))]
+    if job["tree"] == "side":
+        line += ["--past-from", str(root / "reports")]
+    return line
+
+
+def _insert_result(job: dict, *, task: str | None, outcome: str, commits: dict, status: str | None = None,
+                   reason: str = "") -> int:
+    import datajoint as dj
+
+    from wl_xpreproc.schema import behaviour
+
+    behaviour.BehaviourResult.insert1({
+        "job_id": job["job_id"], "task": task, "outcome": outcome, "status": status, "reason": reason,
+        **{f"commit_{name}": commits.get(name) for name in _COMMITS}, "finished_at": _now()})
+    return int(dj.conn().query("SELECT LAST_INSERT_ID()").fetchone()[0])
+
+
+def record_error(job: dict, reason: str, commits: dict, prefix: str = DEFAULT_PREFIX, task: str | None = None) -> int:
+    """One `error` result for `job`, in its own transaction. Returns 1, the
+    number of results written."""
+    import datajoint as dj
+
+    from wl_xpreproc.schema import behaviour
+
+    behaviour.activate(prefix=prefix)
+    with dj.conn().transaction:
+        _insert_result(job, task=task, outcome="error", commits=commits, reason=reason)
+    return 1
+
+
+def freeze(tree_root: Path, subject: str, identifier: str, task: str, result_id: int, bounds: dict[str, int],
+           root: Path) -> tuple[list[dict], list[dict]]:
+    """Copy `manifest.json` and every regular file under `<task>/` of the
+    identifier's folder in `tree_root` into `<root>/results/<result_id>/`,
+    under wl-xeval's identifier lock. Returns `(files, refused)`: each file's
+    path, size and SHA-256; each refusal's path, size, bound and reason."""
+    folder = Path(tree_root) / subject / identifier
+    target = Path(root) / "results" / str(result_id)
+    files: list[dict] = []
+    refused: list[dict] = []
+    lock = Path(tree_root) / subject / f".{identifier}.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock, "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            candidates = [folder / "manifest.json"]
+            for directory, dirnames, filenames in os.walk(folder / task):
+                for name in sorted(dirnames):
+                    if (Path(directory) / name).is_symlink():
+                        candidates.append(Path(directory) / name)
+                candidates += [Path(directory) / name for name in sorted(filenames)]
+            for source in candidates:
+                path = source.relative_to(folder).as_posix()
+                bound, refusal = _bound(path, bounds)
+                if source.is_symlink():
+                    refused.append({"path": path, "n_bytes": 0, "bound": bound, "reason": "a link"})
+                    continue
+                if not source.is_file():
+                    continue
+                body = source.read_bytes()
+                if refusal is None and len(body) > bound:
+                    refusal = f"{len(body)} bytes, over its bound of {bound}"
+                if refusal is None and path.endswith(".png") and not body.startswith(PNG_SIGNATURE):
+                    refusal = "not a PNG"
+                if refusal is not None:
+                    refused.append({"path": path, "n_bytes": len(body), "bound": bound, "reason": refusal})
+                    continue
+                destination = target / path
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                partial = destination.with_name(destination.name + ".partial")
+                partial.write_bytes(body)
+                partial.rename(destination)
+                destination.chmod(0o444)
+                files.append({"path": path, "n_bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()})
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+    return files, refused
+
+
+def _run_wlxe(line: list[str], timeout_s: float) -> tuple[int | None, str]:
+    """`(exit code, stderr's last part)`; `None` when killed at the limit."""
+    environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("HOME", "/")}
+    process = subprocess.Popen(line, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.PIPE, env=environment)
+    try:
+        _, stderr = process.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        _, stderr = process.communicate()
+        return None, stderr[-STDERR_TAIL:].decode("utf-8", "replace")
+    return process.returncode, stderr[-STDERR_TAIL:].decode("utf-8", "replace")
+
+
+def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAULT_PREFIX) -> int:
+    """Run `job` and record its results; returns how many it wrote, or 0
+    when its file is not placed (the job then waits)."""
+    import datajoint as dj
+
+    from wl_xpreproc.nwb.publish import current_placement
+    from wl_xpreproc.schema import behaviour
+    from wl_xpreproc.schema import nwb as nwb_schema
+
+    behaviour.activate(prefix=prefix)
+    nwb_schema.activate(prefix=prefix)
+    activation = {k: job[k] for k in _ACTIVATION}
+    commits = code.commits
+    placement = current_placement(activation)
+    if placement is None:
+        return 0
+    share = {"slow": config.slow, "fast": config.fast}.get(placement["tier"])
+    if share is None:
+        return record_error(job, f"the file is on the {placement['tier']} share, which this host is not given",
+                            commits, prefix)
+    nwb = share.local(placement["path"])
+    identifier = (nwb_schema.NwbFile & activation).fetch1("nwb_identifier")
+    subject = job["subject"]
+    root = Path(config.root)
+    (root / "reports").mkdir(parents=True, exist_ok=True)
+    tree = root / "side" / str(job["job_id"]) if job["tree"] == "side" else root / "reports"
+    tree.mkdir(parents=True, exist_ok=True)
+
+    code_, stderr = _run_wlxe(argv(job, config, code, nwb, {"subject": subject, "identifier": identifier}),
+                              config.timeout_s)
+    if code_ is None:
+        reason = f"wlxe was still running after {config.timeout_s:g} s and was killed, with its children"
+        return record_error(job, f"{reason}\n{stderr}".rstrip("\n"), commits, prefix)
+    if code_ == 3:
+        return record_error(job, P1_REASON, commits, prefix)
+    if code_ != 0:
+        return record_error(job, f"wlxe exited {code_}\n{stderr}".rstrip("\n"), commits, prefix)
+
+    try:
+        manifest = json.loads((tree / subject / identifier / "manifest.json").read_text())
+        rows = {row["task"]: row for row in manifest["tasks"]}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return record_error(job, f"wlxe exited 0 but its manifest.json could not be read: {exc}", commits, prefix)
+    if job["origin"] == "wl_works":
+        if job["task"] not in rows:
+            return record_error(job, f"task {job['task']!r} is not recorded in this file", commits, prefix,
+                                task=job["task"])
+        covered = [job["task"]]
+    else:
+        covered = sorted(rows)
+
+    bounds = bounds_for(code.xeval)
+    written = 0
+    for task in covered:
+        row = rows[task]
+        if not _valid_task(task):
+            written += record_error(job, f"wl-xeval's manifest names a task {task!r} that is not a task name",
+                                    commits, prefix)
+            continue
+        with dj.conn().transaction:
+            if row.get("status") == "analyzed":
+                result_id = _insert_result(job, task=task, outcome="ok", commits=commits)
+                files, refused = freeze(tree, subject, identifier, task, result_id, bounds, root)
+                for entry in files:
+                    behaviour.BehaviourResult.File.insert1({"result_id": result_id, **entry})
+                for entry in refused:
+                    behaviour.BehaviourResult.Refused.insert1({"result_id": result_id, **entry})
+            else:
+                reason = "\n".join([row.get("reason") or "", *[str(line) for line in row.get("lines") or []]])
+                _insert_result(job, task=task, outcome="not_analysed", commits=commits,
+                               status=str(row.get("status"))[:32], reason=reason.strip("\n"))
+        written += 1
+    return written

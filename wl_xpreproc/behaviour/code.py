@@ -81,12 +81,14 @@ class BehaviourConfig:
 @dataclass(frozen=True)
 class Code:
     """What one job runs: `wlxe`, the wl-xtasks checkout, wl-xcon's
-    bibliography, and the four commits a result names."""
+    bibliography, the four commits a result names, and the wl-xeval checkout,
+    whose `docs/schemas/` state the bounds a frozen file must keep."""
 
     wlxe: Path
     xtasks: Path
     library: Path
     commits: dict[str, str | None]
+    xeval: Path | None = None
 
 
 def fetch(config: BehaviourConfig, name: str) -> tuple[Path, str]:
@@ -122,5 +124,6 @@ def resolve(config: BehaviourConfig) -> Code:
     if not wlxe.exists():
         wlxe = config.build_env(env, xeval_clone, Path(config.xpreproc_source))
     return Code(wlxe=wlxe, xtasks=checkouts["wl-xtasks"][0], library=checkouts["wl-xcon"][0] / _LIBRARY,
+                xeval=xeval_clone,
                 commits={"wl_xeval": xeval, "wl_xtasks": checkouts["wl-xtasks"][1],
                          "wl_xcon": checkouts["wl-xcon"][1], "wl_xpreproc": xpreproc})

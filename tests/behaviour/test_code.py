@@ -89,6 +89,7 @@ def test_an_env_is_built_once_per_pair(tmp_path):
     first = resolve(config)
     assert first.commits["wl_xpreproc"] == xpreproc_commit(config.xpreproc_source)
     assert first.library == config.root / "clones" / "wl-xcon" / "docs" / "references" / "library.bib"
+    assert first.xeval == config.root / "clones" / "wl-xeval"
     assert first.xtasks == config.root / "clones" / "wl-xtasks"
     resolve(config)
     assert len(built) == 1

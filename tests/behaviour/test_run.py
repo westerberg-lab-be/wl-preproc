@@ -1,0 +1,261 @@
+"""One behaviour job: `wlxe` in its own process, its outcomes, the frozen copy
+(design spec `2026-12-07-behaviour-job-design.md` sections 5.3, 5.4 and 6),
+with `stand_in_wlxe.py` in place of wl-xeval."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import stat
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from tests.behaviour.helpers import NOW, placed_canonical
+
+STAND_IN = Path(__file__).with_name("stand_in_wlxe.py")
+P1 = "wl-xeval cannot read this file: wl-xpreproc publishes no NWB reader yet (wl-xeval's ask P1)"
+
+
+@pytest.fixture
+def setting(tmp_path):
+    """`(config, code, xtasks)`: a root, the slow and fast shares, and a
+    `Code` whose `wlxe` is the stand-in, launched by this interpreter."""
+    from wl_xpreproc.behaviour.code import BehaviourConfig, Code
+    from wl_xpreproc.nwb.publish import Share
+
+    wlxe = tmp_path / "bin" / "wlxe"
+    wlxe.parent.mkdir()
+    wlxe.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{STAND_IN}" "$@"\n')
+    wlxe.chmod(0o755)
+    xtasks, xeval = tmp_path / "xtasks", tmp_path / "xeval"
+    xtasks.mkdir()
+    (xeval / "docs" / "schemas").mkdir(parents=True)
+    (xeval / "docs" / "schemas" / "block_numbers.json").write_text(json.dumps({"x-max-bytes": 1000}))
+    config = BehaviourConfig(root=tmp_path / "root", timeout_s=30.0,
+                             slow=Share("slow", tmp_path / "slow", "nas", "slow"),
+                             fast=Share("fast", tmp_path / "fast", "nas", "fast"))
+    code = Code(wlxe=wlxe, xtasks=xtasks, library=tmp_path / "library.bib", xeval=xeval,
+                commits={"wl_xeval": "e" * 40, "wl_xtasks": "t" * 40, "wl_xcon": "c" * 40, "wl_xpreproc": "p" * 40})
+    return config, code, xtasks
+
+
+def _stand_in(xtasks: Path, mode: str, key: dict, tasks=("popout",)) -> None:
+    (xtasks / "stand_in_mode").write_text(mode)
+    (xtasks / "stand_in_identity.json").write_text(json.dumps({
+        "subject": key["subject"], "identifier": f"{key['subject']}_2027-01-05_01_m1_a1", "tasks": list(tasks)}))
+
+
+def _job(key: dict, *, origin="wl_works", task="popout", run_numbers=(1, 2), tree="live") -> dict:
+    import datajoint as dj
+
+    from wl_xpreproc.schema import behaviour
+
+    behaviour.BehaviourJob.insert1({**key, "origin": origin, "task": task if origin == "wl_works" else None,
+                                    "run_numbers": json.dumps(list(run_numbers)) if origin == "wl_works" else None,
+                                    "tree": tree, "state": "running", "requested_at": NOW, "started_at": NOW})
+    job_id = int(dj.conn().query("SELECT LAST_INSERT_ID()").fetchone()[0])
+    return (behaviour.BehaviourJob & {"job_id": job_id}).fetch1()
+
+
+def _results(job: dict) -> list[dict]:
+    from wl_xpreproc.schema import behaviour
+
+    return (behaviour.BehaviourResult & {"job_id": job["job_id"]}).to_dicts(order_by="result_id")
+
+
+def _files(result: dict) -> dict[str, dict]:
+    from wl_xpreproc.schema import behaviour
+
+    return {row["path"]: row for row in (behaviour.BehaviourResult.File & {"result_id": result["result_id"]}).to_dicts()}
+
+
+def _placed(subject, prefix, config, **kwargs):
+    return placed_canonical(subject, prefix=prefix, share_root=config.slow.mount, runs={1: "popout", 2: "popout"},
+                            **kwargs)
+
+
+def test_ok_freezes_each_task_with_its_hashes(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrun1", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    job = _job(key)
+    assert run_job(job, config, code, prefix=prefix) == 1
+    [result] = _results(job)
+    assert result["outcome"] == "ok" and result["task"] == "popout"
+    assert result["commit_wl_xeval"] == "e" * 40 and result["commit_wl_xpreproc"] == "p" * 40
+    files = _files(result)
+    assert set(files) == {"manifest.json", "popout/report.json", "popout/behavior_summary/numbers.json",
+                          "popout/behavior_summary/rate.png"}
+    for path, row in files.items():
+        copy = config.root / "results" / str(result["result_id"]) / path
+        assert hashlib.sha256(copy.read_bytes()).hexdigest() == row["sha256"]
+        assert copy.stat().st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH) == 0
+
+
+def test_no_declaration_is_not_analysed_with_its_status(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrun2", prefix, config)
+    _stand_in(xtasks, "no_declaration", key, tasks=("popout", "rf_map"))
+    job = _job(key, origin="auto")
+    assert run_job(job, config, code, prefix=prefix) == 2
+    results = _results(job)
+    assert [(r["task"], r["outcome"], r["status"]) for r in results] == [
+        ("popout", "not_analysed", "no_declaration"), ("rf_map", "not_analysed", "no_declaration")]
+    assert "no analysis.toml" in results[0]["reason"]
+    assert _files(results[0]) == {}
+
+
+def test_exit_3_names_p1(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrun3", prefix, config)
+    _stand_in(xtasks, "exit3", key)
+    job = _job(key)
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert (result["outcome"], result["reason"], result["task"]) == ("error", P1, None)
+
+
+def test_other_exits_carry_the_stderr_tail(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrun4", prefix, config)
+    _stand_in(xtasks, "exit1", key)
+    job = _job(key)
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and result["reason"].startswith("wlxe exited 1")
+    assert result["reason"].rstrip().endswith("THE-LAST-LINE")
+    assert len(result["reason"].encode()) <= 65536 + 200
+
+
+def test_a_hang_is_killed_with_its_children(dj_conn, prefix, setting):
+    """Review Focus 4."""
+    import dataclasses
+
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    config = dataclasses.replace(config, timeout_s=3.0)
+    key = _placed("bhvrun5", prefix, config)
+    _stand_in(xtasks, "fork_and_hang", key)
+    job = _job(key)
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "3" in result["reason"] and "killed" in result["reason"]
+    child = int((config.root / "reports" / "child.pid").read_text())
+    for _ in range(50):
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail(f"wlxe's child {child} outlived the kill")
+
+
+@pytest.mark.parametrize("mode", ["oversize", "bad_png"])
+def test_an_oversize_file_and_a_bad_png_are_refused_whole(dj_conn, prefix, setting, mode):
+    from wl_xpreproc.behaviour.run import run_job
+    from wl_xpreproc.schema import behaviour
+
+    config, code, xtasks = setting
+    key = _placed(f"bhvr{mode[:4]}", prefix, config)
+    _stand_in(xtasks, mode, key)
+    job = _job(key)
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    refused = {row["path"]: row for row in (behaviour.BehaviourResult.Refused & {"result_id": result["result_id"]}).to_dicts()}
+    path = "popout/behavior_summary/numbers.json" if mode == "oversize" else "popout/behavior_summary/rate.png"
+    assert set(refused) == {path}
+    assert path not in _files(result)
+    assert not (config.root / "results" / str(result["result_id"]) / path).exists()
+    if mode == "oversize":
+        assert (refused[path]["n_bytes"], refused[path]["bound"]) == (2000, 1000)
+
+
+def test_a_side_job_writes_only_its_side_tree(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrun6", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    job = _job(key, run_numbers=(1,), tree="side")
+    run_job(job, config, code, prefix=prefix)
+    argv = json.loads((config.root / "side" / str(job["job_id"]) / "argv.json").read_text())
+    assert argv[argv.index("--reports") + 1] == str(config.root / "side" / str(job["job_id"]))
+    assert argv[argv.index("--past-from") + 1] == str(config.root / "reports")
+    assert argv[argv.index("--runs") + 1] == "1" and argv[argv.index("--task") + 1] == "popout"
+    assert list((config.root / "reports").iterdir()) == []
+    assert [r["outcome"] for r in _results(job)] == ["ok"]
+
+
+def test_the_file_is_read_where_it_is_now(dj_conn, prefix, setting):
+    """Review Focus 5."""
+    from wl_xpreproc.behaviour.run import run_job
+    from wl_xpreproc.nwb.publish import insert_change
+
+    config, code, xtasks = setting
+    key = _placed("bhvrun7", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    job = _job(key)
+    relative = "nwb/bhvrun7/moved.nwb"
+    (config.fast.mount / relative).parent.mkdir(parents=True)
+    (config.fast.mount / relative).write_bytes(b"x")
+    insert_change(key, "moved", {"tier": "fast", "host": "nas", "share": "fast", "path": relative, "n_bytes": 1})
+    run_job(job, config, code, prefix=prefix)
+    argv = json.loads((config.root / "reports" / "argv.json").read_text())
+    assert argv[argv.index("--nwb") + 1] == str(config.fast.mount / relative)
+
+
+def test_a_second_run_leaves_the_first_copy_unchanged(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrun8", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    first_job = _job(key)
+    run_job(first_job, config, code, prefix=prefix)
+    [first] = _results(first_job)
+    before = {path: (config.root / "results" / str(first["result_id"]) / path).read_bytes()
+              for path in _files(first)}
+    second_job = _job(key)
+    run_job(second_job, config, code, prefix=prefix)
+    [second] = _results(second_job)
+    assert second["result_id"] != first["result_id"]
+    assert _files(second)["popout/report.json"]["sha256"] != _files(first)["popout/report.json"]["sha256"]
+    for path, content in before.items():
+        assert (config.root / "results" / str(first["result_id"]) / path).read_bytes() == content
+
+
+def test_a_task_the_file_does_not_record_is_an_error(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrun9", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    job = _job(key, task="search")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert (result["outcome"], result["task"]) == ("error", "search")
+    assert result["reason"] == "task 'search' is not recorded in this file"
+
+
+def test_an_unplaced_file_waits(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn10", prefix, config, placed=False)
+    job = _job(key)
+    assert run_job(job, config, code, prefix=prefix) == 0
+    assert _results(job) == []
