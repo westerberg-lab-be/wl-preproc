@@ -6,6 +6,13 @@ wl-xpreproc** (`handoffs/2026-12-06-rename-xpreproc.md`). The repository is rena
 `6f39f2e` is green on both interpreters (`gh run view 47771356941`). wl-phantom has switched (its `0b8fc2a`); wl-xcon
 and wl-xeval switch on wl-xcon's next branch bound for main, and the `wl_preproc` alias goes only after both.
 
+**Built 2026-12-07 on `feat/behaviour-job`, awaiting the requester's merge: the behaviour job**
+(`handoffs/2026-12-07-behaviour-job.md`). wl.works' 18b requests (`POST /jobs` with `domain: "behaviour"`, no
+experimenter) become jobs the daemon's behaviour stage runs with wl-xeval's `wlxe`, fetched at `main` for each job;
+results are frozen, hashed and served from `GET /behaviour/results` and each file's own path. Real files fail with
+P1's error until this repository's NWB reader (wl-xeval's ask P1), which is next. `--auto-analyse` stays off until
+then. Both units need `--behaviour-root`; serv needs outbound GitHub and `uv`.
+
 **Before that, `d0cb211`**: the merge of `feat/auto-reclaim`. `wlxpp daemon --auto-reclaim`
 frees a session's scratch copy once every reclamation condition clears unforced and its canonicals have been published
 7 days, at most 5 a pass, through `free_session`, recorded as the daemon's (`handoffs/2026-12-06-auto-reclaim.md`).
