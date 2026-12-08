@@ -135,9 +135,15 @@ def accept_behaviour(request: BehaviourRequest, prefix: str = DEFAULT_PREFIX) ->
         request_schema.Request.insert1({"idempotency_key": request.idempotency_key, "task_type": _TASK_TYPE,
                                         "origin": _ORIGIN, "payload": payload, "requested_by": None,
                                         "requested_at": now.replace(microsecond=0)})
-        in_flight = (behaviour.BehaviourJob & key & {"origin": _ORIGIN, "task": request.task,
-                                                     "run_numbers": stored_runs}
-                     & "state in ('waiting','running')").to_arrays("job_id")
+        # A locking read (minor 5): a job the stage is finishing is waited
+        # for and then seen finished, so a new key never joins a job whose
+        # result is already listed.
+        in_flight = [row[0] for row in dj.conn().query(
+            f"SELECT job_id FROM {behaviour.BehaviourJob.full_table_name} WHERE subject = %s AND "
+            "session_datetime = %s AND montage_id = %s AND activation_id = %s AND origin = %s AND task = %s AND "
+            "run_numbers = %s AND state IN ('waiting', 'running') FOR UPDATE",
+            args=(key["subject"], key["session_datetime"], key["montage_id"], key["activation_id"], _ORIGIN,
+                  request.task, stored_runs)).fetchall()]
         if len(in_flight):
             job_id = int(min(in_flight))
         else:
