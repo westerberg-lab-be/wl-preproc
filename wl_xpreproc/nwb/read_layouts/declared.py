@@ -42,7 +42,7 @@ def _pattern(name: str, placeholders: dict[str, str]) -> re.Pattern:
     return re.compile("".join(parts) + r"\Z")
 
 
-def _match(name: str, declared: dict, placeholders: dict[str, str]):
+def match_name(name: str, declared: dict, placeholders: dict[str, str]):
     """The declaration of `name`: an exact entry first, else the first
     pattern that matches it, in the declaration's order; None for none."""
     if name in declared:
@@ -69,14 +69,14 @@ def kind_of(dataset: h5py.Dataset) -> str:
     return dtype.kind
 
 
-def _admits(declared: str, found: str, empty: bool) -> bool:
+def admits(declared: str, found: str, empty: bool) -> bool:
     """Whether a column declared `declared` may be stored as `found`. Text
     and JSON are both text; `number` is an int, or a float where a value may
     be NaN; an empty column is stored plain, as float64 (`columns.py`). A
     kind spelled `a|b` admits either (a setting column is a float where every
     value is a number, else JSON text)."""
     if "|" in declared:
-        return any(_admits(one, found, empty) for one in declared.split("|"))
+        return any(admits(one, found, empty) for one in declared.split("|"))
     if declared == found or (declared == "json" and found == "str"):
         return True
     if declared == "number" and found in ("int", "float"):
@@ -101,12 +101,12 @@ def _columns(path: str, group: h5py.Group, spec: dict, placeholders: dict, out: 
         if name not in names:
             out.append(f"{path}: required column '{name}' is missing")
     for name in names:
-        column = _match(name, required, placeholders) or _match(name, optional, placeholders)
+        column = match_name(name, required, placeholders) or match_name(name, optional, placeholders)
         if column is None:
             out.append(f"{path}: column '{name}' is not declared")
             continue
         found = kind_of(group[name])
-        if not _admits(column["kind"], found, group[name].shape[:1] == (0,)):
+        if not admits(column["kind"], found, group[name].shape[:1] == (0,)):
             out.append(f"{path}: column '{name}' is {found}, declared {column['kind']}")
     for name in group:
         if isinstance(group[name], h5py.Dataset) and name not in names and name not in _TABLE_OWN:
@@ -141,10 +141,10 @@ def _datasets(path: str, group: h5py.Group, spec: dict, placeholders: dict, out:
         item = group.get(name, getlink=True)
         if isinstance(item, h5py.SoftLink) or not isinstance(group.get(name), h5py.Dataset):
             continue
-        dataset = _match(name, required, placeholders) or _match(name, optional, placeholders)
+        dataset = match_name(name, required, placeholders) or match_name(name, optional, placeholders)
         if dataset is None:
             out.append(f"{path}: dataset '{name}' is not declared")
-        elif not _admits(dataset["kind"], kind_of(group[name]), group[name].shape[:1] == (0,)):
+        elif not admits(dataset["kind"], kind_of(group[name]), group[name].shape[:1] == (0,)):
             out.append(f"{path}: dataset '{name}' is {kind_of(group[name])}, declared {dataset['kind']}")
 
 
@@ -156,7 +156,7 @@ def findings(path: Path, declaration: dict) -> list[str]:
     seen: set[str] = set()
     with h5py.File(path, "r") as handle:
         def walk(name: str, group: h5py.Group) -> None:
-            spec = _match(name, objects, placeholders)
+            spec = match_name(name, objects, placeholders)
             if spec is None:
                 out.append(f"{name}: not declared")
                 return

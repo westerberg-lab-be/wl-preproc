@@ -137,24 +137,25 @@
      "kind": "str",
      "means": "The subject's id."
     },
-    "species": {
-     "kind": "str",
-     "means": "The species' Latin binomial; a correction may rewrite it in place (correct.py)."
-    },
     "sex": {
      "kind": "str",
-     "means": "M, F or U; a correction may rewrite it in place."
-    },
-    "date_of_birth": {
-     "kind": "str",
-     "means": "ISO 8601; a correction may rewrite it in place."
+     "means": "M, F or U (U where no request stated it); a correction may rewrite it in place."
     },
     "description": {
      "kind": "str",
      "means": "The subject's description, with a note of any correction made in place."
     }
    },
-   "optional_datasets": {},
+   "optional_datasets": {
+    "species": {
+     "kind": "str",
+     "means": "The species' Latin binomial; absent where no request stated it. A correction may rewrite it in place (correct.py)."
+    },
+    "date_of_birth": {
+     "kind": "str",
+     "means": "ISO 8601; absent where no request stated it. A correction may rewrite it in place."
+    }
+   },
    "covered": true
   },
   "/intervals": {
