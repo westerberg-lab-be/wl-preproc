@@ -29,8 +29,10 @@ BLOCKS = [{"block_number": 1, "run_number": 1, "block_in_run": 1, "block_type": 
            "stop_s": 59.5, "closed": None, "n_trials": 0}]
 TRIALS = [{"trial_id": 1, "start_s": 1.0, "stop_s": 3.0, "outcome": "correct", "run_number": 1, "block_id": 1,
            "coverage": {"ohdpi": ("full", 2.0)}}]
-EVENTS = [{"time_s": 1.0, "event_type": "TRIAL_START", "trial_id": 1, "block_id": None, "condition": None},
-          {"time_s": 2.5, "event_type": "CODE_256", "trial_id": None, "block_id": None, "condition": None}]
+EVENTS = [{"time_s": 1.0, "event_type": "TRIAL_START", "trial_id": 1, "block_id": None, "condition": None,
+           "code": 32, "in_trial": 1, "stream_index": 4},
+          {"time_s": 2.5, "event_type": "CODE_256", "trial_id": None, "block_id": None, "condition": None,
+           "code": 256, "in_trial": -1, "stream_index": 9}]
 
 
 def _write(tmp_path, build):
@@ -86,6 +88,9 @@ def test_runs_blocks_trials_and_events(tmp_path):
         assert events["start_time"].tolist() == events["stop_time"].tolist() == [1.0, 2.5]
         assert events["event_type"].tolist() == ["TRIAL_START", "CODE_256"]
         assert events["trial_id"].tolist() == [1, -1]
+        assert events["code"].tolist() == [32, 256]
+        assert events["in_trial"].tolist() == [1, -1]
+        assert events["stream_index"].tolist() == [4, 9]
 
 
 def test_the_trials_carry_their_condition_and_the_settings_that_varied(tmp_path):

@@ -1,0 +1,18 @@
+{
+ "about": "a synthetic eye session with every detector: tests/schema/test_detect_populate.py's stepped session, two runs of 3 and 2 trials (guard test 1's eye case), canonical over montage 0",
+ "activation_id": 0,
+ "case": "eye",
+ "frozen_on": "2026-12-08",
+ "layout": 1,
+ "montage_id": "0",
+ "session_datetime": "2024-02-01T09:00:00+00:00",
+ "spec": {
+  "kind": "eye",
+  "seed": 1208,
+  "session_id": "2024-02-01_01",
+  "subject": "frzeye01"
+ },
+ "subject": "frzeye01",
+ "supersedes_activation_id": null,
+ "wl_xpreproc_commit": "b1eaf5315b7a8972da8d81e522be019180062b93"
+}

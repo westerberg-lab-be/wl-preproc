@@ -12,6 +12,7 @@ from wl_xpreproc.nwb.describe import describe
 from wl_xpreproc.nwb.eye import add_eye_series, add_eye_tables
 from wl_xpreproc.nwb.eye_events import add_agreement, add_detections, add_sources
 from wl_xpreproc.nwb.gather import Refused, gather, readiness
+from wl_xpreproc.nwb.identity import add_file_identity, identity_row
 from wl_xpreproc.nwb.intervals import add_blocks, add_conditions, add_runs, add_task_events, add_trials
 from wl_xpreproc.nwb.probes import add_probes
 from wl_xpreproc.nwb.rig_record import add_rig_record, add_rig_tables
@@ -70,6 +71,7 @@ def build(activation_key: dict, nwb_root: Path) -> BuildResult:
     add_trials(nwb, data.trials, data.systems)
     add_conditions(nwb, data.conditions)
     add_task_events(nwb, data.events)
+    add_file_identity(nwb, identity_row(data))
     add_timebase(nwb, **data.timebase)
     add_probes(nwb, data.probes)
     if data.rig_record is not None:

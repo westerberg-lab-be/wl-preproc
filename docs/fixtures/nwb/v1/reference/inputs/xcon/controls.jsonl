@@ -1,0 +1,2 @@
+{"at": 1796742003.978219, "at_local": "2026-12-08 16:00:03 CET local", "by": {"kind": "box", "name": "xcon-reference"}, "event_code": null, "kind": "stop", "run": 0, "trial_index": 5}
+{"at": 1796742074.402427, "at_local": "2026-12-08 16:01:14 CET local", "by": {"kind": "box", "name": "xcon-reference"}, "event_code": 4129, "kind": "end", "run": 0, "trial_index": 5}

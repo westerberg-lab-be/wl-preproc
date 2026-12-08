@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 from pathlib import Path
 
@@ -56,8 +57,15 @@ def _write_done_marker(layout: SessionLayout, system: str, finished_at: datetime
     marker_path.write_text(marker.to_yaml(), encoding="utf-8")
 
 
-def generate_session(root: Path, recipe: SessionRecipe) -> GroundTruth:
+def generate_session(root: Path, recipe: SessionRecipe, *,
+                     code_words: tuple[tuple[float, int], ...] | None = None) -> GroundTruth:
+    """The session `recipe` describes, under `root`. With `code_words`, the
+    recording carries those words, in session seconds, in place of the
+    recipe's own (the graft, `graft.py`): the trials and blocks stay the
+    recipe's, so only the sync box, the NI and the strobes say the words."""
     truth = build_timeline(recipe)
+    if code_words is not None:
+        truth = dataclasses.replace(truth, code_words=tuple(code_words))
     layout = SessionLayout(root, SessionId.parse(recipe.session_id))
     layout.dir.mkdir(parents=True, exist_ok=True)
     write_manifest(layout.manifest_path, recipe)

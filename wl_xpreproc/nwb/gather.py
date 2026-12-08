@@ -356,28 +356,18 @@ def _trials(run_rows: list[dict], session_key: dict) -> list[dict]:
     return trials
 
 
-def _events(run_rows: list[dict], session_key: dict) -> list[dict]:
-    """The task events inside one of the file's runs, its ends included."""
-    from wl_xpreproc.events.runs import event_bounds
-    from wl_xpreproc.schema import pipeline
+def _events(run_rows: list[dict], session_clock) -> list[dict]:
+    """The task events inside one of the file's runs, its ends included, read
+    from the decoded stream with each one's code, trial and place in the
+    stream (`event_rows.py`; design spec `2026-12-08-nwb-reader-design.md`
+    section 4). Not from element-event's `Event`, which keeps no stream
+    order, merges two identical events, and stores its times. The stream's
+    times are measured doubles, so they are compared with the runs' own
+    doubles, as `starts_inside` does: `event_bounds` rounds to element-event's
+    stored 0.1 ms, and a bound rounded up drops the run's own RUN_START."""
+    from wl_xpreproc.nwb.event_rows import stream_rows
 
-    bounds = [event_bounds(run["start_s"], run["end_s"]) for run in run_rows]
-    attributes: dict = {}
-    for row in (pipeline.event.Event.Attribute & session_key).to_dicts():
-        attributes.setdefault((row["event_type"], row["event_start_time"]), {})[row["attribute_name"]] = row["attribute_value"]
-    events = []
-    for row in (pipeline.event.Event & session_key).to_dicts():
-        time_s = float(row["event_start_time"])
-        if not any(low <= time_s <= high for low, high in bounds):
-            continue
-        extra = attributes.get((row["event_type"], row["event_start_time"]), {})
-        events.append({
-            "time_s": time_s, "event_type": row["event_type"],
-            "trial_id": int(extra["trial_id"]) if extra.get("trial_id") else None,
-            "block_id": int(extra["block_id"]) if extra.get("block_id") else None,
-            "condition": extra.get("condition") or None,
-        })
-    return events
+    return stream_rows(session_clock.decoded(), [(run["start_s"], run["end_s"]) for run in run_rows])
 
 
 def _trial_notes(session_key: dict, run_rows: list[dict]) -> list[str]:
@@ -1070,7 +1060,7 @@ def gather(activation_key: dict) -> Gathered:
     run_out = _runs(run_rows, session_key)
     systems = sorted({system for row in run_out for system in row["coverage"]})
     trials = _trials(run_rows, session_key)
-    events = _events(run_rows, session_key)
+    events = _events(run_rows, session_clock)
     blocks = _blocks(run_rows, session_key)
     for block in blocks:
         block["n_trials"] = sum(1 for trial in trials if trial["block_id"] == block["block_number"])

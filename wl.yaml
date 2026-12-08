@@ -390,11 +390,14 @@ status:
 
 learnings:
   - at: docs/learnings.md
-    topics: [ci, linux, testing, processes]
+    topics: [ci, linux, testing, processes, nwb, fixtures, wl-xcon]
     what: >-
       What this repository paid to learn: Linux ps cutting command lines to
       $COLUMNS (use ps -ww), and trigonometric floats differing on CI's Linux
-      runners. Each names its cost and how to prove a fix where macOS cannot.
+      runners, each with how to prove a fix where macOS cannot; a wl-xcon
+      subject longer than element-animal's eight characters; nwbinspector
+      refusing a session dated in the future; the guardrail scan flagging
+      importlib.
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and
@@ -651,7 +654,8 @@ third_party:
     constraint: ">=3.16"
     why: >-
       wl_xpreproc/nwb/checksums.py and correct.py read and rewrite NWB files
-      with it directly. It arrived only through pynwb, so `wlo stack` named it
+      with it directly, and the published reader (nwb/read.py, for wl-xeval)
+      reads with it alone. It arrived only through pynwb, so `wlo stack` named it
       nowhere. The floor is the version the suite runs on; no ceiling.
   - name: hdmf
     constraint: ">=6.1"
@@ -861,12 +865,42 @@ publishes:
 
   - name: nwb-session
     kind: nwb
-    stability: planned
-    available_after: ingest
+    at: docs/fixtures/nwb/layout-1.json
+    stability: provisional
     what: >-
-      LFP, multiunit, Kilosort output, eye tracking and task codes aligned onto
-      one clock. The target layout is Phase 3 and not settled; nothing should
-      be built against its structure yet.
+      One file per activation: the session's record (runs, blocks, trials,
+      task events, conditions, controls, parameter changes, stimuli), its eye
+      (gaze, pupils, every detector's saccades and their agreement, validity)
+      and its probes, on one clock, stamped with a layout number in
+      /processing/wl_xpreproc/file_identity. layout-1.json declares every
+      object layout 1 writes, with a meaning for each column; the parts it
+      marks covered are what wl-xeval's ask P1 reads. Units (Kilosort output)
+      are still planned. Read it through nwb-reader, not by path.
+
+  - name: nwb-reader
+    kind: python-model
+    at: wl_xpreproc/nwb/read.py
+    stability: provisional
+    what: >-
+      read_identity, read_session and read_series (with layout_of): an
+      h5py-only reader that returns plain dataclasses and NumPy arrays and
+      holds no file handle. It reads every layout this repository has ever
+      written, each through its own frozen branch, and refuses a file that
+      carries no layout stamp, a layout it has no branch for, or a part or
+      column its layout does not declare (ReadRefused and its subclasses).
+      wl-xeval's ask P1.
+
+  - name: nwb-test-files
+    kind: test-fixture
+    at: docs/fixtures/nwb
+    stability: stable
+    what: >-
+      Each layout's frozen files (v1/: nine cases, three fuzzed wl-xcon
+      sessions and a reference session grafted onto synthetic sync-box
+      sessions, a replacement, an eye session with every detector, a demo,
+      and one session's two montages), each with expected.json, what the
+      reader returned when it was frozen, and inputs.json, how it was built.
+      wl-xeval's ask P2. Versioned, and never edited once published.
 
 # The artifacts this package builds on. These are the three the `requires` entry
 # above names in prose — written here as the artifact names wl-sync owns, so the

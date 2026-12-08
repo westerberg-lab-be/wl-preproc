@@ -1,0 +1,1629 @@
+{
+ "about": "Layout 1 of wl-xpreproc's canonical NWB file: everything the builder writes (design spec docs/superpowers/specs/2026-12-08-nwb-reader-design.md sections 4 and 6). 'covered' marks what wl_xpreproc/nwb/read.py reads. Frozen once docs/fixtures/nwb/v1/ is published: a change to anything here, in shape or in meaning, is layout 2.",
+ "layout": 1,
+ "placeholders": {
+  "detector": "engbert_kliegl|otero_millan|nystrom_holmqvist|remodnav|nslr|uneye|bmd",
+  "trace": "left|right|conjunction",
+  "eye": "left|right"
+ },
+ "objects": {
+  "/": {
+   "kind": "group",
+   "datasets": {
+    "identifier": {
+     "kind": "str",
+     "means": "{subject}.{session_id}.montage-{montage_id}.activation-{activation_id}"
+    },
+    "session_description": {
+     "kind": "str",
+     "means": "One paragraph saying what the file holds, in English; a demo says so here too."
+    },
+    "session_start_time": {
+     "kind": "str",
+     "means": "ISO 8601 with offset: the wall-clock instant of session t = 0."
+    },
+    "timestamps_reference_time": {
+     "kind": "str",
+     "means": "Equal to session_start_time: every time in the file is session seconds."
+    },
+    "file_create_date": {
+     "kind": "str",
+     "means": "When the file was written (NWB's own; not checksummed)."
+    }
+   },
+   "covered": true
+  },
+  "/acquisition": {
+   "kind": "group"
+  },
+  "/analysis": {
+   "kind": "group"
+  },
+  "/general": {
+   "kind": "group",
+   "datasets": {
+    "session_id": {
+     "kind": "str",
+     "means": "The session's id, as the rig named its folder."
+    }
+   },
+   "optional_datasets": {
+    "experimenter": {
+     "kind": "str",
+     "means": "Who asked for the file, as wl.works named them; absent if no one."
+    },
+    "protocol": {
+     "kind": "str",
+     "means": "'ECD <number>; NTS <identifier>', the parts known; absent if neither is."
+    }
+   }
+  },
+  "/general/devices": {
+   "kind": "group",
+   "when": "only when the session records a probe or wl.works reports one"
+  },
+  "/general/devices/models": {
+   "kind": "group",
+   "when": "only when the session records a probe or wl.works reports one"
+  },
+  "/general/devices/models/{part}": {
+   "kind": "group",
+   "when": "one per probe part number"
+  },
+  "/general/devices/probe-{serial}": {
+   "kind": "group",
+   "when": "one per probe, its serial with '/' and ':' made '_'"
+  },
+  "/general/extracellular_ephys": {
+   "kind": "group",
+   "when": "only when the session records a probe or wl.works reports one"
+  },
+  "/general/extracellular_ephys/electrodes": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "location": {
+     "kind": "str",
+     "means": "Location of the electrode (channel)."
+    },
+    "group": {
+     "kind": "ref",
+     "means": "Reference to the ElectrodeGroup."
+    },
+    "rel_x": {
+     "kind": "float",
+     "means": "The site's x position on its probe, in micrometres, as ephys.ProbeType.Electrode gives it."
+    },
+    "rel_y": {
+     "kind": "float",
+     "means": "The site's y position on its probe, in micrometres, as ephys.ProbeType.Electrode gives it."
+    },
+    "shank": {
+     "kind": "int",
+     "means": "The site's shank on its probe."
+    },
+    "electrode": {
+     "kind": "int",
+     "means": "The site's number on its probe model, as ephys.ProbeType.Electrode numbers it."
+    },
+    "target_area": {
+     "kind": "str",
+     "means": "The insertion's aim, as wl.works' item_insertion.targetArea states it, or empty when none was reported. The insertion's, on every one of its electrodes: not depth-resolved."
+    },
+    "assigned_area": {
+     "kind": "str",
+     "means": "The latest area wl.works had assigned the insertion when this file was built, or empty. The insertion's, not depth-resolved; a later assignment does not rewrite this file."
+    },
+    "assigned_area_source": {
+     "kind": "str",
+     "means": "Who or what assigned it: histology, functional_mapping, waveform_depth, structural_imaging, at_rig or other; empty when nothing was assigned."
+    },
+    "group_name": {
+     "kind": "str",
+     "means": "Name of the ElectrodeGroup."
+    }
+   },
+   "optional": {},
+   "when": "only when some probe has electrodes in the file's montage"
+  },
+  "/general/extracellular_ephys/{group}": {
+   "kind": "group",
+   "when": "one per probe: insertion-{n}, or probe-{serial} where wl.works reported no insertion"
+  },
+  "/general/subject": {
+   "kind": "group",
+   "datasets": {
+    "subject_id": {
+     "kind": "str",
+     "means": "The subject's id."
+    },
+    "sex": {
+     "kind": "str",
+     "means": "M, F or U (U where no request stated it); a correction may rewrite it in place."
+    },
+    "description": {
+     "kind": "str",
+     "means": "The subject's description, with a note of any correction made in place."
+    }
+   },
+   "optional_datasets": {
+    "species": {
+     "kind": "str",
+     "means": "The species' Latin binomial; absent where no request stated it. A correction may rewrite it in place (correct.py)."
+    },
+    "date_of_birth": {
+     "kind": "str",
+     "means": "ISO 8601; absent where no request stated it. A correction may rewrite it in place."
+    }
+   },
+   "covered": true
+  },
+  "/intervals": {
+   "kind": "group"
+  },
+  "/intervals/blocks": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "start_time": {
+     "kind": "float",
+     "means": "Measured block start, session seconds, stored as measured. Its accuracy is the session's clock fit, as the timing report states, and a code word marks it to its 1 ms slot."
+    },
+    "stop_time": {
+     "kind": "float",
+     "means": "Block stop, session seconds, stored as measured: its BLOCK_END, or when that was lost the tightest bound the recording gives, its last event."
+    },
+    "block_number": {
+     "kind": "int",
+     "means": "The block's number in the session, as BLOCK_START strobed it."
+    },
+    "run_number": {
+     "kind": "int",
+     "means": "The run the block is inside."
+    },
+    "block_in_run": {
+     "kind": "int",
+     "means": "The block's order in its run, from 1."
+    },
+    "block_type": {
+     "kind": "str",
+     "means": "The rig's name for the block's type ('' if its record names none)."
+    },
+    "closed": {
+     "kind": "int",
+     "means": "1 when a BLOCK_END arrived, 0 when not, -1 when never recorded."
+    },
+    "n_trials": {
+     "kind": "int",
+     "means": "The block's trials in this file."
+    }
+   },
+   "optional": {
+    "ended": {
+     "kind": "str",
+     "means": "How the block ended: rule, time, fall_back, next, back, run_time, run or shaping (the training switch closed the stage the full task's start ends, or ended the full task's block as training was switched back on) ('' if not recorded)."
+    },
+    "ended_by": {
+     "kind": "str",
+     "means": "Who moved the run on or back, by kind only: box, member or system (the rig itself) ('' for nobody, or if not recorded)."
+    },
+    "after_trial": {
+     "kind": "int",
+     "means": "The trial_id of the run's last trial before it ended (-1 if none, or not recorded)."
+    },
+    "position": {
+     "kind": "int",
+     "means": "Its place in the run's sequence of blocks, from 0: a training progression's stage (-1 if not recorded)."
+    },
+    "passed_at": {
+     "kind": "int",
+     "means": "For a training progression's top stage, the trial_id after which its rule was first met (-1 if not, or not recorded)."
+    },
+    "varied": {
+     "kind": "json",
+     "means": "Each setting that varied in it and how, as JSON text: each entry's by is condition, draw, person or scaled (a size scaled by eccentricity: its from, the form change, and its factor) ('' if not recorded)."
+    },
+    "planned": {
+     "kind": "json",
+     "means": "A designed block's planned sequence, as JSON text ('' if none)."
+    },
+    "counts": {
+     "kind": "json",
+     "means": "Each condition's trials in it, overridden and eased, as JSON text ('' if not recorded)."
+    }
+   },
+   "when": "only when the file's runs hold a block"
+  },
+  "/intervals/runs": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "start_time": {
+     "kind": "float",
+     "means": "Measured run start, session seconds."
+    },
+    "stop_time": {
+     "kind": "float",
+     "means": "Measured run stop, session seconds."
+    },
+    "run_number": {
+     "kind": "int",
+     "means": "The run's number in the session."
+    },
+    "works_run_id": {
+     "kind": "str",
+     "means": "wl.works' id for the run (its animal_session_run; '' if none)."
+    },
+    "task_code": {
+     "kind": "int",
+     "means": "The run's task code (0 until wl-xtasks allocates one)."
+    },
+    "task": {
+     "kind": "str",
+     "means": "The rig's name for the run's task ('' if its record names none)."
+    },
+    "closed": {
+     "kind": "bool",
+     "means": "Whether a RUN_END arrived."
+    },
+    "calibration": {
+     "kind": "str",
+     "means": "The display calibration the run ran against, from its start row in the rig's record ('' if it names none)."
+    },
+    "marked_bad": {
+     "kind": "bool",
+     "means": "Whether wl.works' record marks the run bad for behaviour, as the request stated it."
+    },
+    "bad_reason": {
+     "kind": "str",
+     "means": "Why, as wl.works' record gives it ('' if not marked)."
+    }
+   },
+   "optional": {
+    "plan": {
+     "kind": "str",
+     "means": "The plan the run played, by its name in its task ('' for a plain run of N trials, or if not recorded)."
+    },
+    "plan_form": {
+     "kind": "json",
+     "means": "That plan as declared, as JSON text ('' if none)."
+    },
+    "color_sets": {
+     "kind": "json",
+     "means": "Each color set its task declares, by name, as the rig defined it (its colors' chromaticities, apex, source, and luminance in the cone luminance held names, not CIE Y) and drew it on the run's calibration at each luminance its starting values use (xy, desaturation, each color's light at full as CIE 1931 XYZ in cd/m2, and drive levels); a look's light as drawn, at any saturation, is its light_xyz_cd_m2, where the stimuli tables carry it (since wl-xcon's XC-562; before it, XYZ = u x L / (macaque_row . u) for its color u at luminance L, true only at saturation 1), and its drawn chromaticity its light_xy, in the stimuli tables. Each realization's macaque_row is its calibration's macaque luminance row, and a set's design is how it was generated (null for one written by hand). As JSON text ('' if none)."
+    },
+    "specials": {
+     "kind": "json",
+     "means": "Each special trial kind its task declares, by name, with the setting that gives its share of trials and the structure it plays, as JSON text; the keys are sorted as the rig writes every row, so the order of the draw is the task's, not this ('' for a task that declares none, or if not recorded)."
+    },
+    "end_reason": {
+     "kind": "str",
+     "means": "Why a completed run ended: plan_done, plan_time, stalled or cannot_draw ('' for a run that ended any other way, or if not recorded)."
+    },
+    "rig_trials": {
+     "kind": "int",
+     "means": "Its trials as the rig counts them, a trial and its drummed repeats one (-1 if not recorded)."
+    },
+    "rig_presentations": {
+     "kind": "int",
+     "means": "Its presentations as the rig counts them, one per trial line (-1 if not recorded)."
+    },
+    "task_hash": {
+     "kind": "str",
+     "means": "The content hash of the task file it ran ('' if not recorded, or if the rig named the task by its path, as before wl-xcon's engine build C1 of 2026-10-11)."
+    },
+    "seed": {
+     "kind": "str",
+     "means": "The seed its random draws came from, as text ('' if not recorded)."
+    },
+    "draws": {
+     "kind": "json",
+     "means": "The task's random draws as declared, each with every field, as JSON text; a direction draw with equal ends is the whole turn ('' if none)."
+    },
+    "generated": {
+     "kind": "json",
+     "means": "The conditions each block type's factorial generated, as JSON text ('[]' if no block type of the run makes any, '' if its row does not say)."
+    },
+    "task_file": {
+     "kind": "str",
+     "means": "The task file the rig was given, as its path ('' if not recorded: a run recorded before wl-xcon's paradigm build, when the task column holds that path; or, where the file's notes say so, one whose path the rig wrote as no text)."
+    },
+    "paradigm_home": {
+     "kind": "str",
+     "means": "The paradigm its task declared as its home, in the version that ran ('' if none, or not recorded)."
+    },
+    "paradigm_also_in": {
+     "kind": "json",
+     "means": "The other paradigms its task declared itself in, as JSON text ('[]' if none, '' if not recorded)."
+    },
+    "config": {
+     "kind": "str",
+     "means": "The config the run started from, by name: '' for no config where task_file is set (the run started from its task's own starting values), and for not recorded where task_file is ''."
+    },
+    "config_version": {
+     "kind": "str",
+     "means": "That config's version ('' for no config, or not recorded)."
+    },
+    "config_settings": {
+     "kind": "json",
+     "means": "That config's settings as the rig read them at the run's start, as JSON text ('' for no config, or not recorded)."
+    },
+    "config_changed_at_start": {
+     "kind": "json",
+     "means": "Each setting whose starting value differed from the config's (the config's own, else the task's start), as JSON text, a list of {name, config, run} sorted by name ('[]' if none differed, '' for no config, or not recorded)."
+    },
+    "config_changed_at_end": {
+     "kind": "json",
+     "means": "Each setting whose value at the run's end differed from the config's, as JSON text, a list of {name, config, run} sorted by name; every change in between is in the parameter_changes table ('[]' if none differed, '' for no config, for a run with no end row, or not recorded)."
+    },
+    "paradigm_versions": {
+     "kind": "json",
+     "means": "The version of its home paradigm and of each it is also in, as JSON text, null where unread ('' if not recorded)."
+    },
+    "part_versions": {
+     "kind": "json",
+     "means": "The version of every part its task loaded, as JSON text ('' if not recorded)."
+    },
+    "stop_kind": {
+     "kind": "str",
+     "means": "How the run stopped, as the rig's record says: completed, operator, limit, fault and the others ('' if not recorded: its process was killed)."
+    },
+    "stopped_because": {
+     "kind": "str",
+     "means": "The rig's sentence for why it stopped ('' if not recorded)."
+    },
+    "start_block": {
+     "kind": "str",
+     "means": "The block it started at, by name: one its trainer picked, the first block among them, or, for a run going on from one its process stopped in, the block that run stopped in ('' where its row names none: the plan's first block, or not recorded)."
+    },
+    "stages_left": {
+     "kind": "json",
+     "means": "Each stage the run started having left, by name, with its staircase's value then, in its setting's unit, as JSON text: a stage it returns to resumes there; not the stage it starts in, whose level its first trials give ('{}' for a run that started afresh, '' for no plan or a plan of any other order, or if not recorded)."
+    },
+    "coverage_{system}": {
+     "kind": "str",
+     "means": "How much of the interval ohdpi recorded: full, partial or absent."
+    },
+    "covered_s_{system}": {
+     "kind": "float",
+     "means": "Seconds of the interval ohdpi recorded (NaN where not computed)."
+    }
+   }
+  },
+  "/intervals/task_events": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "start_time": {
+     "kind": "float",
+     "means": "Event time, session seconds."
+    },
+    "stop_time": {
+     "kind": "float",
+     "means": "Equal to start_time: an event is an instant."
+    },
+    "event_type": {
+     "kind": "str",
+     "means": "The event code's name (contracts/events.py), or CODE_<n> for a task event."
+    },
+    "trial_id": {
+     "kind": "int",
+     "means": "The trial number the code carried (-1 if none)."
+    },
+    "block_id": {
+     "kind": "int",
+     "means": "The block number the code carried (-1 if none)."
+    },
+    "condition": {
+     "kind": "str",
+     "means": "The condition the code carried ('' if none)."
+    },
+    "code": {
+     "kind": "int",
+     "means": "The code word as transmitted: a marker's or task event's number, or a payload's escape."
+    },
+    "in_trial": {
+     "kind": "int",
+     "means": "The trial the event sits in by the stream, from its trial's TRIAL_START to its TRIAL_END, as the trials are assembled (-1 outside every trial)."
+    },
+    "stream_index": {
+     "kind": "int",
+     "means": "The event's place in the session's decoded stream, counted from 0: its order where events share a time."
+    }
+   },
+   "optional": {}
+  },
+  "/intervals/trials": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "start_time": {
+     "kind": "float",
+     "means": "Measured trial start, session seconds, stored as measured. Its accuracy is the session's clock fit, as the timing report states, and a code word marks it to its 1 ms slot."
+    },
+    "stop_time": {
+     "kind": "float",
+     "means": "Trial stop, session seconds, stored as measured: its TRIAL_END, or when that was lost the tightest bound the recording gives (its block's end, the next trial's start or the stream's last event)."
+    },
+    "trial_id": {
+     "kind": "int",
+     "means": "Trial number."
+    },
+    "outcome": {
+     "kind": "str",
+     "means": "correct, error, abort, fixation_break or no_response."
+    },
+    "block_id": {
+     "kind": "int",
+     "means": "The measured block the trial belongs to (-1 if none)."
+    },
+    "run_number": {
+     "kind": "int",
+     "means": "The run the trial belongs to."
+    },
+    "condition": {
+     "kind": "str",
+     "means": "The condition the trial ran under: its name in the rig's record (xcon/trials.jsonl), else the CONDITION number sent inside it, else ''."
+    }
+   },
+   "optional": {
+    "setting_{key}": {
+     "kind": "float|json",
+     "means": "The rig's resolved contrast for the trial (xcon/trials.jsonl): numbers as numbers, anything else as JSON text; NaN or '' where the trial has no line in that record."
+    },
+    "trial_kind": {
+     "kind": "str",
+     "means": "The kind of trial it was, as the rig's record says: normal or a special kind's name, as its task names them (the pop-out's are target_absent, odd_place_empty, distractor_alone and odd_one_alone; '' for a task that declares no special trials, or if not recorded)."
+    },
+    "stepped": {
+     "kind": "int",
+     "means": "1 when its outcome counted on its block's staircase, 0 when it moved nothing on it (a special trial, a value a person held, an outcome that is neither success nor failure, or a frozen trial); -1 where its block has no staircase, the trial has no line, or its line does not say."
+    },
+    "counting": {
+     "kind": "str",
+     "means": "What the trial did to its condition's count, as the rig's record (xcon/trials.jsonl) says: counted, spent, owed or unpaid. What it paid, never its answer, which outcome is ('' if none)."
+    },
+    "shown": {
+     "kind": "int",
+     "means": "1 when the trial's stimulus appeared, 0 when not; -1 where the trial has no line in the rig's record or its line says none."
+    },
+    "repeat_of": {
+     "kind": "int",
+     "means": "The trial_id of the trial this one shows again; -1 where the trial has no line in the rig's record or its line says none, or no line of its run is that trial."
+    },
+    "at_once": {
+     "kind": "int",
+     "means": "1 when it came straight after the trial it shows again, 0 when not; -1 where the trial has no line in the rig's record or its line says none."
+    },
+    "previous": {
+     "kind": "str",
+     "means": "The condition of the trial before it in its block, an aborted one included ('' if none)."
+    },
+    "drummed": {
+     "kind": "int",
+     "means": "1 when it is a drum's repeat, 0 when not; -1 where the trial has no line in the rig's record or its line says none."
+    },
+    "drumming": {
+     "kind": "str",
+     "means": "Whether drumming was on as it was drawn: block or run ('' if not)."
+    },
+    "aids": {
+     "kind": "str",
+     "means": "The training aids on as it was drawn, comma-joined: clear, drumming ('' if none)."
+    },
+    "structure": {
+     "kind": "str",
+     "means": "The trial structure it played: its condition's or the task's default ('' if not recorded)."
+    },
+    "overridden": {
+     "kind": "str",
+     "means": "The values its condition set that a person's live edit replaced, comma-joined ('' if none)."
+    },
+    "drawn": {
+     "kind": "json",
+     "means": "Each setting drawn for it rather than set by its condition, and where the value came from: a range of the task, block or condition, the id of the live change that put it in force, pool (the task's pool of pairings), staircase (its block's staircase), a person's form (the id of its form change), or full (the task's full version, while the training switch is at full), as JSON text ('{}' if nothing was drawn for it, '' if its line does not say)."
+    },
+    "live": {
+     "kind": "str",
+     "means": "The settings a person held at a value for it, comma-joined ('' if none)."
+    },
+    "eased": {
+     "kind": "str",
+     "means": "The settings whose live change kept it out of moving up, comma-joined ('' if none)."
+    },
+    "shaping": {
+     "kind": "str",
+     "means": "The training switch as the trial was drawn, as the rig's record says: on, frozen or full ('' if not recorded, as before wl-xcon's console settings build)."
+    },
+    "fluid_ml": {
+     "kind": "float",
+     "means": "The fluid it commanded, ml (NaN if not recorded)."
+    },
+    "planned_cycle": {
+     "kind": "int",
+     "means": "A sequence-balanced block's planned cycle for it, from 0; -1 where the trial has no line in the rig's record or its line says none."
+    },
+    "planned_position": {
+     "kind": "int",
+     "means": "Its planned position in that cycle, from 0; -1 where the trial has no line in the rig's record or its line says none."
+    },
+    "planned_lead_in": {
+     "kind": "int",
+     "means": "1 when it is in its cycle's lead-in, which only precedes what follows, 0 when not; -1 where the trial has no line in the rig's record or its line says none."
+    },
+    "planned_run": {
+     "kind": "int",
+     "means": "A priming block's planned run of one value for it, from 0; -1 where the trial has no line in the rig's record or its line says none."
+    },
+    "planned_switch": {
+     "kind": "int",
+     "means": "1 when it is its run's first, 0 when not; -1 where the trial has no line in the rig's record or its line says none."
+    },
+    "planned_value": {
+     "kind": "json",
+     "means": "The value that run plans, as JSON text ('' if none)."
+    },
+    "rig_outcome": {
+     "kind": "str",
+     "means": "How the trial ended in the rig's own word, as its record says (correct, correct_reject, false_alarm and the others): outcome is the one its codes strobed, so a held catch is correct there and correct_reject here ('' where the trial has no line)."
+    },
+    "color_realized": {
+     "kind": "json",
+     "means": "Each color set it drew at a luminance its run had not yet realized, by set name, as the rig drew it there on the run's calibration (xy, desaturation, each color's light at full as CIE 1931 XYZ in cd/m2, and drive levels); a look's light as drawn, at any saturation, is its light_xyz_cd_m2, where the stimuli tables carry it (since wl-xcon's XC-562; before it, XYZ = u x L / (macaque_row . u) for its color u at luminance L, true only at saturation 1), and its drawn chromaticity its light_xy, in the stimuli tables. Each realization's macaque_row is its calibration's macaque luminance row, and a set's design is how it was generated (null for one written by hand). As JSON text ('' where its run had realized every luminance it drew, as its run's color_sets or an earlier trial's color_realized give them, or if not recorded)."
+    },
+    "coverage_{system}": {
+     "kind": "str",
+     "means": "How much of the interval ohdpi recorded: full, partial or absent."
+    },
+    "covered_s_{system}": {
+     "kind": "float",
+     "means": "Seconds of the interval ohdpi recorded (NaN where not computed)."
+    }
+   }
+  },
+  "/processing": {
+   "kind": "group"
+  },
+  "/processing/behavior": {
+   "kind": "group",
+   "when": "only when the file has conditions or eye data"
+  },
+  "/processing/behavior/EyeTracking": {
+   "kind": "group",
+   "when": "only when an eye was calibrated"
+  },
+  "/processing/behavior/EyeTracking/gaze_polar_{eye}": {
+   "kind": "series",
+   "dtype": "float32",
+   "shape": [
+    null,
+    2
+   ],
+   "unit": "degrees",
+   "means": "The same gaze's true eccentricity, degrees of visual angle from straight ahead, and its polar angle, degrees counterclockwise from rightward in [0, 360); NaN where the gaze is, and the polar angle NaN at zero eccentricity.",
+   "when": "only for an eye that was calibrated",
+   "covered": false,
+   "datasets": {
+    "reference_frame": {
+     "kind": "str",
+     "means": "What the position is relative to, in English."
+    }
+   }
+  },
+  "/processing/behavior/EyeTracking/gaze_{eye}": {
+   "kind": "series",
+   "dtype": "float32",
+   "shape": [
+    null,
+    2
+   ],
+   "unit": "degrees",
+   "means": "Glitch-repaired gaze (eye/detect/glitch.py), the gaze every stored detection was made from; NaN where the recording has no finite value.",
+   "when": "only for an eye that was calibrated",
+   "covered": false,
+   "datasets": {
+    "reference_frame": {
+     "kind": "str",
+     "means": "What the position is relative to, in English."
+    }
+   }
+  },
+  "/processing/behavior/PupilTracking": {
+   "kind": "group",
+   "when": "only when the eye tracker recorded inside the file's runs"
+  },
+  "/processing/behavior/PupilTracking/pupil_{eye}": {
+   "kind": "series",
+   "dtype": "float32",
+   "shape": [
+    null,
+    5
+   ],
+   "unit": "pixels",
+   "means": "OpenIris's PupilX, PupilY, PupilWidth, PupilHeight, PupilAngle columns: pixels, and degrees for the angle; uncalibrated. Columns PupilX, PupilY, PupilWidth, PupilHeight in the camera's pixels (uncalibrated) and PupilAngle in degrees; the unit attribute says pixels for all five.",
+   "when": "both eyes, whenever the eye tracker recorded inside the file's runs",
+   "covered": true
+  },
+  "/processing/behavior/conditions": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "condition": {
+     "kind": "str",
+     "means": "The condition's name in the rig's record ('' where only its number is known)."
+    },
+    "code": {
+     "kind": "int",
+     "means": "The CONDITION number sent for it (-1 where none)."
+    },
+    "settings": {
+     "kind": "json",
+     "means": "The settings constant across its trials, as JSON."
+    },
+    "varying": {
+     "kind": "json",
+     "means": "Each setting that varied within it: a range for numbers, else its distinct values, as JSON."
+    },
+    "n_trials": {
+     "kind": "int",
+     "means": "How many of the file's trials ran under it."
+    }
+   },
+   "optional": {
+    "drawn": {
+     "kind": "json",
+     "means": "Each setting drawn at random on its trials: where its ranges came from and a summary of the values drawn, as JSON ('{}' where its trials say none was, '' where they do not say)."
+    },
+    "live": {
+     "kind": "json",
+     "means": "Each setting a person held on its trials: on how many, and a summary of the values, as JSON ('{}' where its trials say none was, '' where they do not say)."
+    },
+    "n_eased": {
+     "kind": "int",
+     "means": "How many of them a live change kept out of moving up (0 where not recorded)."
+    }
+   },
+   "when": "only when some trial names a condition"
+  },
+  "/processing/behavior/eye_calibration": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "eye": {
+     "kind": "str",
+     "means": "left or right."
+    },
+    "calibration_source": {
+     "kind": "str",
+     "means": "calibration source."
+    },
+    "calibration_model": {
+     "kind": "str",
+     "means": "calibration model."
+    },
+    "gx_const": {
+     "kind": "float",
+     "means": "gx const."
+    },
+    "gx_dx": {
+     "kind": "float",
+     "means": "gx dx."
+    },
+    "gx_dy": {
+     "kind": "float",
+     "means": "gx dy."
+    },
+    "gx_dx2": {
+     "kind": "float",
+     "means": "gx dx2."
+    },
+    "gx_dy2": {
+     "kind": "float",
+     "means": "gx dy2."
+    },
+    "gx_dxdy": {
+     "kind": "float",
+     "means": "gx dxdy."
+    },
+    "gy_const": {
+     "kind": "float",
+     "means": "gy const."
+    },
+    "gy_dx": {
+     "kind": "float",
+     "means": "gy dx."
+    },
+    "gy_dy": {
+     "kind": "float",
+     "means": "gy dy."
+    },
+    "gy_dx2": {
+     "kind": "float",
+     "means": "gy dx2."
+    },
+    "gy_dy2": {
+     "kind": "float",
+     "means": "gy dy2."
+    },
+    "gy_dxdy": {
+     "kind": "float",
+     "means": "gy dxdy."
+    },
+    "validation_error_deg": {
+     "kind": "float",
+     "means": "validation error deg."
+    },
+    "n_points": {
+     "kind": "int",
+     "means": "n points."
+    },
+    "residual_deg_rms": {
+     "kind": "float",
+     "means": "residual deg rms."
+    },
+    "residual_deg_max": {
+     "kind": "float",
+     "means": "residual deg max."
+    },
+    "reason": {
+     "kind": "str",
+     "means": "reason."
+    }
+   },
+   "optional": {},
+   "when": "only when the eye tracker recorded inside the file's runs"
+  },
+  "/processing/behavior/eye_glitch_repairs_{eye}": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "start_time": {
+     "kind": "float",
+     "means": "Start, session seconds."
+    },
+    "stop_time": {
+     "kind": "float",
+     "means": "Stop, session seconds."
+    }
+   },
+   "optional": {},
+   "when": "only for an eye that was calibrated"
+  },
+  "/processing/behavior/eye_validity_{eye}": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "label": {
+     "kind": "str",
+     "means": "blink, invalid or lost."
+    },
+    "start_time": {
+     "kind": "float",
+     "means": "Start, session seconds."
+    },
+    "stop_time": {
+     "kind": "float",
+     "means": "Stop, session seconds."
+    }
+   },
+   "optional": {},
+   "when": "only for an eye that was calibrated"
+  },
+  "/processing/eye_events": {
+   "kind": "group",
+   "when": "only when some detector computed a trace"
+  },
+  "/processing/eye_events/detector_agreement": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "detector_a": {
+     "kind": "str",
+     "means": "The first detector."
+    },
+    "detector_b": {
+     "kind": "str",
+     "means": "The second detector."
+    },
+    "trace": {
+     "kind": "str",
+     "means": "left, right or conjunction."
+    },
+    "metric": {
+     "kind": "str",
+     "means": "The agreement metric."
+    },
+    "vocabulary": {
+     "kind": "str",
+     "means": "Which labels were compared."
+    },
+    "pso_as": {
+     "kind": "str",
+     "means": "How glissades were counted."
+    },
+    "value": {
+     "kind": "float",
+     "means": "The score."
+    },
+    "n_samples_compared": {
+     "kind": "int",
+     "means": "Samples the score is over."
+    }
+   },
+   "optional": {},
+   "when": "only when some detector computed a trace"
+  },
+  "/processing/eye_events/{detector}_source": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "start_time": {
+     "kind": "float",
+     "means": "Start, session seconds."
+    },
+    "stop_time": {
+     "kind": "float",
+     "means": "Stop, session seconds."
+    },
+    "source": {
+     "kind": "str",
+     "means": "both, left, right or neither."
+    }
+   },
+   "optional": {},
+   "when": "only for a detector that computed the conjunction trace"
+  },
+  "/processing/eye_events/{detector}_{trace}": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "start_time": {
+     "kind": "float",
+     "means": "Start, session seconds."
+    },
+    "stop_time": {
+     "kind": "float",
+     "means": "Stop, session seconds (the time just after the run's last sample)."
+    },
+    "label": {
+     "kind": "str",
+     "means": "saccade, microsaccade, pso, fixation, pursuit or drift."
+    },
+    "amplitude_deg": {
+     "kind": "float",
+     "means": "Size, degrees, in the geometry the table's paramset names: true angle, the angle between the start's and end's directions, or per axis, their distance (saccadic rows; NaN otherwise or when unmeasured)."
+    },
+    "peak_velocity_deg_s": {
+     "kind": "float",
+     "means": "Peak speed, degrees per second, in the paramset's geometry (saccadic rows; NaN otherwise)."
+    },
+    "start_x_deg": {
+     "kind": "float",
+     "means": "Gaze x at the start, per-axis degrees (measured saccadic and fixation rows; NaN otherwise)."
+    },
+    "start_y_deg": {
+     "kind": "float",
+     "means": "Gaze y at the start, per-axis degrees (measured saccadic and fixation rows; NaN otherwise)."
+    },
+    "end_x_deg": {
+     "kind": "float",
+     "means": "Gaze x at the end, per-axis degrees (measured saccadic and fixation rows; NaN otherwise)."
+    },
+    "end_y_deg": {
+     "kind": "float",
+     "means": "Gaze y at the end, per-axis degrees (measured saccadic and fixation rows; NaN otherwise)."
+    },
+    "direction_deg": {
+     "kind": "float",
+     "means": "Direction, degrees counterclockwise from rightward in [0, 360), in the paramset's geometry: true angle, in the eye's frame at the start (NaN otherwise or for no displacement)."
+    },
+    "start_eccentricity_deg": {
+     "kind": "float",
+     "means": "The start's eccentricity, degrees of visual angle from straight ahead (rows with positions; NaN otherwise)."
+    },
+    "start_polar_deg": {
+     "kind": "float",
+     "means": "The start's polar angle, degrees counterclockwise from rightward in [0, 360) (NaN at zero eccentricity and otherwise)."
+    },
+    "end_eccentricity_deg": {
+     "kind": "float",
+     "means": "The end's eccentricity, degrees of visual angle from straight ahead (rows with positions; NaN otherwise)."
+    },
+    "end_polar_deg": {
+     "kind": "float",
+     "means": "The end's polar angle, degrees counterclockwise from rightward in [0, 360) (NaN at zero eccentricity and otherwise)."
+    },
+    "reliability": {
+     "kind": "float",
+     "means": "The detector's own reliability, where it reports one (NaN otherwise)."
+    },
+    "n_lost": {
+     "kind": "number",
+     "means": "The lost samples inside the run, carried across: no position or none to trust, or a velocity spanning a dropped frame (design spec 2026-11-06-eye-lost-data-and-region-design.md)."
+    },
+    "flagged": {
+     "kind": "number",
+     "means": "1 when a lost sample lies inside the run or in the two samples before its start, else 0; such a saccade's peak speed is its measured samples', and the main sequence leaves it out."
+    }
+   },
+   "optional": {},
+   "when": "only for a trace the detector computed"
+  },
+  "/processing/rig_record": {
+   "kind": "group",
+   "when": "only for a session wl-xcon ran: its record is in the session folder"
+  },
+  "/processing/rig_record/accepted_warnings": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "code": {
+     "kind": "str",
+     "means": "The warning's code."
+    },
+    "detail": {
+     "kind": "str",
+     "means": "Its sentence ('' if none)."
+    },
+    "accepted_in": {
+     "kind": "str",
+     "means": "The session kinds it is acceptable in, comma-joined."
+    },
+    "how": {
+     "kind": "str",
+     "means": "How it was accepted: open, start or --accept-warnings ('' if not recorded)."
+    },
+    "run_number": {
+     "kind": "int",
+     "means": "The run it was accepted for (-1: at the session's open)."
+    },
+    "accepted_at_local": {
+     "kind": "str",
+     "means": "When, in the rig's local time: its bookkeeping, not a time on the session's clock ('' if not recorded)."
+    }
+   },
+   "optional": {},
+   "when": "only when the session accepted a warning"
+  },
+  "/processing/rig_record/condition_counts": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "run_number": {
+     "kind": "int",
+     "means": "The run."
+    },
+    "block": {
+     "kind": "str",
+     "means": "The block type."
+    },
+    "condition": {
+     "kind": "str",
+     "means": "The condition."
+    },
+    "trials": {
+     "kind": "int",
+     "means": "Its trials, a trial and its drummed repeats one."
+    },
+    "presentations": {
+     "kind": "int",
+     "means": "Its tries recorded."
+    },
+    "right": {
+     "kind": "int",
+     "means": "Its right answers."
+    },
+    "wrong": {
+     "kind": "int",
+     "means": "Its wrong answers."
+    },
+    "right_first": {
+     "kind": "int",
+     "means": "Its trials right at the first try."
+    },
+    "owed": {
+     "kind": "int",
+     "means": "What it still owed."
+    },
+    "repeats": {
+     "kind": "int",
+     "means": "Its repeats."
+    },
+    "moved_past": {
+     "kind": "int",
+     "means": "Its trials moved past."
+    },
+    "possible_avoidance": {
+     "kind": "int",
+     "means": "1 when flagged as possible avoidance, 0 when not, -1 if not recorded."
+    },
+    "drummed": {
+     "kind": "int",
+     "means": "Its drummed tries."
+    },
+    "failing": {
+     "kind": "int",
+     "means": "Its failed tries in a row while being drummed as the run ended."
+    }
+   },
+   "optional": {},
+   "when": "only when the record counts its conditions"
+  },
+  "/processing/rig_record/controls": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "session_time": {
+     "kind": "float",
+     "means": "When, in session seconds (NaN if untimed)."
+    },
+    "time_source": {
+     "kind": "str",
+     "means": "How its time was found: code, or rig_clock for the rig's clock fit ('' if untimed)."
+    },
+    "rig_at": {
+     "kind": "float",
+     "means": "The rig's own instant, POSIX seconds on its wall clock: its bookkeeping, not a time on the session's clock (NaN if none)."
+    },
+    "kind": {
+     "kind": "str",
+     "means": "The control: pause, resume, mark, note, schedule, cancel, scheduled_stop, stop, end or reward, as written."
+    },
+    "run_number": {
+     "kind": "int",
+     "means": "The run it happened in (-1: none, or a run the recording did not measure)."
+    },
+    "trial_index": {
+     "kind": "int",
+     "means": "Its trial within that run, from 0, as wl-xcon counts them: the one it happened in or, between trials, the one about to run; not a trial number (-1 if not recorded)."
+    },
+    "detail": {
+     "kind": "json",
+     "means": "The control's own fields, as JSON text; any actor in it is its kind only, never its name or account."
+    },
+    "by_kind": {
+     "kind": "str",
+     "means": "Who sent it, by kind only: box, member or system (the rig itself) ('' for nobody)."
+    }
+   },
+   "optional": {},
+   "when": "only when the console was used during the session"
+  },
+  "/processing/rig_record/parameter_changes": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "session_time": {
+     "kind": "float",
+     "means": "When, in session seconds: its code's time, or, for one that strobed nothing, the rig's clock fitted to the recording, as time_source says (NaN if untimed)."
+    },
+    "run_number": {
+     "kind": "int",
+     "means": "The run it was applied in (-1: none, or a run the recording did not measure)."
+    },
+    "setting": {
+     "kind": "str",
+     "means": "The setting it changed; block for a suggestion or a decline, whose was and now are stages; shaping for the training switch's rows (their setting is named shaping)."
+    },
+    "was": {
+     "kind": "json",
+     "means": "Its old value, as JSON text ('' if the row has none)."
+    },
+    "now": {
+     "kind": "json",
+     "means": "Its new value, as JSON text ('' if the row has none)."
+    },
+    "sequence": {
+     "kind": "int",
+     "means": "wl-xcon's number for the change (-1 if the row has none)."
+    },
+    "by_kind": {
+     "kind": "str",
+     "means": "Who made it, by kind only: box, member or system (the rig itself) ('' if not recorded, and for the rig's own suggestion)."
+    },
+    "kind": {
+     "kind": "str",
+     "means": "set (a person's value), hand_back, range (a draw's numbers: was and now are draws), revert, clear, drum, training, form (a person's draw or scaling: its now is the form), shaping (the training switch: on, frozen or full), withdrawn (a person took back a change before it applied), suggested (the rig suggested a move: its detail says which, in which block, and the bar it met) or declined (a person held instead: its detail names the suggestion); a row written before wl-xcon's engine build C3 is a set, one whose kind could not be read is '', and a kind outside these is as written, each of the last two said in the notes."
+    },
+    "staged_by_kind": {
+     "kind": "str",
+     "means": "Who had sent a withdrawn change, by kind only: box, member or system ('' for any other row, and if not recorded)."
+    },
+    "change": {
+     "kind": "int",
+     "means": "The act it belongs to, an id a revert's rows share (-1 if not recorded)."
+    },
+    "trial_id": {
+     "kind": "int",
+     "means": "The first trial it applies to (-1 if not recorded)."
+    },
+    "went": {
+     "kind": "str",
+     "means": "Which way it went by the setting's declared meaning: easier or harder ('' where that cannot be read, or not recorded)."
+    },
+    "step": {
+     "kind": "float",
+     "means": "now minus was, in the setting's unit (NaN where either is not a number)."
+    },
+    "to": {
+     "kind": "str",
+     "means": "What takes a handed-back setting in the open block: conditions, draw or run ('' otherwise)."
+    },
+    "from_draw": {
+     "kind": "str",
+     "means": "Whose draw a range changed or a revert restored: task or block ('' otherwise)."
+    },
+    "block": {
+     "kind": "str",
+     "means": "The block type whose own draw a range changed, the block a clear names, or the stage a suggestion was judged in ('' otherwise)."
+    },
+    "moment": {
+     "kind": "int",
+     "means": "The act a revert goes back to, 0 for the run's start (-1 otherwise)."
+    },
+    "time_source": {
+     "kind": "str",
+     "means": "How its time was found: code, or rig_clock for the rig's clock fit ('' if untimed)."
+    },
+    "detail": {
+     "kind": "json",
+     "means": "The row's own fields beyond those every change row carries, as JSON text: a hand-back's to, a range's from and block, a revert's moment, a clear's or a switch's control fields, a suggestion's move, block, bar, at_hardest and the suggestion it remakes (remakes), a decline's suggestion, and the suggestion a change that widens the pool answers, a form's shape, and a withdrawal's cid and withdrawn (what was taken back); any actor in it, wherever it sits, is its kind only, never its name or account ('{}' if none)."
+    }
+   },
+   "optional": {},
+   "when": "only when a setting was changed during the session"
+  },
+  "/processing/rig_record/session": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "session_kind": {
+     "kind": "str",
+     "means": "training, piloting or recording ('' if not recorded)."
+    },
+    "calibration_id": {
+     "kind": "str",
+     "means": "The display calibration's id ('' if not recorded)."
+    },
+    "calibration_standard": {
+     "kind": "int",
+     "means": "1 for the sRGB standard nobody measured, 0 for a measured calibration, -1 if not recorded."
+    },
+    "calibration_measured_on": {
+     "kind": "str",
+     "means": "The day it was measured, YYYY-MM-DD ('' for the standard, or if not recorded)."
+    },
+    "calibration_cones": {
+     "kind": "json",
+     "means": "How its cone colours became light, as the rig gave it, as JSON ('' if not recorded)."
+    }
+   },
+   "optional": {},
+   "when": "only for a session wl-xcon ran"
+  },
+  "/processing/rig_record/shortfalls": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "run_number": {
+     "kind": "int",
+     "means": "The run."
+    },
+    "block": {
+     "kind": "str",
+     "means": "The block type."
+    },
+    "condition": {
+     "kind": "str",
+     "means": "The condition."
+    },
+    "trials": {
+     "kind": "int",
+     "means": "The trials it left unrun (-1 if not recorded)."
+    },
+    "because": {
+     "kind": "str",
+     "means": "cap (its repeat limit), rig, cleared (by a person), time (its block's), run_time (the run's) or designed (a designed block's broken trial not played again)."
+    },
+    "possible_avoidance": {
+     "kind": "int",
+     "means": "1 when the animal's own failures reached the cap, 0 when not, -1 if not recorded."
+    },
+    "after_trial": {
+     "kind": "int",
+     "means": "The trial_id after which it was left (-1 if none)."
+    },
+    "by_kind": {
+     "kind": "str",
+     "means": "Who cleared it, by kind only ('' for nobody)."
+    }
+   },
+   "optional": {},
+   "when": "only when the record names a shortfall"
+  },
+  "/processing/rig_record/stimuli": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "trial_id": {
+     "kind": "int",
+     "means": "The trial."
+    },
+    "entry": {
+     "kind": "int",
+     "means": "Its order among the trial's entries, from 0."
+    },
+    "stimulus": {
+     "kind": "str",
+     "means": "The stimulus's name in its task (a table's own name is `name`, so not that)."
+    },
+    "kind": {
+     "kind": "str",
+     "means": "show: a Show put it up; update: an Update changed it while it was up."
+    },
+    "frame": {
+     "kind": "int",
+     "means": "The trial's frame from which it was so, from 1 at the trial's first (-1 if not recorded)."
+    },
+    "off": {
+     "kind": "int",
+     "means": "The first frame its presentation was no longer on the screen; -1 when it stayed on to the trial's end, or not recorded."
+    },
+    "changed": {
+     "kind": "str",
+     "means": "The fields an update set, comma-joined ('' for a show)."
+    },
+    "unresolved": {
+     "kind": "str",
+     "means": "Why a field could not be given ('' when everything resolved)."
+    },
+    "x_deg": {
+     "kind": "float",
+     "means": "Its cyclopean per-axis position across, degrees, atan(X/D) (NaN if none). Through the stereoscope no image is drawn there: each eye's is offset by half its disparity and the vergence offset."
+    },
+    "y_deg": {
+     "kind": "float",
+     "means": "Its cyclopean per-axis position up, degrees, atan(Y/D) (NaN if none)."
+    },
+    "eccentricity_deg": {
+     "kind": "float",
+     "means": "Its true angle from straight ahead, degrees of visual angle (NaN if none)."
+    },
+    "polar_deg": {
+     "kind": "float",
+     "means": "Its polar angle, degrees counter-clockwise from rightward in [0, 360) (NaN at eccentricity 0, or if none)."
+    },
+    "target": {
+     "kind": "int",
+     "means": "An array's target, its index among its objects (-1 if none: an array found by none has no target, and odd_place holds the place declared for one); for a per-eye array, its index among each eye's objects, while n_objects counts both eyes'."
+    },
+    "n_objects": {
+     "kind": "int",
+     "means": "An array's objects, in stimulus_objects, both eyes' for a per-eye array (0 for one stimulus)."
+    },
+    "left": {
+     "kind": "json",
+     "means": "A per-eye stimulus's left-eye position, after the vergence offset, as JSON text ('' if none)."
+    },
+    "right": {
+     "kind": "str",
+     "means": "A per-eye stimulus's right-eye position, likewise ('' if none)."
+    }
+   },
+   "optional": {
+    "found_by": {
+     "kind": "str",
+     "means": "What tells the animal which object is the target: look (the object whose look differs from its distractors', the odd one out, as in a pop-out search), cue (something else the trial shows names it: a cue, a remembered sample, a place), or none (an array with no target, a catch) ('' for one stimulus, or if not recorded)."
+    },
+    "odd_place": {
+     "kind": "int",
+     "means": "For an array found by none, the index among its objects of the place an odd one would hold (-1 for any other array, one stimulus, a place the rig could not give, a look with no value, or if not recorded)."
+    },
+    "drawn": {
+     "kind": "int",
+     "means": "1 when its appearance is something to draw, 0 for a Blank (a catch trial's stimulus), -1 when its appearance is a setting with no value."
+    },
+    "light_xy": {
+     "kind": "float[2]",
+     "means": "The CIE 1931 [x, y] of the light it was drawn in, where a color set's light drew it, after its saturation and any move into the panel's gamut, as the rig wrote it: its drawn chromaticity at any saturation ([NaN, NaN] for an array's own entry, for a look in no color set's light, a ring or a bar drawn in a color set's light before wl-xcon's XC-565 (2026-12-01), and, since wl-xcon's XC-562, a light that could not be read or a run with no calibration, or if none)."
+    },
+    "size_deg": {
+     "kind": "float",
+     "means": "Its look's size as drawn at its place, degrees: a size scaled by eccentricity is its factor times that place's true eccentricity, so a size setting may give the factor and this the degrees (NaN for an array, whose objects carry theirs, for a look with no single size, or if none)."
+    },
+    "light_xyz_cd_m2": {
+     "kind": "float[3]",
+     "means": "The CIE 1931 XYZ, in cd/m2, of the light it was drawn with, where a color set's light drew it, as the rig drew it on the run's calibration after its saturation and any move into the panel's gamut. Y is its CIE luminance, not the macaque luminance its color set holds, which is its macaque_row times this XYZ; the two agree only at D65's chromaticity, the one the row is scaled to ([NaN, NaN, NaN] wherever light_xy is [NaN, NaN]: for an array's own entry, a look in no color set's light, a light that could not be read (its fraction, luminance or saturation), a run with no calibration, a ring or a bar drawn in a color set's light before wl-xcon's XC-565 (2026-12-01), or if none)."
+    }
+   },
+   "when": "only when the rig's trial lines say where stimuli were"
+  },
+  "/processing/rig_record/stimulus_objects": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "trial_id": {
+     "kind": "int",
+     "means": "The trial."
+    },
+    "entry": {
+     "kind": "int",
+     "means": "The array's entry in the stimuli table."
+    },
+    "eye": {
+     "kind": "str",
+     "means": "'' for an array drawn once, left or right for a per-eye array's ring about that eye's position."
+    },
+    "object": {
+     "kind": "int",
+     "means": "Its index among the array's objects, from 0."
+    },
+    "x_deg": {
+     "kind": "float",
+     "means": "Its cyclopean per-axis position across, degrees, atan(X/D) (NaN if none). Through the stereoscope no image is drawn there: each eye's is offset by half its disparity and the vergence offset."
+    },
+    "y_deg": {
+     "kind": "float",
+     "means": "Its cyclopean per-axis position up, degrees, atan(Y/D) (NaN if none)."
+    },
+    "eccentricity_deg": {
+     "kind": "float",
+     "means": "Its true angle from straight ahead, degrees of visual angle (NaN if none)."
+    },
+    "polar_deg": {
+     "kind": "float",
+     "means": "Its polar angle, degrees counter-clockwise from rightward in [0, 360) (NaN at eccentricity 0, or if none)."
+    }
+   },
+   "optional": {
+    "drawn": {
+     "kind": "int",
+     "means": "1 when the object was drawn, 0 for a place left empty (-1 where its look is a setting with no value, or if not recorded)."
+    },
+    "light_xy": {
+     "kind": "float[2]",
+     "means": "The CIE 1931 [x, y] of the light it was drawn in, where a color set's light drew it, after its saturation and any move into the panel's gamut, as the rig wrote it: its drawn chromaticity at any saturation ([NaN, NaN] for a look in no color set's light, a ring or a bar drawn in a color set's light before wl-xcon's XC-565 (2026-12-01), and, since wl-xcon's XC-562, a light that could not be read or a run with no calibration, or if none)."
+    },
+    "size_deg": {
+     "kind": "float",
+     "means": "The object's size as drawn at its place, degrees (NaN if none)."
+    },
+    "light_xyz_cd_m2": {
+     "kind": "float[3]",
+     "means": "The CIE 1931 XYZ, in cd/m2, of the light it was drawn with, where a color set's light drew it, as the rig drew it on the run's calibration after its saturation and any move into the panel's gamut. Y is its CIE luminance, not the macaque luminance its color set holds, which is its macaque_row times this XYZ; the two agree only at D65's chromaticity, the one the row is scaled to ([NaN, NaN, NaN] wherever light_xy is [NaN, NaN]: a look in no color set's light, a light that could not be read (its fraction, luminance or saturation), a run with no calibration, a ring or a bar drawn in a color set's light before wl-xcon's XC-565 (2026-12-01), or if none)."
+    },
+    "window_deg": {
+     "kind": "float",
+     "means": "Its object window's radius, degrees: a trial's object_window setting may be a multiple of the object's radius, so this, not that setting, is the degrees (NaN where its array has no object window, or if none)."
+    }
+   },
+   "when": "only when the rig's trial lines say where an array's objects were"
+  },
+  "/processing/rig_record/unopened_blocks": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "run_number": {
+     "kind": "int",
+     "means": "The run."
+    },
+    "block": {
+     "kind": "str",
+     "means": "Its block type."
+    },
+    "ended": {
+     "kind": "str",
+     "means": "How it ended: rule, time, fall_back, next, back, run_time, run or shaping (the training switch closed the stage the full task's start ends, or ended the full task's block as training was switched back on)."
+    },
+    "ended_by": {
+     "kind": "str",
+     "means": "Who moved the run on or back, by kind only ('' for nobody)."
+    },
+    "after_trial": {
+     "kind": "int",
+     "means": "The trial_id of the run's last trial before it ended (-1 if none)."
+    },
+    "position": {
+     "kind": "int",
+     "means": "Its place in the run's sequence of blocks, from 0 (-1 if not recorded)."
+    }
+   },
+   "optional": {},
+   "when": "only when the record names a block its run never opened"
+  },
+  "/processing/timebase": {
+   "kind": "group"
+  },
+  "/processing/timebase/clock_reference": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "source": {
+     "kind": "str",
+     "means": "barcode: the first barcode's own value (seconds since 2020-01-01 UTC); manifest: started_at."
+    },
+    "reference_datetime": {
+     "kind": "str",
+     "means": "The wall-clock time of t = 0, ISO 8601 UTC."
+    },
+    "manifest_started_at": {
+     "kind": "str",
+     "means": "The session manifest's started_at, ISO 8601 UTC."
+    },
+    "started_at_difference_s": {
+     "kind": "float",
+     "means": "started_at minus the barcode's time of t = 0, seconds."
+    }
+   },
+   "optional": {}
+  },
+  "/processing/timebase/segments": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "system": {
+     "kind": "str",
+     "means": "Acquisition system."
+    },
+    "file_path": {
+     "kind": "str",
+     "means": "The recording file, relative to its system's folder."
+    },
+    "first_sample": {
+     "kind": "int",
+     "means": "Native index of the segment's first barcode."
+    },
+    "offset_s": {
+     "kind": "float",
+     "means": "session_s = native_s / scale + offset_s."
+    },
+    "start_s": {
+     "kind": "float",
+     "means": "Session time of the file's first sample."
+    },
+    "end_s": {
+     "kind": "float",
+     "means": "Session time one sample past the file's last."
+    },
+    "n_samples": {
+     "kind": "int",
+     "means": "True samples spanned, dropped frames included."
+    }
+   },
+   "optional": {}
+  },
+  "/processing/timebase/system_clocks": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "system": {
+     "kind": "str",
+     "means": "Acquisition system."
+    },
+    "fit_status": {
+     "kind": "str",
+     "means": "fitted, no_recording or unfittable."
+    },
+    "nominal_rate_hz": {
+     "kind": "float",
+     "means": "The system's nominal sampling rate."
+    },
+    "fitted_rate_hz": {
+     "kind": "float",
+     "means": "The rate fitted against the barcodes."
+    },
+    "drift_ppm": {
+     "kind": "float",
+     "means": "Clock drift against the sync box, parts per million."
+    },
+    "residual_us_rms": {
+     "kind": "float",
+     "means": "RMS barcode residual, microseconds."
+    }
+   },
+   "optional": {
+    "time_source": {
+     "kind": "str",
+     "means": "How the system was placed on the NI's clock where fit_status is fitted, and how placing it was attempted where it is unfittable: clock, SpikeGLX on the identity map; strobes, Intan by its strobe edges matched to the NI's; barcode, by the NI's own barcodes, over the part the sync box covered: where fitted they placed it, where unfittable they placed none of it; analog, by its analog copy on the NI, matched over the whole recording: where fitted it placed the whole file, where unfittable the copy was found but refused and none of the file was placed; none, by no mechanism, not placed."
+    }
+   }
+  },
+  "/processing/timebase/timing_provenance": {
+   "kind": "table",
+   "covered": false,
+   "required": {
+    "tier": {
+     "kind": "str",
+     "means": "A to D (parent spec section 4.7)."
+    },
+    "n_systems_aligned": {
+     "kind": "int",
+     "means": "Systems placed on session time."
+    },
+    "n_segments": {
+     "kind": "int",
+     "means": "Segments aligned."
+    },
+    "n_rejected_segments": {
+     "kind": "int",
+     "means": "Segments that could not be aligned."
+    },
+    "worst_residual_us": {
+     "kind": "float",
+     "means": "Largest barcode residual, microseconds."
+    },
+    "worst_drift_ppm": {
+     "kind": "float",
+     "means": "Largest clock drift, parts per million."
+    }
+   },
+   "optional": {}
+  },
+  "/processing/wl_xpreproc": {
+   "kind": "group"
+  },
+  "/processing/wl_xpreproc/file_identity": {
+   "kind": "table",
+   "covered": true,
+   "required": {
+    "layout": {
+     "kind": "int",
+     "means": "The file's layout number: how the reader reads it."
+    },
+    "identifier": {
+     "kind": "str",
+     "means": "The file's identifier, as /identifier."
+    },
+    "subject": {
+     "kind": "str",
+     "means": "The subject's id."
+    },
+    "session_id": {
+     "kind": "str",
+     "means": "The session's id, as the rig named its folder."
+    },
+    "session_datetime": {
+     "kind": "str",
+     "means": "The session's instant, ISO 8601 in UTC: the database's key, with subject and montage."
+    },
+    "rig": {
+     "kind": "str",
+     "means": "The rig the session ran on ('' if not recorded)."
+    },
+    "montage_id": {
+     "kind": "str",
+     "means": "The montage this file covers."
+    },
+    "role": {
+     "kind": "str",
+     "means": "canonical or derivative."
+    },
+    "activation_id": {
+     "kind": "int",
+     "means": "The activation this file was built for, numbered within (subject, session_datetime, montage_id)."
+    },
+    "supersedes_activation_id": {
+     "kind": "int",
+     "means": "The activation this file replaces in the same montage (-1 for none)."
+    },
+    "demo": {
+     "kind": "json",
+     "means": "The demo marking as JSON ('' for a session that is not a demo)."
+    }
+   },
+   "optional": {}
+  },
+  "/specifications": {
+   "kind": "nwb"
+  },
+  "/stimulus": {
+   "kind": "group"
+  },
+  "/stimulus/presentation": {
+   "kind": "group"
+  },
+  "/stimulus/templates": {
+   "kind": "group"
+  }
+ }
+}

@@ -32,6 +32,12 @@ from wl_xpreproc.behaviour.code import BehaviourConfig, Code
 from wl_xpreproc.schema import DEFAULT_PREFIX
 
 P1_REASON = "wl-xeval cannot read this file: wl-xpreproc publishes no NWB reader yet (wl-xeval's ask P1)"
+# wl-xeval's XE-018: `wlxe run` exits 5 when our reader refuses the file, with
+# one stderr line `wlxe run: the reader refused <file>: <message>`. Exit 3
+# keeps P1_REASON for a wlxe fetched before that switch.
+REFUSED_EXIT = 5
+REFUSED_LINE = "wlxe run: the reader refused "
+REFUSED_REASON = "wl-xeval's reader refused this file: "
 # The last part of wlxe's stderr kept in an error's reason (spec section 5.3).
 STDERR_TAIL = 65536
 # wl-xeval's published bounds (`wl_xeval/report.py` `BOUNDS` on its build-1,
@@ -241,6 +247,17 @@ def freeze(tree_root: Path, subject: str, identifier: str, task: str, result_id:
     return files, refused
 
 
+def _refused(stderr: str) -> str:
+    """Exit 5's reason: the reader's own message, from stderr's last line
+    that says it refused (the file's path cut off), or stderr whole."""
+    lines = [line for line in stderr.splitlines() if line.startswith(REFUSED_LINE)]
+    if lines:
+        _path, sep, message = lines[-1][len(REFUSED_LINE):].partition(": ")
+        if sep:
+            return REFUSED_REASON + message
+    return f"wlxe exited {REFUSED_EXIT} (the reader refused the file)\n{stderr}".rstrip("\n")
+
+
 def _run_wlxe(line: list[str], timeout_s: float, home: Path, pidfile: Path) -> tuple[int | None, str]:
     """`(exit code, stderr's last part)`; `None` when killed at the limit.
     `wlxe` runs in `home`, which is also its `HOME`, so it reads no
@@ -379,6 +396,8 @@ def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAUL
         return record_error(job, f"{reason}\n{stderr}".rstrip("\n"), commits, prefix)
     if exit_code == 3:
         return record_error(job, P1_REASON, commits, prefix)
+    if exit_code == REFUSED_EXIT:
+        return record_error(job, _refused(stderr), commits, prefix)
     if exit_code != 0:
         return record_error(job, f"wlxe exited {exit_code}\n{stderr}".rstrip("\n"), commits, prefix)
 

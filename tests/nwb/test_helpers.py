@@ -42,7 +42,8 @@ def _file(tmp_path, name, values):
     from wl_xpreproc.nwb.write import write_atomically
 
     nwb = new_file(SESSION)
-    add_task_events(nwb, [{"time_s": t, "event_type": "TRIAL_START"} for t in values])
+    add_task_events(nwb, [{"time_s": t, "event_type": "TRIAL_START", "code": 32, "in_trial": -1, "stream_index": i}
+                          for i, t in enumerate(values)])
     path = tmp_path / name
     write_atomically(nwb, path)
     return path

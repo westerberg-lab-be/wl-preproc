@@ -1,0 +1,2 @@
+{"kind": "open", "process": 0, "at": 1700000000.0, "host": 1796486751.328752, "spread": 0.0, "sync": {"source": "none", "synchronized": null, "offset": null, "error": null, "read_at": 1700000000.0}, "opened": 1700000000.0}
+{"kind": "close", "process": 0, "at": 1700000016.5625, "host": 1796486751.446848, "spread": 0.0, "sync": {"source": "none", "synchronized": null, "offset": null, "error": null, "read_at": 1700000016.5625}}

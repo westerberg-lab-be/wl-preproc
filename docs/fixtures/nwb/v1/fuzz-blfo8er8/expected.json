@@ -1,0 +1,48 @@
+{
+ "digests": {
+  "blocks": "2263bd81d94017df4ca5f2ee76444ea344fc3e60e93817d94e4612439c4066c3",
+  "conditions": "458dbab059e4ef4e79ccfa6a4a7b162a1e0be92bee45e9ba8dd13429b3765fe2",
+  "controls": "cf56d501fc5a12ece18a7f8b0b2d00cae6290f36364587ecc685495fa5541e99",
+  "parameter_changes": "d50216a9b3368eda064c5e6e354bbbb2f1ad38c9b5569377fbf0ca13177f54e2",
+  "runs": "899d6bd6b9208034be1c675ae2b749d1548ab1133df431992ee2741cb5d11ff3",
+  "stimuli": "cbcbd7145ea1746c7e60858b0d1b546fdb527e51db2c6e4e4ceba4a2b8e01b77",
+  "task_events": "b86402f6a0a541bb07a15208df097e5d871ffb949d4b9bcbdc5ee69c4adf2dac",
+  "trials": "84734f2e4c9411197bc778abcf4497c47de13cd103bcbe1cbef19e24795d2b12"
+ },
+ "identity": {
+  "activation_id": 0,
+  "demo": null,
+  "identifier": "A.2026-11-14_01.montage-1.activation-0",
+  "layout": 1,
+  "montage_id": "1",
+  "rig": "rig-a",
+  "role": "canonical",
+  "session_datetime": "2026-11-14T09:00:00+00:00",
+  "session_id": "2026-11-14_01",
+  "session_start_time": "2026-11-14T09:00:00+00:00",
+  "subject": "A",
+  "subject_details": {
+   "date_of_birth": "2016-03-02T00:00:00+00:00",
+   "description": "Species, sex and date of birth as wl.works' job requests last stated them (design spec section 9); one no request stated is unknown here: sex U, no species, no date of birth.",
+   "sex": "F",
+   "species": "Macaca mulatta",
+   "subject_id": "A"
+  },
+  "supersedes_activation_id": null
+ },
+ "layout": 1,
+ "rows": {
+  "blocks": 3,
+  "conditions": 3,
+  "controls": 1,
+  "parameter_changes": 16,
+  "runs": 1,
+  "stimuli": 137,
+  "task_events": 644,
+  "trials": 78
+ },
+ "series": {
+  "pupil_left": 75553,
+  "pupil_right": 75553
+ }
+}

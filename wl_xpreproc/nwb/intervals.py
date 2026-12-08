@@ -222,7 +222,7 @@ def add_task_events(nwb: NWBFile, events: list[dict]) -> None:
     2026-09-28), and `TimeIntervals` it does. `nwbinspector` flags a stop
     time that does not exceed its start as a best-practice violation, which
     this table knowingly carries."""
-    rows = sorted(events, key=lambda row: (row["time_s"], row["event_type"]))
+    rows = sorted(events, key=lambda row: (row["time_s"], row["stream_index"]))
     nwb.add_time_intervals(TimeIntervals(
         name="task_events",
         description=("Every decoded event code, one row each, as a zero-length interval: start_time is the "
@@ -238,5 +238,12 @@ def add_task_events(nwb: NWBFile, events: list[dict]) -> None:
             column("block_id", "The block number the code carried (-1 if none).",
                    [-1 if r.get("block_id") is None else r["block_id"] for r in rows]),
             column("condition", "The condition the code carried ('' if none).", [r.get("condition") or "" for r in rows]),
+            column("code", "The code word as transmitted: a marker's or task event's number, or a payload's "
+                           "escape.", [r["code"] for r in rows]),
+            column("in_trial", "The trial the event sits in by the stream, from its trial's TRIAL_START to its "
+                               "TRIAL_END, as the trials are assembled (-1 outside every trial).",
+                   [r["in_trial"] for r in rows]),
+            column("stream_index", "The event's place in the session's decoded stream, counted from 0: its order "
+                                   "where events share a time.", [r["stream_index"] for r in rows]),
         ],
     ))

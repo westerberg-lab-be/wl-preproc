@@ -1,0 +1,39 @@
+{
+ "digests": {
+  "blocks": "82ff36048b65359696df847fb6bc372b3efb67131bd9c528c8eee035c4347596",
+  "conditions": "f60e007f4dff59d95a5a7ee232a7ac5c5d65c5b341c4b12c5796c579a616fb5f",
+  "runs": "6efac3bcfd51d9e617df0c17a7a1dd892ec2ecd27790e95533a29fed5eecb9b7",
+  "task_events": "2529f240439bcdb8e2e0ae326ee56ab7cc16eadda743fc7cf33e54025698fa83",
+  "trials": "e30ccf139c2ecca01f223ae94819653dd9eacc7e4a79c79b3ab0fcd177cd92fd"
+ },
+ "identity": {
+  "activation_id": 0,
+  "demo": null,
+  "identifier": "frzmont1.2024-02-03_01.montage-2.activation-0",
+  "layout": 1,
+  "montage_id": "2",
+  "rig": "rig-a",
+  "role": "canonical",
+  "session_datetime": "2024-02-03T09:00:00+00:00",
+  "session_id": "2024-02-03_01",
+  "session_start_time": "2024-02-03T09:00:00+00:00",
+  "subject": "frzmont1",
+  "subject_details": {
+   "date_of_birth": "2016-03-02T00:00:00+00:00",
+   "description": "Species, sex and date of birth as wl.works' job requests last stated them (design spec section 9); one no request stated is unknown here: sex U, no species, no date of birth.",
+   "sex": "F",
+   "species": "Macaca mulatta",
+   "subject_id": "frzmont1"
+  },
+  "supersedes_activation_id": null
+ },
+ "layout": 1,
+ "rows": {
+  "blocks": 1,
+  "conditions": 1,
+  "runs": 1,
+  "task_events": 8,
+  "trials": 1
+ },
+ "series": {}
+}

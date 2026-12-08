@@ -1,0 +1,18 @@
+{
+ "about": "a wl-xcon session folder grafted onto a synthetic sync-box session (wl_xpreproc/synth/graft.py, GRAFT_RECIPE), landed and built canonical over montage 1",
+ "activation_id": 0,
+ "case": "fuzz-blfo8er8",
+ "frozen_on": "2026-12-08",
+ "layout": 1,
+ "montage_id": "1",
+ "session_datetime": "2026-11-14T09:00:00+00:00",
+ "source": "inputs/xcon, a copy of tests/fixtures/xcon/fuzz-blfo8er8/xcon/ (its PROVENANCE.md says where wl-xcon wrote it)",
+ "spec": {
+  "kind": "graft",
+  "session_id": "2026-11-14_01",
+  "source": "fuzz-blfo8er8"
+ },
+ "subject": "A",
+ "supersedes_activation_id": null,
+ "wl_xpreproc_commit": "b1eaf5315b7a8972da8d81e522be019180062b93"
+}
