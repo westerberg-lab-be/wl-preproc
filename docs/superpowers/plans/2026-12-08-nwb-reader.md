@@ -33,8 +33,8 @@ are the spec's.
 - The frozen files are never edited once published (§7). `docs/fixtures/nwb/v1/` is under about 25 MB in plain git.
 - The graft never changes a byte of wl-xcon's record (§7).
 - Floats from the files are compared to a tolerance, never as text (`docs/learnings.md`).
-- Tests: `WT=/Users/jakewesterberg/.cache/wl-preproc-scratch/wt-reader; cd $WT && PYTHONPATH=$WT TC_MAX_TRIES=600
-  /Users/jakewesterberg/GitHub/wl-xpreproc/.venv/bin/python -m pytest <files> -q`. Targeted tests per task. The full
+- Tests: `WT=~/.cache/wl-preproc-scratch/wt-reader; cd $WT && PYTHONPATH=$WT TC_MAX_TRIES=600
+  <the main checkout>/.venv/bin/python -m pytest <files> -q`. Targeted tests per task. The full
   suite runs once, at the end, on both interpreters with every reference set (memory: full suite once per branch).
 - Every task's covering tests include `tests/schema/test_guardrails.py` and `tests/test_cli_guardrails.py`.
 - Each commit message ends with the session's two attribution lines.
