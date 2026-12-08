@@ -73,7 +73,7 @@ def _position_each_probe(daemon_module, prefix, key):
 
 
 def _canonical(daemon_module, prefix, key, idempotency_key, probes, run_numbers=None, montage_id=1,
-               metadata_extra=None):
+               metadata_extra=None, selection_extra=None):
     """wl.works' canonical over montage `montage_id`'s measured runs, as
     `tests/schema/test_nwb_build.py`'s fixture asks for it, each probe's sort
     covering its sortable runs there as this host lists them, then a pass.
@@ -97,7 +97,8 @@ def _canonical(daemon_module, prefix, key, idempotency_key, probes, run_numbers=
         domain="neural", parameters={}, idempotency_key=idempotency_key,
         selection={"session_datetime": key["session_datetime"].replace(tzinfo=datetime.UTC),
                    "montage_id": montage_id, "positions_seq": listed_seq(key),
-                   **({"probe_runs": every} if run_numbers is None else {"run_numbers": run_numbers})},
+                   **({"probe_runs": every} if run_numbers is None else {"run_numbers": run_numbers}),
+                   **(selection_extra or {})},
         metadata=MetadataBundle(
             blocks=[], runs=runs, probes=probes, experimenter="jw", subject=key["subject"], task_types=[],
             subject_details={"species": "Macaca mulatta", "sex": "F", "date_of_birth": datetime.date(2016, 3, 2)},
