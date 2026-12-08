@@ -20,6 +20,7 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import signal
 import subprocess
 from collections.abc import Iterator
@@ -219,15 +220,19 @@ def freeze(tree_root: Path, subject: str, identifier: str, task: str, result_id:
     return files, refused
 
 
-def _run_wlxe(line: list[str], timeout_s: float, home: Path) -> tuple[int | None, str]:
+def _run_wlxe(line: list[str], timeout_s: float, home: Path, pidfile: Path) -> tuple[int | None, str]:
     """`(exit code, stderr's last part)`; `None` when killed at the limit.
     `wlxe` runs in `home`, which is also its `HOME`, so it reads no
     configuration file of the daemon's (spec section 5.3: it has no
     credentials). Its process group is killed when it ends, so nothing it
-    started outlives it. `OSError` when it cannot be started."""
+    started outlives it. While it runs, `pidfile` names its process group,
+    so a daemon killed outright leaves a record of it (`kill_left`).
+    `OSError` when it cannot be started."""
     environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home)}
     process = subprocess.Popen(line, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                stderr=subprocess.PIPE, env=environment, cwd=home)
+    pidfile.parent.mkdir(parents=True, exist_ok=True)
+    pidfile.write_text(f"{process.pid}\n")
     try:
         _, stderr = process.communicate(timeout=timeout_s)
         code: int | None = process.returncode
@@ -236,7 +241,25 @@ def _run_wlxe(line: list[str], timeout_s: float, home: Path) -> tuple[int | None
         _, stderr = process.communicate()
         code = None
     _kill_group(process.pid)
+    pidfile.unlink(missing_ok=True)
     return code, stderr[-STDERR_TAIL:].decode("utf-8", "replace")
+
+
+def kill_left(root: Path, job_id: int) -> None:
+    """Kill the wlxe a daemon killed outright left running for `job_id`, as
+    `<root>/running/<job_id>.pid` names it, then remove the file. Killed only
+    while that process is alive and its command line names `wlxe`: after a
+    reboot the number may be another program's (minor 7)."""
+    pidfile = Path(root) / "running" / f"{job_id}.pid"
+    try:
+        pid = int(pidfile.read_text().strip())
+    except (OSError, ValueError):
+        pidfile.unlink(missing_ok=True)
+        return
+    command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+    if "wlxe" in command:
+        _kill_group(pid)
+    pidfile.unlink(missing_ok=True)
 
 
 def _kill_group(pgid: int) -> None:
@@ -252,8 +275,6 @@ def _record_tasks(job: dict, covered: list[str], rows: dict, *, tree: Path, subj
     finished, in one transaction. On any failure nothing of it is kept: the
     copies made are removed and the job finishes with one error naming the
     failure, never to be run again by itself (spec section 5.4)."""
-    import shutil
-
     import datajoint as dj
 
     from wl_xpreproc.schema import behaviour
@@ -314,11 +335,14 @@ def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAUL
     home = root / "home"
     home.mkdir(exist_ok=True)
     tree = root / "side" / str(job["job_id"]) if job["tree"] == "side" else root / "reports"
+    if job["tree"] == "side":
+        # Spec section 5.3: a fresh, empty side tree, on every run (minor 8).
+        shutil.rmtree(tree, ignore_errors=True)
     tree.mkdir(parents=True, exist_ok=True)
 
     try:
         exit_code, stderr = _run_wlxe(argv(job, config, code, nwb, {"subject": subject, "identifier": identifier}),
-                                      config.timeout_s, home)
+                                      config.timeout_s, home, root / "running" / f"{job['job_id']}.pid")
     except OSError as exc:
         return record_error(job, f"wlxe could not be started: {exc}", commits, prefix)
     if exit_code is None:

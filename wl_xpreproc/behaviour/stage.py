@@ -22,7 +22,7 @@ import hashlib
 from pathlib import Path
 
 from wl_xpreproc.behaviour.code import BehaviourConfig, CodeUnavailable, resolve
-from wl_xpreproc.behaviour.run import record_error, run_job
+from wl_xpreproc.behaviour.run import kill_left, record_error, run_job
 from wl_xpreproc.schema import DEFAULT_PREFIX
 
 _ACTIVATION = ("subject", "session_datetime", "montage_id", "activation_id")
@@ -147,6 +147,8 @@ def _run_waiting(config: BehaviourConfig, prefix: str) -> tuple[int, list[str]]:
     # finished in the same transaction as them, so it is finished, never run
     # twice (the final review's I2).
     for job_id in (behaviour.BehaviourJob & {"state": "running"}).to_arrays("job_id"):
+        # Minor 7: the wlxe a daemon killed outright left behind goes first.
+        kill_left(Path(config.root), int(job_id))
         done = len(behaviour.BehaviourResult & {"job_id": int(job_id)}) > 0
         behaviour.BehaviourJob.update1({"job_id": int(job_id), "state": "finished" if done else "waiting",
                                         **({} if done else {"started_at": None})})

@@ -514,3 +514,61 @@ def test_an_oversize_file_is_refused_unread(dj_conn, prefix, setting, monkeypatc
     [result] = _results(job)
     assert result["outcome"] == "ok"
     assert "popout/behavior_summary/numbers.json" in [row["path"] for row in _refused(result)]
+
+
+def _command(pid: int) -> str:
+    import subprocess
+
+    return subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+
+
+def test_a_side_job_starts_from_an_empty_tree(dj_conn, prefix, setting):
+    """Minor 8: spec section 5.3's "a fresh, empty side tree", on every run."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn20", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    job = _job(key, tree="side", run_numbers=(1,))
+    side = Path(config.root) / "side" / str(job["job_id"])
+    side.mkdir(parents=True)
+    (side / "stale.txt").write_text("left by an earlier run")
+    run_job(job, config, code, prefix=prefix)
+    assert not (side / "stale.txt").exists()
+
+
+def test_the_running_wlxe_is_named_by_a_pid_file(dj_conn, prefix, setting):
+    """Minor 7: while wlxe runs, `<root>/running/<job_id>.pid` names its
+    process group; it is gone once the job is done."""
+    import dataclasses
+    import threading
+
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    config = dataclasses.replace(config, timeout_s=2.0)
+    key = _placed("bhvrn21", prefix, config)
+    _stand_in(xtasks, "hang", key)
+    job = _job(key, origin="auto")
+    pidfile = Path(config.root) / "running" / f"{job['job_id']}.pid"
+    seen: dict = {}
+    done = threading.Event()
+
+    def watch():
+        while not done.is_set():
+            if pidfile.exists() and "pid" not in seen:
+                text = pidfile.read_text().strip()
+                if text:
+                    seen["pid"] = int(text)
+                    seen["command"] = _command(seen["pid"])
+            time.sleep(0.05)
+
+    watcher = threading.Thread(target=watch)
+    watcher.start()
+    try:
+        run_job(job, config, code, prefix=prefix)
+    finally:
+        done.set()
+        watcher.join()
+    assert "pid" in seen and "wlxe" in seen["command"]
+    assert not pidfile.exists()

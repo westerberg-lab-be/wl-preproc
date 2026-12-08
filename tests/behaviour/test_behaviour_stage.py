@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import datetime
 import fcntl
+import os
+import time
+from pathlib import Path
 
 import pytest
 
@@ -277,3 +280,61 @@ def test_a_job_left_running_with_its_results_is_finished_not_run(dj_conn, prefix
                                        "finished_at": datetime.datetime(2027, 1, 6)})
     run_stage(config, prefix=prefix)
     assert "bhvstgq" not in ran and _jobs(["bhvstgq"])[0]["state"] == "finished"
+
+
+def _left_running(subject, prefix, config) -> tuple[dict, "Path"]:
+    from wl_xpreproc.behaviour.stage import queue_auto
+    from wl_xpreproc.schema import behaviour
+
+    _placed(subject, prefix, config)
+    queue_auto(prefix=prefix)
+    [job] = _jobs([subject])
+    behaviour.BehaviourJob.update1({"job_id": job["job_id"], "state": "running"})
+    pidfile = config.root / "running" / f"{job['job_id']}.pid"
+    pidfile.parent.mkdir(parents=True, exist_ok=True)
+    return job, pidfile
+
+
+def test_a_crashed_daemons_wlxe_is_killed_before_the_job_runs_again(dj_conn, prefix, stage_setting, tmp_path):
+    """Minor 7: a daemon killed outright leaves wlxe running in its own
+    group; the next pass kills that group before running the job again."""
+    import subprocess
+
+    from wl_xpreproc.behaviour.stage import run_stage
+
+    config, ran = stage_setting
+    job, pidfile = _left_running("bhvstgk", prefix, config)
+    wlxe = tmp_path / "bin" / "wlxe"
+    wlxe.parent.mkdir()
+    wlxe.write_text("#!/bin/sh\nsleep 600\n")
+    wlxe.chmod(0o755)
+    process = subprocess.Popen([str(wlxe), "run"], start_new_session=True)
+    try:
+        pidfile.write_text(str(process.pid))
+        time.sleep(0.2)
+        run_stage(config, prefix=prefix)
+        assert process.wait(timeout=5) is not None
+        assert "bhvstgk" in ran and not pidfile.exists()
+    finally:
+        if process.poll() is None:
+            os.killpg(process.pid, 9)
+
+
+def test_a_pid_file_naming_another_program_kills_nothing(dj_conn, prefix, stage_setting):
+    """Review Focus 3: a pid reused by another program after a reboot is
+    never killed; the stale file is removed and the job runs again."""
+    import subprocess
+
+    from wl_xpreproc.behaviour.stage import run_stage
+
+    config, ran = stage_setting
+    job, pidfile = _left_running("bhvstgo", prefix, config)
+    process = subprocess.Popen(["sleep", "600"], start_new_session=True)
+    try:
+        pidfile.write_text(str(process.pid))
+        run_stage(config, prefix=prefix)
+        assert process.poll() is None and not pidfile.exists()
+        assert "bhvstgo" in ran
+    finally:
+        process.kill()
+        process.wait()
