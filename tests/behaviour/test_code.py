@@ -118,3 +118,15 @@ def test_an_unfinished_environment_is_built_again(tmp_path):
     resolve(config)
     resolve(config)
     assert len(built) == 2
+
+
+def test_a_failed_fetch_keeps_the_commits_before_it(tmp_path):
+    """Minor 9: an error result names the code it did fetch."""
+    import shutil
+
+    config = _config(tmp_path)
+    shutil.rmtree(tmp_path / "remotes" / "wl-xcon.git")
+    with pytest.raises(CodeUnavailable) as caught:
+        resolve(config)
+    assert set(caught.value.commits) == {"wl_xeval", "wl_xtasks"}
+    assert all(len(sha) == 40 for sha in caught.value.commits.values())

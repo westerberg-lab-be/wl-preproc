@@ -116,3 +116,39 @@ def test_a_task_no_run_records_is_live_and_left_to_wl_xeval(dj_conn, prefix, tmp
     key = placed_canonical("bhvacc6", prefix=prefix, share_root=tmp_path, runs=_RUNS)
     accept_behaviour(_request(key, idempotency_key="bhvacc6-a", task="search", run_numbers=(1,)), prefix=prefix)
     assert [job["tree"] for job in _jobs(key)] == ["live"]
+
+
+def test_a_new_key_waits_for_a_finish_in_progress(dj_conn, prefix, tmp_path):
+    """Minor 5: while the stage's transaction finishes a job, a new key
+    waits for it, then sees the job finished and gets a job of its own,
+    never one whose result is already listed."""
+    import threading
+    import time
+
+    import datajoint as dj
+
+    from wl_xpreproc.behaviour.accept import accept_behaviour
+    from wl_xpreproc.schema import behaviour
+
+    key = placed_canonical("bhvacc9", prefix=prefix, share_root=tmp_path, runs=_RUNS)
+    first = accept_behaviour(_request(key, idempotency_key="bhvacc9-a"), prefix=prefix)
+    behaviour.BehaviourJob.update1({"job_id": first["job"], "state": "running"})
+    other = dj.Connection(dj.config["database.host"], dj.config["database.user"], dj.config["database.password"],
+                          port=dj.config["database.port"])
+    finishing = threading.Event()
+
+    def finish():
+        other.start_transaction()
+        other.query(f"UPDATE {behaviour.BehaviourJob.full_table_name} SET state = 'finished' WHERE job_id = %s",
+                    args=(first["job"],))
+        finishing.set()
+        time.sleep(1.0)
+        other.commit_transaction()
+
+    thread = threading.Thread(target=finish)
+    thread.start()
+    finishing.wait(10)
+    answer = accept_behaviour(_request(key, idempotency_key="bhvacc9-b"), prefix=prefix)
+    thread.join()
+    other.close()
+    assert answer["job"] != first["job"]

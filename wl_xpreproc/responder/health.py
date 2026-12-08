@@ -298,7 +298,8 @@ def build_health(
     # (`responder/actions.py`), not from anything computed above -- spec
     # section 3: publishing an action before its stage exists is worse than
     # publishing none, since wl.works renders every action as a button any
-    # lab member can press. Empty today because no stage exists yet.
+    # lab member can press. Today that is `behaviour`, published only by a
+    # responder given the behaviour root.
     return HealthResponse(
         verdict=verdict, readings=readings_out, actions=available_actions(prefix=prefix, behaviour_root=behaviour_root)
     )

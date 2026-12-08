@@ -19,10 +19,11 @@ from __future__ import annotations
 import datetime
 import fcntl
 import hashlib
+import time
 from pathlib import Path
 
 from wl_xpreproc.behaviour.code import BehaviourConfig, CodeUnavailable, resolve
-from wl_xpreproc.behaviour.run import record_error, run_job
+from wl_xpreproc.behaviour.run import kill_left, record_error, run_job
 from wl_xpreproc.schema import DEFAULT_PREFIX
 
 _ACTIVATION = ("subject", "session_datetime", "montage_id", "activation_id")
@@ -71,9 +72,11 @@ def _placed(activations: list[dict]) -> list[dict]:
     return [activation for activation in activations if current_placement(activation) is not None]
 
 
-def queue_auto(prefix: str = DEFAULT_PREFIX) -> int:
+def queue_auto(prefix: str = DEFAULT_PREFIX) -> tuple[int, list[str]]:
     """One `auto` job for each written, placed canonical file that has no
-    `auto` job yet. Returns how many it queued."""
+    `auto` job yet. Returns how many it queued and, for each file that could
+    not be queued, an error naming it: one file's failure stops no other
+    (minor 6)."""
     import datajoint as dj
 
     from wl_xpreproc.schema import behaviour, request
@@ -89,15 +92,22 @@ def queue_auto(prefix: str = DEFAULT_PREFIX) -> int:
         (tuple(row[k] for k in _ACTIVATION) for row in (nwb_schema.NwbFile & {"status": "written"}).to_dicts()),
         key=lambda a: (a[1], a[0], a[2], a[3]))
     queued = 0
+    errors: list[str] = []
     fresh = [dict(zip(_ACTIVATION, a)) for a in candidates if a in canonical and a not in analysed]
-    for activation in _placed(fresh):
-        with dj.conn().transaction:
-            _insert_auto(activation, auto_key(activation))
-        queued += 1
-    return queued
+    for activation in fresh:
+        try:
+            if not _placed([activation]):
+                continue
+            with dj.conn().transaction:
+                _insert_auto(activation, auto_key(activation))
+            queued += 1
+        except Exception as exc:  # noqa: BLE001 -- named in the pass's errors; the next file is queued
+            errors.append(f"Behaviour: queueing {activation['subject']} @ {activation['session_datetime']} failed: "
+                          f"{type(exc).__name__}: {exc}")
+    return queued, errors
 
 
-def rerun(activation: dict, config: BehaviourConfig, prefix: str = DEFAULT_PREFIX) -> int:
+def rerun(activation: dict, prefix: str = DEFAULT_PREFIX) -> int:
     """A new waiting `auto` job for `activation`'s file, keyed `-r<n>` after
     its `n` earlier auto jobs. Returns its id. `ValueError` when the file is
     not a written canonical."""
@@ -147,6 +157,8 @@ def _run_waiting(config: BehaviourConfig, prefix: str) -> tuple[int, list[str]]:
     # finished in the same transaction as them, so it is finished, never run
     # twice (the final review's I2).
     for job_id in (behaviour.BehaviourJob & {"state": "running"}).to_arrays("job_id"):
+        # Minor 7: the wlxe a daemon killed outright left behind goes first.
+        kill_left(Path(config.root), int(job_id))
         done = len(behaviour.BehaviourResult & {"job_id": int(job_id)}) > 0
         behaviour.BehaviourJob.update1({"job_id": int(job_id), "state": "finished" if done else "waiting",
                                         **({} if done else {"started_at": None})})
@@ -154,9 +166,14 @@ def _run_waiting(config: BehaviourConfig, prefix: str) -> tuple[int, list[str]]:
     placed = {tuple(a[k] for k in _ACTIVATION) for a in _placed([{k: j[k] for k in _ACTIVATION} for j in waiting])}
     written = 0
     errors: list[str] = []
+    # Minor 12: once the pass has spent one time limit here it starts no new
+    # job, so a backlog never holds up the next pass for hours.
+    started = time.monotonic()
     for job in waiting:
         if tuple(job[k] for k in _ACTIVATION) not in placed:
             continue
+        if time.monotonic() - started >= config.timeout_s:
+            break
         behaviour.BehaviourJob.update1({"job_id": job["job_id"], "state": "running", "started_at": _now()})
         job = (behaviour.BehaviourJob & {"job_id": job["job_id"]}).fetch1()
         try:
@@ -164,7 +181,7 @@ def _run_waiting(config: BehaviourConfig, prefix: str) -> tuple[int, list[str]]:
                 code = resolve(config)
             except CodeUnavailable as exc:
                 # An error result, the job finished with it.
-                written += record_error(job, str(exc), {}, prefix)
+                written += record_error(job, str(exc), exc.commits, prefix)
                 continue
             count = run_job(job, config, code, prefix)
             if count is None:

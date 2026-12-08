@@ -73,6 +73,14 @@ def _files(result: dict) -> dict[str, dict]:
     return {row["path"]: row for row in (behaviour.BehaviourResult.File & {"result_id": result["result_id"]}).to_dicts()}
 
 
+def _refused(result: dict) -> list[dict]:
+    from wl_xpreproc.schema import behaviour
+
+    return [{k: row[k] for k in ("path", "n_bytes", "bound", "reason")}
+            for row in (behaviour.BehaviourResult.Refused & {"result_id": result["result_id"]}).to_dicts(
+                order_by="path")]
+
+
 def _placed(subject, prefix, config, **kwargs):
     return placed_canonical(subject, prefix=prefix, share_root=config.slow.mount, runs={1: "popout", 2: "popout"},
                             **kwargs)
@@ -238,7 +246,9 @@ def test_a_second_run_leaves_the_first_copy_unchanged(dj_conn, prefix, setting):
         assert (config.root / "results" / str(first["result_id"]) / path).read_bytes() == content
 
 
-def test_a_task_the_file_does_not_record_is_an_error(dj_conn, prefix, setting):
+def test_a_task_the_file_does_not_record_is_wlxes_own_error(dj_conn, prefix, setting):
+    """Minor 11: wl-xeval refuses a task the file does not record (exit 1,
+    its own words last on stderr); the stand-in does the same."""
     from wl_xpreproc.behaviour.run import run_job
 
     config, code, xtasks = setting
@@ -247,8 +257,53 @@ def test_a_task_the_file_does_not_record_is_an_error(dj_conn, prefix, setting):
     job = _job(key, task="search")
     run_job(job, config, code, prefix=prefix)
     [result] = _results(job)
-    assert (result["outcome"], result["task"]) == ("error", "search")
-    assert result["reason"] == "task 'search' is not recorded in this file"
+    assert result["outcome"] == "error" and result["task"] is None
+    assert result["reason"].startswith("wlxe exited 1\n")
+    assert result["reason"].endswith("the file records no task 'search'; it records popout")
+
+
+def _identifier_folder(config, key) -> Path:
+    return Path(config.root) / "reports" / key["subject"] / f"{key['subject']}_2027-01-05_01_m1_a1"
+
+
+def test_rows_an_earlier_run_left_are_not_this_runs(dj_conn, prefix, setting):
+    """Minor 1: wl-xeval keeps the rows of tasks it did not run this time;
+    only rows stamped with this run's `created_at` become results."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn14", prefix, config)
+    folder = _identifier_folder(config, key)
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(json.dumps({
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "tasks": [{"task": "rf_map", "status": "analyzed", "run_at": "2026-01-01T00:00:00+00:00"}]}))
+    _stand_in(xtasks, "ok", key)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    assert [result["task"] for result in _results(job)] == ["popout"]
+
+
+def test_a_manifest_with_no_run_stamps_is_one_error(dj_conn, prefix, setting, monkeypatch):
+    """Review Focus 1: a manifest from a wl-xeval that stamps no run has no
+    row of this run's: one error, never a crash."""
+    from wl_xpreproc.behaviour import run
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn15", prefix, config)
+
+    def unstamped(line, timeout_s, home, *args, **kwargs):
+        folder = _identifier_folder(config, key)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "manifest.json").write_text(json.dumps({"tasks": [{"task": "popout", "status": "analyzed"}]}))
+        return 0, ""
+
+    monkeypatch.setattr(run, "_run_wlxe", unstamped)
+    job = _job(key, origin="auto")
+    run.run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error"
+    assert result["reason"] == "wlxe wrote no task's report: the file records no task wl-xeval reads"
 
 
 def test_an_unplaced_file_waits(dj_conn, prefix, setting):
@@ -372,3 +427,300 @@ def test_a_child_left_after_a_normal_exit_is_killed(dj_conn, prefix, setting):
         time.sleep(0.1)
     else:
         pytest.fail(f"wlxe's child {child} outlived wlxe")
+
+
+def test_the_manifest_is_read_under_the_lock(dj_conn, prefix, setting, monkeypatch):
+    """Minor 2: the manifest that decides the outcomes is read under
+    wl-xeval's identifier lock, so a wlxe holding it is waited for."""
+    import fcntl
+    import threading
+
+    from wl_xpreproc.behaviour import run
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn16", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    real = run._run_wlxe
+    held = threading.Event()
+
+    def rewrite_under_the_lock():
+        folder = _identifier_folder(config, key)
+        with open(folder.parent / f".{folder.name}.lock", "a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            held.set()
+            time.sleep(0.5)
+            manifest = json.loads((folder / "manifest.json").read_text())
+            for row in manifest["tasks"]:
+                row["status"] = "no_declaration"
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+    def run_then_hold(*args, **kwargs):
+        out = real(*args, **kwargs)
+        threading.Thread(target=rewrite_under_the_lock).start()
+        held.wait(10)
+        return out
+
+    monkeypatch.setattr(run, "_run_wlxe", run_then_hold)
+    job = _job(key, origin="auto")
+    run.run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "not_analysed"
+
+
+def test_a_linked_identifier_folder_is_an_error(dj_conn, prefix, setting):
+    """Minor 3: nothing is read through a linked identifier folder."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn17", prefix, config)
+    _stand_in(xtasks, "link_identifier", key)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "is a link" in result["reason"]
+
+
+def test_a_linked_task_folder_is_refused_whole(dj_conn, prefix, setting):
+    """Minor 3: a linked task folder is one refusal; nothing under it is copied."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn18", prefix, config)
+    _stand_in(xtasks, "link_task", key)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "ok" and set(_files(result)) == {"manifest.json"}
+    assert _refused(result) == [{"path": "popout/", "n_bytes": 0, "bound": 0, "reason": "a link"}]
+
+
+def test_an_oversize_file_is_refused_unread(dj_conn, prefix, setting, monkeypatch):
+    """Minor 4: a file over its bound is refused from its size, never read."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn19", prefix, config)
+    _stand_in(xtasks, "oversize", key)
+    real = Path.read_bytes
+
+    def read_bytes(self):
+        assert self.name != "numbers.json", "an oversize file was read"
+        return real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "ok"
+    assert "popout/behavior_summary/numbers.json" in [row["path"] for row in _refused(result)]
+
+
+def _command(pid: int) -> str:
+    import subprocess
+
+    return subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+
+
+def test_a_side_job_starts_from_an_empty_tree(dj_conn, prefix, setting):
+    """Minor 8: spec section 5.3's "a fresh, empty side tree", on every run."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn20", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    job = _job(key, tree="side", run_numbers=(1,))
+    side = Path(config.root) / "side" / str(job["job_id"])
+    side.mkdir(parents=True)
+    (side / "stale.txt").write_text("left by an earlier run")
+    run_job(job, config, code, prefix=prefix)
+    assert not (side / "stale.txt").exists()
+
+
+def test_the_running_wlxe_is_named_by_a_pid_file(dj_conn, prefix, setting):
+    """Minor 7: while wlxe runs, `<root>/running/<job_id>.pid` names its
+    process group; it is gone once the job is done."""
+    import dataclasses
+    import threading
+
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    config = dataclasses.replace(config, timeout_s=2.0)
+    key = _placed("bhvrn21", prefix, config)
+    _stand_in(xtasks, "hang", key)
+    job = _job(key, origin="auto")
+    pidfile = Path(config.root) / "running" / f"{job['job_id']}.pid"
+    seen: dict = {}
+    done = threading.Event()
+
+    def watch():
+        while not done.is_set():
+            if pidfile.exists() and "pid" not in seen:
+                text = pidfile.read_text().strip()
+                if text:
+                    seen["pid"] = int(text)
+                    seen["command"] = _command(seen["pid"])
+            time.sleep(0.05)
+
+    watcher = threading.Thread(target=watch)
+    watcher.start()
+    try:
+        run_job(job, config, code, prefix=prefix)
+    finally:
+        done.set()
+        watcher.join()
+    assert "pid" in seen and "wlxe" in seen["command"]
+    assert not pidfile.exists()
+
+
+def _after_wlxe(monkeypatch, then):
+    """`run._run_wlxe` runs the stand-in, then `then()`, before the job reads."""
+    from wl_xpreproc.behaviour import run
+
+    real = run._run_wlxe
+
+    def run_then(*args, **kwargs):
+        out = real(*args, **kwargs)
+        then()
+        return out
+
+    monkeypatch.setattr(run, "_run_wlxe", run_then)
+
+
+def test_a_manifest_of_the_wrong_shape_is_one_error(dj_conn, prefix, setting, monkeypatch):
+    """The final review's Important 1: a manifest whose rows are not objects
+    is one error that finishes the job, never an exception that re-runs it."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn22", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    folder = _identifier_folder(config, key)
+    _after_wlxe(monkeypatch, lambda: (folder / "manifest.json").write_text(
+        json.dumps({"created_at": "x", "tasks": ["popout"]})))
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "manifest.json could not be read" in result["reason"]
+    assert _state(job) == "finished"
+
+
+def test_a_lock_held_past_the_limit_is_an_error(dj_conn, prefix, setting):
+    """The final review's minor 1: the lock is waited for only within the
+    job's time; a holder that never lets go stops one job, not the daemon."""
+    import dataclasses
+    import fcntl
+
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    config = dataclasses.replace(config, timeout_s=2.0)
+    key = _placed("bhvrn23", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    folder = _identifier_folder(config, key)
+    folder.parent.mkdir(parents=True)
+    with open(folder.parent / f".{folder.name}.lock", "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        job = _job(key, origin="auto")
+        began = time.monotonic()
+        run_job(job, config, code, prefix=prefix)
+        waited = time.monotonic() - began
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "lock" in result["reason"] and waited < 10
+
+
+def _dead(pid: int) -> bool:
+    import subprocess
+
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return state == "" or state.startswith("Z")
+
+
+def test_wlxe_is_killed_when_its_pid_file_cannot_be_written(dj_conn, prefix, setting, monkeypatch):
+    """The final review's minor 3: no wlxe runs unrecorded."""
+    import subprocess
+
+    from wl_xpreproc.behaviour import run
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn24", prefix, config)
+    _stand_in(xtasks, "hang", key)
+    started: list[int] = []
+    real_popen = subprocess.Popen
+
+    def popen(*args, **kwargs):
+        process = real_popen(*args, **kwargs)
+        started.append(process.pid)
+        return process
+
+    real_write = Path.write_text
+
+    def write_text(self, *args, **kwargs):
+        if self.suffix == ".pid":
+            raise OSError("No space left on device")
+        return real_write(self, *args, **kwargs)
+
+    monkeypatch.setattr(run.subprocess, "Popen", popen)
+    monkeypatch.setattr(Path, "write_text", write_text)
+    job = _job(key, origin="auto")
+    try:
+        run.run_job(job, config, code, prefix=prefix)
+    finally:
+        monkeypatch.setattr(Path, "write_text", real_write)
+        monkeypatch.setattr(run.subprocess, "Popen", real_popen)
+    [pid] = started
+    for _ in range(100):
+        if _dead(pid):
+            break
+        time.sleep(0.05)
+    alive = not _dead(pid)
+    if alive:
+        os.killpg(pid, 9)
+    assert not alive
+    [result] = _results(job)
+    assert result["outcome"] == "error"
+
+
+def test_a_dangling_subject_link_is_one_error(dj_conn, prefix, setting, monkeypatch):
+    """The final review's minor 5: links are refused before the lock is taken."""
+    import shutil
+
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn25", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    subject = Path(config.root) / "reports" / key["subject"]
+
+    def dangle():
+        shutil.rmtree(subject)
+        subject.symlink_to(subject.parent / "nowhere")
+
+    _after_wlxe(monkeypatch, dangle)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "is a link" in result["reason"]
+
+
+def test_a_linked_manifest_is_one_error(dj_conn, prefix, setting, monkeypatch):
+    """The final review's minor 5: the manifest that decides the outcomes is
+    never read through a link."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn26", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    manifest = _identifier_folder(config, key) / "manifest.json"
+
+    def link():
+        moved = manifest.parent.parent / "elsewhere.json"
+        manifest.rename(moved)
+        manifest.symlink_to(moved)
+
+    _after_wlxe(monkeypatch, link)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "is a link" in result["reason"]
