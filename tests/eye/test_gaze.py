@@ -123,3 +123,66 @@ def test_tracking_loss_counts_every_frame_the_tracker_lost_per_eye(tmp_path):
 
     assert tracking_loss_fraction(path, "Left") == pytest.approx(2 / 5)
     assert tracking_loss_fraction(path, "Right") == pytest.approx(4 / 5)
+
+
+def _loss(n, blink=(), feature_lost=(), unreadable=()):
+    from wl_xpreproc.eye.ohdpi import TrackerLoss
+
+    def mask(rows):
+        out = np.zeros(n, dtype=bool)
+        out[list(rows)] = True
+        return out
+
+    return TrackerLoss(blink=mask(blink), feature_lost=mask(feature_lost), unreadable=mask(unreadable))
+
+
+def test_measured_rows_leaves_out_loss_and_pads_blinks_only():
+    """Design spec `2026-12-08-calibration-valid-frames-design.md` section 1:
+    the loss rule's rows, and a blink's pads; a lost reflection is not padded."""
+    from wl_xpreproc.eye.gaze import measured_rows
+
+    measured = measured_rows(_loss(20, blink=(8, 9), feature_lost=(15,), unreadable=(18,)), 2, 3)
+
+    assert set(np.flatnonzero(~measured)) == {6, 7, 8, 9, 10, 11, 12, 15, 18}
+
+
+def test_a_blink_outside_the_hold_pads_into_it():
+    """A blink just before FIXATION_ACQUIRED still disturbs the hold's first
+    rows: pads are taken over the whole file, not the hold's slice."""
+    from wl_xpreproc.eye.gaze import hold_point, measured_rows
+
+    trace = np.ones((20, 2))
+    trace[5:8] = 1000.0
+    measured = measured_rows(_loss(20, blink=(3, 4)), 0, 3)
+
+    np.testing.assert_array_equal(hold_point(trace, measured, 5, 14), [1.0, 1.0])
+
+
+def test_a_nan_row_is_not_averaged():
+    from wl_xpreproc.eye.gaze import hold_point, measured_rows
+
+    trace = np.arange(40, dtype=float).reshape(20, 2)
+    trace[7] = np.nan
+    point = hold_point(trace, measured_rows(_loss(20, unreadable=(7,)), 2, 3), 5, 14)
+
+    assert np.isfinite(point).all()
+    np.testing.assert_allclose(point, np.delete(trace[5:15], 2, axis=0).mean(axis=0))
+
+
+def test_exactly_half_measured_is_kept():
+    from wl_xpreproc.eye.gaze import MIN_MEASURED_FRACTION, hold_point, measured_rows
+
+    trace = np.ones((10, 2))
+
+    assert MIN_MEASURED_FRACTION == 0.5
+    assert hold_point(trace, measured_rows(_loss(10, feature_lost=range(5)), 0, 0), 0, 9) is not None
+    assert hold_point(trace, measured_rows(_loss(10, feature_lost=range(6)), 0, 0), 0, 9) is None
+
+
+def test_a_hold_with_no_loss_is_its_plain_mean():
+    from wl_xpreproc.eye.gaze import hold_point, measured_rows
+
+    trace = np.random.default_rng(1208).normal(size=(50, 2))
+
+    np.testing.assert_array_equal(hold_point(trace, measured_rows(_loss(50), 25, 40), 10, 39),
+                                  trace[10:40].mean(axis=0))

@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from wl_xpreproc.eye.calibration import CalibrationMap, apply_map
-from wl_xpreproc.eye.ohdpi import read_columns, read_tracker_loss
+from wl_xpreproc.eye.ohdpi import TrackerLoss, read_columns, read_tracker_loss
 
 # Where the tracker lost the eye is `ohdpi.TrackerLoss`'s rule (design spec
 # `2026-10-11-eye-loss-design.md`): a pupil not found, `DataQuality` below
@@ -72,3 +72,32 @@ def tracking_loss_fraction(path: Path, eye: str) -> float:
     `ohdpi.TrackerLoss`'s rule."""
     loss = read_tracker_loss(path, eye)
     return float(np.mean(loss.lost | loss.unreadable))
+
+
+# A calibration hold keeps its point only where at least this share of its
+# rows were measured (design spec `2026-12-08-calibration-valid-frames-
+# design.md` section 2, the requester's choice of 2026-12-08).
+MIN_MEASURED_FRACTION = 0.5
+
+
+def measured_rows(loss: TrackerLoss, pad_before: int, pad_after: int) -> np.ndarray:
+    """Per row, whether the tracker measured the eye there: not lost, not
+    unreadable, and not within `pad_before` rows ahead of a blink or
+    `pad_after` rows behind one (the validity mask's blink pads, taken over
+    the whole file so a blink just outside a hold still pads into it).
+    Calibration runs before there is gaze, so the mask's gaze-based tests
+    cannot apply here."""
+    from wl_xpreproc.eye.detect.validity import _blink_pads
+
+    unmeasured = loss.lost | loss.unreadable | _blink_pads(loss.blink, pad_before, pad_after)
+    return ~unmeasured
+
+
+def hold_point(trace: np.ndarray, measured: np.ndarray, lo: int, hi: int) -> np.ndarray | None:
+    """The mean of `trace[lo:hi + 1]` over its measured rows, or None when
+    fewer than `MIN_MEASURED_FRACTION` of those rows were measured."""
+    rows = trace[lo : hi + 1]
+    keep = measured[lo : hi + 1]
+    if rows.shape[0] == 0 or keep.sum() < MIN_MEASURED_FRACTION * rows.shape[0]:
+        return None
+    return rows[keep].mean(axis=0)
