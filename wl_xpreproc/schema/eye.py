@@ -59,7 +59,7 @@ from wl_xpreproc.eye.calibration import (
 from wl_xpreproc.eye.gaze import hold_point, measured_rows, purkinje_vector
 from wl_xpreproc.eye.ohdpi import read_ohdpi, read_tracker_loss
 from wl_xpreproc.eye.span import Span, clip_to_span, eye_span, inside_span, rows_inside
-from wl_xpreproc.contracts.paths import XCON_DIRNAME
+from wl_xpreproc.contracts.paths import XCON_DIRNAME, XCON_MAP_FILENAME
 from wl_xpreproc.schema import DEFAULT_PREFIX, core, pipeline
 
 schema = dj.Schema()
@@ -1041,29 +1041,21 @@ def _find_xcon_log(session_dir: Path) -> Path | None:
     indistinguishable from "log in the wrong place". A log the transfer put
     elsewhere is now a visibly absent one.
 
-    Two globs now, both format-named, because two readers exist:
-    `*.bhv2` for `eye/bhv2.py` (MonkeyLogic), and `*.yaml` for
-    `eye/xcon.py` (wl-xcon, added when ADR-0005 made
-    MonkeyLogic permanently undeployed and `.bhv2` therefore permanently
-    absent -- HANDOVER-wl-expcontroller.md Ask 1). This is the second glob
-    this function's own prior docstring reserved a place for: "the glob is
-    format-named because a reader for that controller's own format does not
-    exist yet. When it does, this is where the second glob goes, and nothing
-    above it changes" -- true on both counts. The DIRECTORY stays role-named
-    (`XCON_DIRNAME`), so neither glob nor either reader needed a
-    path change; `read_online_map` itself picks the reader by extension, so
-    this function still returns a bare `Path | None` and nothing above it
-    (`EyeCalibration.make()`, `resolve_calibration`, the schema, the report)
-    changed to add the second format.
+    Two readers exist, and each file is found its own way:
+    - **wl-xcon's map is one file by its name**, `contracts.paths.
+      XCON_MAP_FILENAME` (`gaze_calibration.yaml`), read by `eye/xcon.py`.
+      wl-xcon fixed the name on 2026-12-08 (design spec
+      `2026-12-08-calibration-valid-frames-design.md` section 4). Until
+      then this took the first of `*.bhv2` and `*.yaml` sorted together, so
+      any stray `.yaml` there would silently have been read as the map. Any
+      other `.yaml` is now ignored. Where the pinned file is present, it is
+      the one read: MonkeyLogic is undeployed (ADR-0005).
+    - **MonkeyLogic's `.bhv2` keeps its glob**, the first by name
+      (`test_the_first_log_by_name_is_taken_when_a_session_has_several`),
+      read by `eye/bhv2.py`.
 
-    Both globs are sorted together, not tried one after the other, matching
-    this function's own prior behaviour for several `.bhv2` files (still
-    proven by `test_the_first_log_by_name_is_taken_when_a_session_has_several`):
-    the choice among matches is by name, not by format. In practice a given
-    session has files from exactly one controller, so this ordering is never
-    exercised by two DIFFERENT formats at once -- but it is the same rule
-    applied uniformly rather than a second, format-aware rule invented for a
-    case that is not expected to occur.
+    `read_online_map` picks the reader by extension, so this function still
+    returns a bare `Path | None`.
 
     A session with no such directory -- every session this project's synthetic
     generator produces, since `synth/peripherals.py::write_task_file` "stands
@@ -1075,7 +1067,10 @@ def _find_xcon_log(session_dir: Path) -> Path | None:
     directory = session_dir / XCON_DIRNAME
     if not directory.is_dir():
         return None
-    matches = sorted((*directory.glob("*.bhv2"), *directory.glob("*.yaml")))
+    pinned = directory / XCON_MAP_FILENAME
+    if pinned.is_file():
+        return pinned
+    matches = sorted(directory.glob("*.bhv2"))
     return matches[0] if matches else None
 
 

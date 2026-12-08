@@ -1961,7 +1961,7 @@ def test_the_xcon_log_is_found_when_it_is_the_new_format(tmp_path):
     from wl_xpreproc.contracts.paths import XCON_DIRNAME
     from wl_xpreproc.schema import eye
 
-    log = tmp_path / XCON_DIRNAME / "session.yaml"
+    log = tmp_path / XCON_DIRNAME / "gaze_calibration.yaml"
     _write_xcon_yaml(log)
 
     assert eye._find_xcon_log(tmp_path) == log
@@ -1980,23 +1980,32 @@ def test_a_yaml_log_outside_the_xcon_directory_is_not_found(tmp_path):
     assert eye._find_xcon_log(tmp_path) is None
 
 
-def test_matches_across_both_formats_are_sorted_together(tmp_path):
-    """`_find_xcon_log`'s own docstring states the two globs are
-    sorted TOGETHER, not tried one format after the other: the choice among
-    matches is by name, never by format. Proven here with one file of each
-    format, named so the alphabetically-first one is the `.yaml`, the
-    opposite of the two globs' own textual order (`*.bhv2` before `*.yaml`)
-    -- a test that would still pass if the implementation silently preferred
-    `.bhv2` regardless of name would prove nothing.
-    """
+def test_a_stray_yaml_is_never_read_as_the_map(tmp_path):
+    """wl-xcon writes its online map as exactly `xcon/gaze_calibration.yaml`
+    (2026-12-08); any other `.yaml` there is not the map, so it is never read
+    as one, alone or beside it (design spec
+    `2026-12-08-calibration-valid-frames-design.md` section 4)."""
+    from wl_xpreproc.contracts.paths import XCON_DIRNAME, XCON_MAP_FILENAME
+    from wl_xpreproc.schema import eye
+
+    assert XCON_MAP_FILENAME == "gaze_calibration.yaml"
+    _write_xcon_yaml(tmp_path / XCON_DIRNAME / "a_session.yaml")
+    assert eye._find_xcon_log(tmp_path) is None
+
+    _write_xcon_yaml(tmp_path / XCON_DIRNAME / XCON_MAP_FILENAME)
+    assert eye._find_xcon_log(tmp_path) == tmp_path / XCON_DIRNAME / XCON_MAP_FILENAME
+
+
+def test_the_pinned_map_wins_over_a_bhv2(tmp_path):
+    """MonkeyLogic is undeployed (ADR-0005): where wl-xcon's own map is
+    present it is the one read, whatever a `.bhv2` beside it is named."""
     from wl_xpreproc.contracts.paths import XCON_DIRNAME
     from wl_xpreproc.schema import eye
 
-    _write_walkable_bhv2(tmp_path / XCON_DIRNAME / "z_session.bhv2")
-    _write_xcon_yaml(tmp_path / XCON_DIRNAME / "a_session.yaml")
+    _write_walkable_bhv2(tmp_path / XCON_DIRNAME / "a_session.bhv2")
+    _write_xcon_yaml(tmp_path / XCON_DIRNAME / "gaze_calibration.yaml")
 
-    found = eye._find_xcon_log(tmp_path)
-    assert found is not None and found.name == "a_session.yaml"
+    assert eye._find_xcon_log(tmp_path).name == "gaze_calibration.yaml"
 
 
 # --- The online candidate applied per eye (review round 1) ------------------
@@ -2038,7 +2047,7 @@ def _write_per_eye_xcon_log(session_dir, *, left: bool, right: bool) -> None:
 
     directory = session_dir / XCON_DIRNAME
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / "calibration.yaml").write_text(text)
+    (directory / "gaze_calibration.yaml").write_text(text)
 
 
 @pytest.fixture(scope="module")
