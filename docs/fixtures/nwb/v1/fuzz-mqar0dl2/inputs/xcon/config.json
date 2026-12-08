@@ -1,0 +1,89 @@
+{
+  "already_delivered_today": 0.0,
+  "bounds": {
+    "ceilings": {
+      "out_of_cage": {
+        "maximum": 100000.0,
+        "unit": "s",
+        "value": 300.0
+      },
+      "reward_correct": {
+        "maximum": 0.4,
+        "unit": "mL",
+        "value": 0.15
+      }
+    },
+    "minima": {
+      "daily_fluid": {
+        "unit": "mL",
+        "value": 250.0
+      }
+    }
+  },
+  "calibration": {
+    "cones": {
+      "dkl": "lum is luminance contrast under V_F,10; l_m and s_lm are pooled cone contrast along their isolating directions, +l_m raising L, +s_lm raising S",
+      "luminance": "the standard's CIE 1931 Y, which the CIE's matrix equates with V_F,10",
+      "observer": {
+        "data": "10.25039/CIE.DS.nxsqeri8",
+        "field_deg": 10.0,
+        "interpolation": "linear between the table's 5 nm points; zero outside 390-830 nm",
+        "lens_density_400nm": 1.7649,
+        "luminosity": "V_F,10",
+        "luminosity_weights": [
+          0.69283932,
+          0.34967567
+        ],
+        "macular_density_460nm": 0.095,
+        "name": "CIE 2006 10\u00b0",
+        "peak_optical_density": [
+          0.38,
+          0.38,
+          0.3
+        ]
+      },
+      "via": "the inverse of the CIE's LMS-to-XYZ_F,10 matrix applied to the sRGB standard's CIE 1931 XYZ, a use outside the CIE's definition"
+    },
+    "id": "srgb-standard",
+    "measured_on": "",
+    "standard": true
+  },
+  "deployment": "rig_fixed",
+  "service": false,
+  "session_id": "2027-01-14_01",
+  "session_kind": "training",
+  "setup": {
+    "disparity_convention": "azimuth-longitude",
+    "half_field_deg": [
+      31.532402021045876,
+      19.098635965610647
+    ],
+    "half_ipd_cm": null,
+    "half_ipd_nominal": null,
+    "housings": [
+      {
+        "bottom_cm": 0.0,
+        "left_cm": 0.0,
+        "margin_cm": 0.5,
+        "right_cm": 4.0,
+        "top_cm": 3.0
+      },
+      {
+        "bottom_cm": 0.0,
+        "left_cm": 65.948,
+        "margin_cm": 0.5,
+        "right_cm": 69.948,
+        "top_cm": 3.0
+      }
+    ],
+    "mask_deg": null,
+    "view": "direct",
+    "viewing_distance_cm": 57.0
+  },
+  "subject": "A",
+  "versions": {
+    "bounds": "",
+    "rig": "",
+    "subject_settings": ""
+  }
+}

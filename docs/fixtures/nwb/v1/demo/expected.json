@@ -1,0 +1,43 @@
+{
+ "digests": {
+  "blocks": "b61c8769f70226c82d5f2da6429a63f128c45d7bd9e2be419ed6d8dad2a56155",
+  "conditions": "652cc77913c2660a97573f44ef9e5e8e83b7b99d3f9da8e0e83950a17b6fd984",
+  "runs": "a0982085a3d8a3a8f658785200927b3ccd04ccd8e1c85dba2ed9b2db0a838169",
+  "task_events": "81f503b00327a6718028ad836c5dda4c06b605839f2379f7db27987e6ef8d34f",
+  "trials": "073740644697969f0b634b137a690a3766940c3436dbea91dfc1e8e855eca602"
+ },
+ "identity": {
+  "activation_id": 0,
+  "demo": {
+   "gaze": "mouse",
+   "noise_deg": 0.02,
+   "stand_in_housings": true
+  },
+  "identifier": "frzdemo1.2024-02-02_01.montage-1.activation-0",
+  "layout": 1,
+  "montage_id": "1",
+  "rig": "rig-a",
+  "role": "canonical",
+  "session_datetime": "2024-02-02T09:00:00+00:00",
+  "session_id": "2024-02-02_01",
+  "session_start_time": "2024-02-02T09:00:00+00:00",
+  "subject": "frzdemo1",
+  "subject_details": {
+   "date_of_birth": "2016-03-02T00:00:00+00:00",
+   "description": "Species, sex and date of birth as wl.works' job requests last stated them (design spec section 9); one no request stated is unknown here: sex U, no species, no date of birth.",
+   "sex": "F",
+   "species": "Macaca mulatta",
+   "subject_id": "frzdemo1"
+  },
+  "supersedes_activation_id": null
+ },
+ "layout": 1,
+ "rows": {
+  "blocks": 2,
+  "conditions": 4,
+  "runs": 2,
+  "task_events": 24,
+  "trials": 4
+ },
+ "series": {}
+}

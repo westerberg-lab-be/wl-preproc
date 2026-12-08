@@ -1,0 +1,16 @@
+{
+ "about": "a second canonical over the same session and montage, superseding the first",
+ "activation_id": 1,
+ "case": "reference-replaced",
+ "frozen_on": "2026-12-08",
+ "layout": 1,
+ "montage_id": "1",
+ "session_datetime": "2026-12-07T09:00:00+00:00",
+ "spec": {
+  "kind": "replacement",
+  "of": "reference"
+ },
+ "subject": "testmonk",
+ "supersedes_activation_id": 0,
+ "wl_xpreproc_commit": "737fa680468f989a04f66aedccaffdeac7d00931"
+}

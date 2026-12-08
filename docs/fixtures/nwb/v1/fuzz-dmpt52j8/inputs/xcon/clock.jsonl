@@ -1,0 +1,4 @@
+{"kind": "open", "process": 0, "at": 1700000000.0, "host": 1796486750.339088, "spread": 0.0, "sync": {"source": "none", "synchronized": null, "offset": null, "error": null, "read_at": 1700000000.0}, "opened": 1700000000.0}
+{"kind": "pair", "process": 0, "at": 1700000061.2375, "host": 1796486750.775978, "spread": 0.0, "sync": {"source": "none", "synchronized": null, "offset": null, "error": null, "read_at": 1700000061.2375}}
+{"kind": "pair", "process": 0, "at": 1700000122.2916667, "host": 1796486751.1058009, "spread": 0.0, "sync": {"source": "none", "synchronized": null, "offset": null, "error": null, "read_at": 1700000122.2916667}}
+{"kind": "close", "process": 0, "at": 1700000153.6416667, "host": 1796486751.315993, "spread": 0.0, "sync": {"source": "none", "synchronized": null, "offset": null, "error": null, "read_at": 1700000153.6416667}}

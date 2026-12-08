@@ -1,0 +1,18 @@
+{
+ "about": "a synthetic session whose SpikeGLX restarts at 4 s inside run 1 with bank 1: two montages, canonical over each (tests/schema/test_nwb_probes.py's bank change)",
+ "activation_id": 0,
+ "case": "two-montages-m2",
+ "frozen_on": "2026-12-08",
+ "layout": 1,
+ "montage_id": "2",
+ "session_datetime": "2024-02-03T09:00:00+00:00",
+ "spec": {
+  "kind": "montages",
+  "montage_id": 2,
+  "session_id": "2024-02-03_01",
+  "subject": "frzmont1"
+ },
+ "subject": "frzmont1",
+ "supersedes_activation_id": null,
+ "wl_xpreproc_commit": "737fa680468f989a04f66aedccaffdeac7d00931"
+}
