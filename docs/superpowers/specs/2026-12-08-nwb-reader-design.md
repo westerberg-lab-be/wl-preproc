@@ -84,11 +84,12 @@ description and `correct.py` are untouched.
     a replacement is paired with the file it supersedes on these, not on `session_id`;
   - `activation_id` int;
   - `supersedes_activation_id` int (-1 for none);
-  - `demo` JSON str (the description's `demo` object, `''` for none);
-  - `built_at` str (ISO, UTC) and `pipeline_commit` str (the description's `pipeline.commit`).
+  - `demo` JSON str (the description's `demo` object, `''` for none).
 
-  The values come from `gather.Gathered` and the build, the same values `describe()` puts in `identity`, `demo`,
-  `built_at` and `pipeline`. *(My call: every field of the description's identity goes in now, since adding one
+  The values come from `gather.Gathered`, the same values `describe()` puts in `identity` and `demo`. **Amendment 1
+  (2026-12-08, building Task 1):** not `built_at` or the pipeline's commit. A rebuilt file's datasets must match the
+  published file's checksums to take over the lab's annotated copy (`publish.py`; `test_nwb_build.py`'s rebuild
+  tests), and both differ on every build. The description carries them. *(My call: every field of the description's identity that a rebuild reproduces goes in now, since adding one
   later costs a layout; wl-xeval's report manifest carries `rig`.)* The full
   description cannot go in the file: its checksums and validation findings are computed from the written file.
 - **Events: their codes, their trial and their order.** `/intervals/task_events` gains three int columns:

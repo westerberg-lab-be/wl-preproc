@@ -49,6 +49,5 @@ def test_a_built_file_carries_its_identity(built):
     if stored.tzinfo is None:
         stored = stored.replace(tzinfo=datetime.timezone.utc)
     assert datetime.datetime.fromisoformat(text["session_datetime"]) == stored
-    assert (datetime.datetime.fromisoformat(text["built_at"])
-            == datetime.datetime.fromisoformat(result.description["identity"]["built_at"]))
+    assert "built_at" not in text and "pipeline_commit" not in text
     assert text["supersedes_activation_id"] == -1

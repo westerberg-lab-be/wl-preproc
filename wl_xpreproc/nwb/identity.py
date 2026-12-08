@@ -30,9 +30,11 @@ _FIELDS = (
                       "montage_id)."),
     ("supersedes_activation_id", "The activation this file replaces in the same montage (-1 for none)."),
     ("demo", "The demo marking as JSON ('' for a session that is not a demo)."),
-    ("built_at", "When the file was built, ISO 8601 in UTC."),
-    ("pipeline_commit", "The wl-xpreproc commit that built it ('' if not a git checkout)."),
 )
+# Not `built_at` or the pipeline's commit, though the description has both: a
+# rebuilt file's datasets must match the published file's checksums to take
+# over the lab's annotated copy (`publish.py`), and those two differ on every
+# build (the reader design's amendment 1).
 
 
 def _utc(value: datetime.datetime) -> str:
@@ -42,10 +44,9 @@ def _utc(value: datetime.datetime) -> str:
     return value.astimezone(_UTC).isoformat()
 
 
-def identity_row(data, built_at: datetime.datetime, commit: str | None) -> dict:
-    """The record's one row, from `gather.Gathered` and the build, the same
-    values `describe()` writes in `identity`, `demo`, `built_at` and
-    `pipeline`."""
+def identity_row(data) -> dict:
+    """The record's one row, from `gather.Gathered`: the same values
+    `describe()` writes in `identity` and `demo`."""
     session = data.session
     replaced = session.get("supersedes_activation_id")
     demo = session.get("demo")
@@ -61,8 +62,6 @@ def identity_row(data, built_at: datetime.datetime, commit: str | None) -> dict:
         "activation_id": int(session["activation_id"]),
         "supersedes_activation_id": -1 if replaced is None else int(replaced),
         "demo": "" if demo is None else json.dumps(demo, sort_keys=True, separators=(",", ":")),
-        "built_at": _utc(built_at),
-        "pipeline_commit": commit or "",
     }
 
 

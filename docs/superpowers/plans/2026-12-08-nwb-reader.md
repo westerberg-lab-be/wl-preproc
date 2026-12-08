@@ -65,7 +65,7 @@ are the spec's.
 - Produces:
   - `layout.LAYOUT: int = 1`. Imports nothing.
   - `layout.IDENTITY_PATH = "/processing/wl_xpreproc/file_identity"`.
-  - `identity.identity_row(data: Gathered, built_at: datetime.datetime, commit: str | None) -> dict`, with keys in
+  - `identity.identity_row(data: Gathered) -> dict` (amendment 1: no `built_at` or commit), with keys in
     this order: `layout, identifier, subject, session_id, session_datetime, rig, montage_id, role, activation_id,
     supersedes_activation_id, demo, built_at, pipeline_commit`. `session_datetime` and `built_at` are ISO strings,
     UTC. `supersedes_activation_id` is -1 for none. `demo` is the description's `demo` as compact JSON
