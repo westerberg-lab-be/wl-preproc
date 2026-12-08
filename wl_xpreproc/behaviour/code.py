@@ -33,7 +33,12 @@ _BUILT = ".wl-xpreproc-built"
 class CodeUnavailable(Exception):
     """A repository could not be fetched, the installed wl-xpreproc is not a
     clean commit, or the environment could not be built: the message names
-    which, with git's or uv's own words."""
+    which, with git's or uv's own words. `commits` holds those fetched
+    before it, keyed as `Code.commits` is, for the error result (minor 9)."""
+
+    def __init__(self, message: str, commits: dict[str, str] | None = None) -> None:
+        super().__init__(message)
+        self.commits = dict(commits or {})
 
 
 def _default_source() -> Path:
@@ -118,9 +123,23 @@ def xpreproc_commit(source: Path) -> str:
 
 def resolve(config: BehaviourConfig) -> Code:
     """Fetch the three repositories and build, or reuse, the environment for
-    (wl-xeval, wl-xpreproc). Raises `CodeUnavailable`."""
-    checkouts = {name: fetch(config, name) for name in _REPOSITORIES}
-    xpreproc = xpreproc_commit(Path(config.xpreproc_source))
+    (wl-xeval, wl-xpreproc). Raises `CodeUnavailable`, carrying the commits
+    fetched before the failure."""
+    checkouts: dict[str, tuple[Path, str]] = {}
+    commits: dict[str, str] = {}
+    try:
+        for name in _REPOSITORIES:
+            checkouts[name] = fetch(config, name)
+            commits[name.replace("-", "_")] = checkouts[name][1]
+        xpreproc = xpreproc_commit(Path(config.xpreproc_source))
+        commits["wl_xpreproc"] = xpreproc
+        return _code(config, checkouts, xpreproc)
+    except CodeUnavailable as exc:
+        raise CodeUnavailable(str(exc), commits=commits) from exc
+
+
+def _code(config: BehaviourConfig, checkouts: dict[str, tuple[Path, str]], xpreproc: str) -> Code:
+    """The environment for the fetched checkouts, built or reused."""
     xeval_clone, xeval = checkouts["wl-xeval"]
     env = Path(config.root) / "envs" / f"{xeval[:12]}-{xpreproc[:12]}"
     wlxe = env / "bin" / "wlxe"

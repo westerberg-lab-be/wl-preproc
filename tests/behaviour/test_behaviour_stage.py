@@ -338,3 +338,23 @@ def test_a_pid_file_naming_another_program_kills_nothing(dj_conn, prefix, stage_
     finally:
         process.kill()
         process.wait()
+
+
+def test_code_unavailable_records_its_commits(dj_conn, prefix, stage_setting, monkeypatch):
+    """Minor 9: the commits fetched before the failure are the result's."""
+    from wl_xpreproc.behaviour import stage
+    from wl_xpreproc.behaviour.code import CodeUnavailable
+    from wl_xpreproc.schema import behaviour
+
+    config, _ran = stage_setting
+
+    def unavailable(config):
+        raise CodeUnavailable("fetching wl-xcon: could not resolve host", commits={"wl_xeval": "e" * 40})
+
+    monkeypatch.setattr(stage, "resolve", unavailable)
+    _placed("bhvstgm", prefix, config)
+    stage.queue_auto(prefix=prefix)
+    stage.run_stage(config, prefix=prefix)
+    [job] = _jobs(["bhvstgm"])
+    [result] = (behaviour.BehaviourResult & {"job_id": job["job_id"]}).to_dicts()
+    assert result["commit_wl_xeval"] == "e" * 40 and result["commit_wl_xcon"] is None

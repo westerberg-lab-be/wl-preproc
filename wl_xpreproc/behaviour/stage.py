@@ -166,7 +166,7 @@ def _run_waiting(config: BehaviourConfig, prefix: str) -> tuple[int, list[str]]:
                 code = resolve(config)
             except CodeUnavailable as exc:
                 # An error result, the job finished with it.
-                written += record_error(job, str(exc), {}, prefix)
+                written += record_error(job, str(exc), exc.commits, prefix)
                 continue
             count = run_job(job, config, code, prefix)
             if count is None:
