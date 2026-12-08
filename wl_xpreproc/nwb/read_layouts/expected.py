@@ -95,3 +95,64 @@ def compare(a: dict, b: dict, tables: set[str]) -> list[str]:
         elif a["digests"][name] != b["digests"][name]:
             out.append(f"{name}: digest differs")
     return out
+
+
+#: How far a float may move between a frozen file and its rebuild: a
+#: rig-clock time is a fit against epoch seconds, and another BLAS moves it
+#: by a fraction of a microsecond (the 3.13 suite, 2026-12-08). A change of
+#: meaning (a unit, a clock, a frame) moves it by far more.
+FLOAT_TOLERANCE = 1e-6
+
+
+def _row_count(table: dict | None) -> int | None:
+    if table is None:
+        return None
+    return len(next(iter(table.values()))) if table else 0
+
+
+def differences(frozen, rebuilt, names: set[str]) -> list[str]:
+    """One line per table in `names` (or a family: `detections`) whose
+    rebuild differs from its frozen file: its row count, its columns and
+    their order, or a value; floats to `FLOAT_TOLERANCE` (NaN equal to NaN),
+    everything else exactly. Spec section 6: floats to a tolerance."""
+    a, b = tables(frozen), tables(rebuilt)
+    out = []
+    for name in sorted(set(a) | set(b)):
+        if name not in names and _family(name) not in names:
+            continue
+        was, now = a.get(name), b.get(name)
+        if was is None or now is None:
+            out.append(f"{name}: absent, now {_row_count(now)} rows" if was is None
+                       else f"{name}: {_row_count(was)} rows, now absent")
+            continue
+        if list(was) != list(now):
+            out.append(f"{name}: columns were {', '.join(was)}, now {', '.join(now)}")
+            continue
+        if _row_count(was) != _row_count(now):
+            out.append(f"{name}: {_row_count(was)} rows, now {_row_count(now)}")
+            continue
+        for column, old in was.items():
+            new = now[column]
+            if old.dtype.kind == "f" and new.dtype.kind == "f":
+                close = np.isclose(old, new, rtol=0, atol=FLOAT_TOLERANCE, equal_nan=True)
+                if not close.all():
+                    row = int(np.flatnonzero(~close)[0])
+                    out.append(f"{name}: {column} differs beyond {FLOAT_TOLERANCE:g} at row {row} "
+                               f"({_value_repr(old[row])}, now {_value_repr(new[row])})")
+                    break
+            else:
+                same = [_value(x) == _value(y) for x, y in zip(old, new, strict=True)]
+                if old.dtype.kind != new.dtype.kind or not all(same):
+                    row = same.index(False) if not all(same) else 0
+                    out.append(f"{name}: {column} differs at row {row} "
+                               f"({_value_repr(old[row])}, now {_value_repr(new[row])})")
+                    break
+    return out
+
+
+def _value_repr(value) -> str:
+    if isinstance(value, (float, np.floating)):
+        return repr(float(value))
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+    return repr(str(value))

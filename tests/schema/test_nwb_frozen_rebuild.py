@@ -2,7 +2,9 @@
 each frozen layout 1 file, rebuilt today from its own inputs, still means
 what it meant. The record's tables and the file's identity must read the
 same (the final review's finding 3: wl-xeval keeps demos and superseded files
-out of history by the identity); the eye's tables,
+out of history by the identity), the tables' floats to a microsecond
+(`expected.differences`: a rig-clock time moves by a fraction of one under
+another BLAS) and everything else exactly; the eye's tables,
 which a detector change may move, must still match the declaration. A
 failure is a writer change that needs a new layout."""
 
@@ -15,7 +17,7 @@ import pytest
 
 V1 = Path(__file__).resolve().parents[2] / "docs" / "fixtures" / "nwb" / "v1"
 CASES = sorted(path.name for path in V1.iterdir() if path.is_dir()) if V1.is_dir() else []
-RECORD_TABLES = {"identity", "runs", "blocks", "trials", "conditions", "task_events", "controls", "parameter_changes", "stimuli",
+RECORD_TABLES = {"runs", "blocks", "trials", "conditions", "task_events", "controls", "parameter_changes", "stimuli",
                  "stimulus_objects"}
 
 
@@ -47,12 +49,14 @@ def test_there_are_frozen_files():
 def test_the_writer_still_means_what_layout_1_meant(rebuilt, case):
     from wl_xpreproc.nwb.read import read_session
     from wl_xpreproc.nwb.read_layouts.declared import findings, load
-    from wl_xpreproc.nwb.read_layouts.expected import compare, summary
+    from wl_xpreproc.nwb.read_layouts.expected import compare, differences, summary
 
     result, _activation = rebuilt[case]
     assert result.status == "written", (result.reason, result.findings)
     expected = json.loads((V1 / case / "expected.json").read_text())
-    moved = compare(expected, summary(read_session(result.path)), RECORD_TABLES)
+    (frozen,) = (V1 / case).glob("*.nwb")
+    now = read_session(result.path)
+    moved = compare(expected, summary(now), {"identity"}) + differences(read_session(frozen), now, RECORD_TABLES)
 
     assert not moved, [f"the writer changed what layout 1 means for {line}: a new layout is needed (spec §6)"
                        for line in moved]
