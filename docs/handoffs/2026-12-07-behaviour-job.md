@@ -83,6 +83,15 @@ test that failed first; 14 is wl-xeval's, now pushed on its `build-1` (`970818c`
 13. `responder/health.py` still says no stage exists. *Fixed in the branch's last commit.*
 14. `--past-from` is on wl-xeval's local `build-1` only, not pushed; side jobs exit 2 until it reaches `main`. *Pushed by wl-xeval 2026-12-08.*
 
+**The minors branch's own review** (Opus, 2026-12-08: 0 Critical, 1 Important, 8 Minor) found that a manifest of the
+wrong shape re-ran its job every pass; that, and three of its minors re-graded Important (an unbounded wait on
+wl-xeval's lock, a wlxe left unrecorded when its pid file cannot be written, links followed before being refused),
+are fixed in `047819e`. Five minors are left: a manual `wlxe` landing between ours and the lock; `kill_left`'s
+substring match and its reliance on `ps`; the stand-in's exit-1 wording; the reason given for a manifest with no run
+stamps; and two first requests at once deadlocking under `FOR UPDATE`, unreachable while the responder serialises
+them. Its suite at `047819e`, both interpreters side by side with every reference set: 4126 passed on each, with
+`test_land_without`'s two timing flakes (13 of 13 alone on each).
+
 **Environments are never pruned** (spec section 12 left it to the builder): one per wl-xeval commit under
 `<root>/envs/`, removable by hand at any time, since a missing one is built again.
 
