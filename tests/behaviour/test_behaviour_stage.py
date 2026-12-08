@@ -68,7 +68,7 @@ def test_auto_jobs_are_queued_once_per_canonical_oldest_first(dj_conn, prefix, s
     assert sorted(job["subject"] for job in jobs) == ["bhvstg1", "bhvstg2", "bhvstg3", "bhvstgm"]
     assert {(job["origin"], job["tree"], job["task"], job["run_numbers"], job["state"]) for job in jobs} == {
         ("auto", "live", None, None, "waiting")}
-    assert queue_auto(prefix=prefix) == 0
+    assert queue_auto(prefix=prefix)[0] == 0
     written, errors = run_stage(config, prefix=prefix)
     assert errors == []
     assert [s for s in ran if s in subjects] == ["bhvstg1", "bhvstg2", "bhvstg3", "bhvstgm"]
@@ -196,7 +196,7 @@ def test_rerun_queues_a_new_job(dj_conn, prefix, stage_setting):
     jobs = _jobs(["bhvstgr"])
     assert len(jobs) == 2 and jobs[-1]["job_id"] == job_id and jobs[-1]["state"] == "waiting"
     assert (behaviour.BehaviourJob.Key & {"job_id": job_id}).fetch1("idempotency_key") == auto_key(key) + "-r1"
-    assert queue_auto(prefix=prefix) == 0
+    assert queue_auto(prefix=prefix)[0] == 0
 
 
 def test_run_once_runs_the_stage(dj_conn, prefix, stage_setting):
@@ -328,13 +328,13 @@ def test_a_pid_file_naming_another_program_kills_nothing(dj_conn, prefix, stage_
     from wl_xpreproc.behaviour.stage import run_stage
 
     config, ran = stage_setting
-    job, pidfile = _left_running("bhvstgo", prefix, config)
+    job, pidfile = _left_running("bhvstgp", prefix, config)
     process = subprocess.Popen(["sleep", "600"], start_new_session=True)
     try:
         pidfile.write_text(str(process.pid))
         run_stage(config, prefix=prefix)
         assert process.poll() is None and not pidfile.exists()
-        assert "bhvstgo" in ran
+        assert "bhvstgp" in ran
     finally:
         process.kill()
         process.wait()
@@ -358,3 +358,60 @@ def test_code_unavailable_records_its_commits(dj_conn, prefix, stage_setting, mo
     [job] = _jobs(["bhvstgm"])
     [result] = (behaviour.BehaviourResult & {"job_id": job["job_id"]}).to_dicts()
     assert result["commit_wl_xeval"] == "e" * 40 and result["commit_wl_xcon"] is None
+
+
+def test_one_file_failing_to_queue_stops_no_other(dj_conn, prefix, stage_setting, monkeypatch):
+    """Minor 6: each file is queued on its own; a failure is named."""
+    from wl_xpreproc.behaviour import stage
+
+    config, _ran = stage_setting
+    _placed("bhvstq1", prefix, config)
+    _placed("bhvstq2", prefix, config, session_datetime=datetime.datetime(2027, 1, 6, 9, 0))
+    real = stage._insert_auto
+
+    def insert(activation, key):
+        if activation["subject"] == "bhvstq1":
+            raise RuntimeError("the row would not go in")
+        return real(activation, key)
+
+    monkeypatch.setattr(stage, "_insert_auto", insert)
+    queued, errors = stage.queue_auto(prefix=prefix)
+    assert queued >= 1 and [job["subject"] for job in _jobs(["bhvstq1", "bhvstq2"])] == ["bhvstq2"]
+    [error] = [line for line in errors if "bhvstq1" in line]
+    assert error.startswith("Behaviour: queueing bhvstq1 @ ") and "RuntimeError: the row would not go in" in error
+
+
+def test_a_pass_starts_no_job_past_its_budget(dj_conn, prefix, stage_setting, monkeypatch):
+    """Minor 12: once a pass has spent one time limit on behaviour it starts
+    no new job; the rest wait for the next pass."""
+    import dataclasses
+
+    from wl_xpreproc.behaviour import stage
+
+    config, ran = stage_setting
+    config = dataclasses.replace(config, timeout_s=0.5)
+    fake = stage.run_job
+
+    def slow(job, config, code, prefix):
+        time.sleep(0.6)
+        return fake(job, config, code, prefix)
+
+    monkeypatch.setattr(stage, "run_job", slow)
+    for number, subject in enumerate(("bhvstb1", "bhvstb2", "bhvstb3")):
+        _placed(subject, prefix, config, session_datetime=datetime.datetime(2027, 1, 5 + number, 9, 0))
+    stage.queue_auto(prefix=prefix)
+    stage.run_stage(config, prefix=prefix)
+    assert len([s for s in ran if s.startswith("bhvstb")]) == 1
+
+
+def test_behaviour_runs_after_archival_and_reclamation(dj_conn, prefix, stage_setting, monkeypatch):
+    """Minor 12: behaviour is the pass's last stage."""
+    from wl_xpreproc import daemon
+    from wl_xpreproc.behaviour import stage
+
+    config, _ran = stage_setting
+    order: list[str] = []
+    monkeypatch.setattr(daemon, "_auto_reclaim_stage", lambda *a, **k: (order.append("reclaim"), (None, []))[1])
+    monkeypatch.setattr(stage, "run_stage", lambda *a, **k: (order.append("behaviour"), (0, []))[1])
+    daemon.run_once(prefix=prefix, behaviour=config)
+    assert order == ["reclaim", "behaviour"]

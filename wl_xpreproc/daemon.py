@@ -1242,29 +1242,6 @@ def run_once(
         nwb_corrected = None if nwb_root is None and nwb_slow is None else 0
         errors.append(f"NwbPlacement: {busy}")
 
-    # Behaviour (design spec `2026-12-07-behaviour-job-design.md` section
-    # 5.1): after placement, so a job reads the file where it is now, and
-    # before archival. `behaviour` is a `BehaviourConfig`, or None when this
-    # host is not given the behaviour root; `auto_analyse` queues an `auto`
-    # job for each written, placed canonical first.
-    behaviour_written: int | None = None
-    behaviour_queued: int | None = None
-    if behaviour is not None:
-        from wl_xpreproc.behaviour import stage as behaviour_stage
-
-        if auto_analyse:
-            try:
-                behaviour_queued = behaviour_stage.queue_auto(prefix=prefix)
-            except Exception as exc:  # a failing stage must not stop the others
-                behaviour_queued = 0
-                errors.append(f"Behaviour: queueing auto jobs failed: {exc}")
-        try:
-            behaviour_written, behaviour_errors = behaviour_stage.run_stage(behaviour, prefix=prefix)
-            errors.extend(behaviour_errors)
-        except Exception as exc:  # a failing stage must not stop the others
-            behaviour_written = 0
-            errors.append(f"Behaviour: the stage failed: {exc}")
-
     archived: int | None
     if nas_root is None or host is None or share is None:
         archived = None
@@ -1276,6 +1253,33 @@ def run_once(
 
     auto_reclaimed, reclaim_errors = _auto_reclaim_stage(nas_root, enabled=auto_reclaim, prefix=prefix)
     errors.extend(reclaim_errors)
+
+    # Behaviour (design spec `2026-12-07-behaviour-job-design.md` section
+    # 5.1): after placement, so a job reads the file where it is now, and
+    # last in the pass, after archival and reclamation, which its backlog
+    # must never hold up (`2026-12-08-behaviour-minors-design.md`, minor 12);
+    # the stage itself starts no job past one time limit. `behaviour` is a
+    # `BehaviourConfig`, or None when this host is not given the behaviour
+    # root; `auto_analyse` queues an `auto` job for each written, placed
+    # canonical first.
+    behaviour_written: int | None = None
+    behaviour_queued: int | None = None
+    if behaviour is not None:
+        from wl_xpreproc.behaviour import stage as behaviour_stage
+
+        if auto_analyse:
+            try:
+                behaviour_queued, queue_errors = behaviour_stage.queue_auto(prefix=prefix)
+                errors.extend(queue_errors)
+            except Exception as exc:  # a failing stage must not stop the others
+                behaviour_queued = 0
+                errors.append(f"Behaviour: queueing auto jobs failed: {exc}")
+        try:
+            behaviour_written, behaviour_errors = behaviour_stage.run_stage(behaviour, prefix=prefix)
+            errors.extend(behaviour_errors)
+        except Exception as exc:  # a failing stage must not stop the others
+            behaviour_written = 0
+            errors.append(f"Behaviour: the stage failed: {exc}")
 
     return {
         "populated": populated,

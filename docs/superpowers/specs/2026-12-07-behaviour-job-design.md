@@ -151,6 +151,9 @@ key a result answers (§7).
 - A `make()` runs inside populate's transaction, here for up to 30 minutes, and cannot be given a configured root
   (`schema/nwb.py`'s docstring says why the NWB stage avoided it). The jobs are `dj.Manual` rows, filled by the stage
   and by `wlxpp behaviour rerun`.
+- *Amended 2026-12-08 (`2026-12-08-behaviour-minors-design.md`, minor 12):* the stage is the pass's last, after
+  archival and automatic reclamation, and starts no job once the pass has spent one time limit
+  (`--behaviour-timeout`) on behaviour; the rest wait for the next pass.
 
 The stage, for each waiting job whose file is placed, one at a time, oldest session first:
 1. takes **a host-wide behaviour lock** (a file lock under the behaviour root), held from the subprocess's start to the
