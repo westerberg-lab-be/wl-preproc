@@ -384,8 +384,17 @@ status:
   # Was `d0c19d1` until automatic reclamation's merge `d0cb211` on 2026-12-06.
   # Was `d0cb211` until the rename's merge `6f39f2e` on 2026-12-07.
   # Was `6f39f2e` until the behaviour job's merge `5fb6ecc` on 2026-12-08.
+  # Was `5fb6ecc` until the behaviour minors' fix `5e4ec99` on 2026-12-08.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "5fb6ecc"
+  describes: "5e4ec99"
+
+learnings:
+  - at: docs/learnings.md
+    topics: [ci, linux, testing, processes]
+    what: >-
+      What this repository paid to learn: Linux ps cutting command lines to
+      $COLUMNS (use ps -ww), and trigonometric floats differing on CI's Linux
+      runners. Each names its cost and how to prove a fix where macOS cannot.
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and

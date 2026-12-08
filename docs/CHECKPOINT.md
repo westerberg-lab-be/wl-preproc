@@ -1,13 +1,21 @@
 # Where this build actually is
 
-**Last updated 2026-12-08**, describing `main` at `5fb6ecc`: the merge of `feat/behaviour-job`, **the behaviour
+**Last updated 2026-12-08**, describing `main` at `5e4ec99`: the merge of `fix/ps-wide`, after `f1f5a62`, the merge of
+`feat/behaviour-minors`. The behaviour job's thirteen review minors are fixed
+(`docs/superpowers/specs/2026-12-08-behaviour-minors-design.md`; its review and suite are in
+`handoffs/2026-12-07-behaviour-job.md`); five minors of that branch's own review are left there. CI on `f1f5a62`
+failed: Linux's `ps` cut command lines to `$COLUMNS`, which also hid a crashed daemon's `wlxe` from `kill_left`.
+`5e4ec99` reads them whole (`docs/learnings.md`). CI read off `5e4ec99` is green on both interpreters
+(`gh run view 48038558553`). Next: P1, this repository's NWB reader for wl-xeval.
+
+**Before that, `5fb6ecc`**: the merge of `feat/behaviour-job`, **the behaviour
 job** (`handoffs/2026-12-07-behaviour-job.md`). wl.works' 18b requests (`POST /jobs` with `domain: "behaviour"`, no
 experimenter) become jobs the daemon's behaviour stage runs with wl-xeval's `wlxe`, fetched at `main` for each job;
 results are frozen, hashed and served from `GET /behaviour/results` and each file's own path. Real files fail with
 P1's error until this repository's NWB reader (wl-xeval's ask P1). `--auto-analyse` stays off until then. Both units
 need `--behaviour-root`; serv needs outbound GitHub and `uv`. The edge to wl-xeval is `consumes: wlxe-run`, the lab
 owner's decision through wl-orchestrator. CI read off `5fb6ecc` is green (`gh run view 47946395008`). wl.works and
-xcon are told. The review's thirteen minors are being fixed on `feat/behaviour-minors`, before P1.
+xcon are told.
 
 **Before that, `6f39f2e`**: the merge of `feat/rename-xpreproc`. **wl-preproc is wl-xpreproc**
 (`handoffs/2026-12-06-rename-xpreproc.md`). The repository is renamed on GitHub, the checkout is
