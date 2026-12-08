@@ -1,6 +1,8 @@
 """Guard test 4 (design spec `2026-12-08-nwb-reader-design.md` section 6):
 each frozen layout 1 file, rebuilt today from its own inputs, still means
-what it meant. The record's tables must read the same; the eye's tables,
+what it meant. The record's tables and the file's identity must read the
+same (the final review's finding 3: wl-xeval keeps demos and superseded files
+out of history by the identity); the eye's tables,
 which a detector change may move, must still match the declaration. A
 failure is a writer change that needs a new layout."""
 
@@ -13,7 +15,7 @@ import pytest
 
 V1 = Path(__file__).resolve().parents[2] / "docs" / "fixtures" / "nwb" / "v1"
 CASES = sorted(path.name for path in V1.iterdir() if path.is_dir()) if V1.is_dir() else []
-RECORD_TABLES = {"runs", "blocks", "trials", "conditions", "task_events", "controls", "parameter_changes", "stimuli",
+RECORD_TABLES = {"identity", "runs", "blocks", "trials", "conditions", "task_events", "controls", "parameter_changes", "stimuli",
                  "stimulus_objects"}
 
 

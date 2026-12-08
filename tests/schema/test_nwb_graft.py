@@ -51,3 +51,9 @@ def test_a_grafted_session_builds_with_its_record_and_its_pupils(daemon_module, 
     assert set(read.series) == {"pupil_left", "pupil_right"}
     # wl-xcon's make_reference.py stopped at the run's 6th drain: 5 trials.
     assert len(read.trials["trial_id"]) == 5
+    # Its times are wl-xcon's, off any grid: each run's own RUN_START and
+    # RUN_END lie on its measured bounds and are in the file (the final
+    # review's finding 1: bounds rounded to 0.1 ms dropped one).
+    types = list(read.task_events["event_type"])
+    assert types.count("RUN_START") == types.count("RUN_END") == len(read.runs["run_number"])
+    assert types[0] == "RUN_START" and types[-1] == "RUN_END"

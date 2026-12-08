@@ -361,11 +361,13 @@ def _events(run_rows: list[dict], session_clock) -> list[dict]:
     from the decoded stream with each one's code, trial and place in the
     stream (`event_rows.py`; design spec `2026-12-08-nwb-reader-design.md`
     section 4). Not from element-event's `Event`, which keeps no stream
-    order, merges two identical events, and stores its times."""
-    from wl_xpreproc.events.runs import event_bounds
+    order, merges two identical events, and stores its times. The stream's
+    times are measured doubles, so they are compared with the runs' own
+    doubles, as `starts_inside` does: `event_bounds` rounds to element-event's
+    stored 0.1 ms, and a bound rounded up drops the run's own RUN_START."""
     from wl_xpreproc.nwb.event_rows import stream_rows
 
-    return stream_rows(session_clock.decoded(), [event_bounds(run["start_s"], run["end_s"]) for run in run_rows])
+    return stream_rows(session_clock.decoded(), [(run["start_s"], run["end_s"]) for run in run_rows])
 
 
 def _trial_notes(session_key: dict, run_rows: list[dict]) -> list[str]:

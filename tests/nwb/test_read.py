@@ -264,6 +264,48 @@ def test_read_series_between_two_times(files):
     np.testing.assert_array_equal(part.values, whole.values[inside])
 
 
+def test_a_window_reads_only_its_own_samples(files, monkeypatch):
+    """A 12-hour session's timestamps are hundreds of MB: a window bisects on
+    them, reading a few points, and reads only its own slice (the final
+    review's finding 2)."""
+    from wl_xpreproc.nwb.read import read_series
+
+    path = files["eye"][0]
+    whole = read_series(path, "pupil_left")
+    lo, hi = whole.times[100], whole.times[150]
+    elements = []
+    original = h5py.Dataset.__getitem__
+
+    def recording(self, key):
+        out = original(self, key)
+        if "PupilTracking" in self.name:
+            elements.append(np.asarray(out).shape[0] if np.ndim(out) else 1)
+        return out
+
+    monkeypatch.setattr(h5py.Dataset, "__getitem__", recording)
+    window = read_series(path, "pupil_left", lo, hi)
+
+    np.testing.assert_array_equal(window.times, whole.times[100:150])
+    np.testing.assert_array_equal(window.values, whole.values[100:150])
+    assert sum(elements) < 2 * 50 + 2 * 64, f"read {sum(elements)} elements of {len(whole.times)}"
+
+
+def test_a_window_at_and_past_the_ends(files):
+    from wl_xpreproc.nwb.read import read_series
+
+    path = files["eye"][0]
+    whole = read_series(path, "pupil_left")
+    t = whole.times
+
+    for start, stop, want in [(None, None, slice(None)), (t[0] - 1, t[5], slice(0, 5)),
+                              (t[-3], t[-1] + 1, slice(len(t) - 3, None)), (t[-1] + 1, None, slice(0, 0)),
+                              (None, t[0], slice(0, 0)), (t[10], t[5], slice(0, 0)),
+                              (t[10] + 1e-9, t[12], slice(11, 12))]:
+        window = read_series(path, "pupil_left", start, stop)
+        np.testing.assert_array_equal(window.times, t[want])
+        assert window.values.shape[0] == window.times.shape[0]
+
+
 def test_read_series_refuses_a_series_it_does_not_cover(files):
     from wl_xpreproc.nwb.read import PartMissing, read_series
 

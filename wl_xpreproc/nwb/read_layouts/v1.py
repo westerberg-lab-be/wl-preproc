@@ -328,9 +328,24 @@ def read_series(handle: h5py.File, named: str, name: str, start_s: float | None,
     group = _series_group(handle, named, name)
     if group is None:
         raise PartMissing(f"{named}: has no series '{name}'")
-    times = group["timestamps"][()]
-    first = 0 if start_s is None else int(np.searchsorted(times, start_s, side="left"))
-    last = len(times) if stop_s is None else int(np.searchsorted(times, stop_s, side="left"))
+    stamps = group["timestamps"]
+    n = stamps.shape[0]
+    first = 0 if start_s is None else _first_at_or_after(stamps, n, start_s)
+    last = n if stop_s is None else _first_at_or_after(stamps, n, stop_s)
     last = max(first, last)
-    return Series(name=name, times=times[first:last], values=group["data"][first:last], columns=PUPIL_COLUMNS,
+    return Series(name=name, times=stamps[first:last], values=group["data"][first:last], columns=PUPIL_COLUMNS,
                   units=PUPIL_UNITS, layout=LAYOUT)
+
+
+def _first_at_or_after(stamps: h5py.Dataset, n: int, time_s: float) -> int:
+    """The index of the first of the (sorted) `stamps` at or after `time_s`,
+    found by bisecting on the dataset itself: a 12-hour session's timestamps
+    are hundreds of MB, and a window reads a few dozen of them, not all."""
+    low, high = 0, n
+    while low < high:
+        middle = (low + high) // 2
+        if stamps[middle] < time_s:
+            low = middle + 1
+        else:
+            high = middle
+    return low
