@@ -15,7 +15,7 @@ measured. In the same exchange wl-xcon fixed the name of its online map file, an
 |---|---|---|
 | 1 | `eye/gaze.py`: `measured_rows` (the loss rule plus blink pads over the whole file) and `hold_point` (the mean over measured rows, or None under half). | `ad63fea` |
 | 2 | `EyeCalibration.make()` uses them per eye. Holds dropped for loss are named in `reason`, and an eye that loses every hold is refused saying so. Each kept point carries its block for the per-block residuals. | `6415868` |
-| 3 | `contracts.paths.XCON_MAP_FILENAME = "gaze_calibration.yaml"`. `_find_xcon_log` reads only that `.yaml`, which wins over a `.bhv2`. | `c10f308` |
+| 3 | `contracts.paths.XCON_MAP_FILENAME = "eye_calibration.yaml"`. `_find_xcon_log` reads only that `.yaml`, which wins over a `.bhv2`. | `c10f308` |
 
 ## Rulings a reader of the code needs
 

@@ -54,3 +54,10 @@ folder.
 
 - Where the masking helper lives (`eye/gaze.py` beside `purkinje_vector`, or `schema/eye.py`).
 - The exact wording of the drop note, within the 255-character bound.
+
+## Amendment 1 (2026-12-08, the final review)
+
+The name is `xcon/eye_calibration.yaml`, not `gaze_calibration.yaml`. The first name came from a message, not
+from wl-xcon's code. wl-xcon's writer (`wl_xcon/gaze.py:703`) and its contract test (`tests/test_gaze.py:851`)
+use `eye_calibration.yaml`, and wl-xcon confirmed it. Pinning the other name would silently have stopped every
+real session's online map from being read.

@@ -1961,7 +1961,7 @@ def test_the_xcon_log_is_found_when_it_is_the_new_format(tmp_path):
     from wl_xpreproc.contracts.paths import XCON_DIRNAME
     from wl_xpreproc.schema import eye
 
-    log = tmp_path / XCON_DIRNAME / "gaze_calibration.yaml"
+    log = tmp_path / XCON_DIRNAME / "eye_calibration.yaml"
     _write_xcon_yaml(log)
 
     assert eye._find_xcon_log(tmp_path) == log
@@ -1981,14 +1981,18 @@ def test_a_yaml_log_outside_the_xcon_directory_is_not_found(tmp_path):
 
 
 def test_a_stray_yaml_is_never_read_as_the_map(tmp_path):
-    """wl-xcon writes its online map as exactly `xcon/gaze_calibration.yaml`
+    """wl-xcon writes its online map as exactly `xcon/eye_calibration.yaml`
     (2026-12-08); any other `.yaml` there is not the map, so it is never read
     as one, alone or beside it (design spec
     `2026-12-08-calibration-valid-frames-design.md` section 4)."""
     from wl_xpreproc.contracts.paths import XCON_DIRNAME, XCON_MAP_FILENAME
     from wl_xpreproc.schema import eye
 
-    assert XCON_MAP_FILENAME == "gaze_calibration.yaml"
+    # The name wl-xcon's own writer uses and its contract test asserts
+    # (wl-xcon main 293a66e1: wl_xcon/gaze.py:703, tests/test_gaze.py:851),
+    # not the "eye_calibration.yaml" this branch first pinned from a message
+    # (the final review's critical finding).
+    assert XCON_MAP_FILENAME == "eye_calibration.yaml"
     _write_xcon_yaml(tmp_path / XCON_DIRNAME / "a_session.yaml")
     assert eye._find_xcon_log(tmp_path) is None
 
@@ -2003,9 +2007,9 @@ def test_the_pinned_map_wins_over_a_bhv2(tmp_path):
     from wl_xpreproc.schema import eye
 
     _write_walkable_bhv2(tmp_path / XCON_DIRNAME / "a_session.bhv2")
-    _write_xcon_yaml(tmp_path / XCON_DIRNAME / "gaze_calibration.yaml")
+    _write_xcon_yaml(tmp_path / XCON_DIRNAME / "eye_calibration.yaml")
 
-    assert eye._find_xcon_log(tmp_path).name == "gaze_calibration.yaml"
+    assert eye._find_xcon_log(tmp_path).name == "eye_calibration.yaml"
 
 
 # --- The online candidate applied per eye (review round 1) ------------------
@@ -2047,7 +2051,7 @@ def _write_per_eye_xcon_log(session_dir, *, left: bool, right: bool) -> None:
 
     directory = session_dir / XCON_DIRNAME
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / "gaze_calibration.yaml").write_text(text)
+    (directory / "eye_calibration.yaml").write_text(text)
 
 
 @pytest.fixture(scope="module")

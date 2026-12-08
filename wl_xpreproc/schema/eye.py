@@ -1043,7 +1043,7 @@ def _find_xcon_log(session_dir: Path) -> Path | None:
 
     Two readers exist, and each file is found its own way:
     - **wl-xcon's map is one file by its name**, `contracts.paths.
-      XCON_MAP_FILENAME` (`gaze_calibration.yaml`), read by `eye/xcon.py`.
+      XCON_MAP_FILENAME` (`eye_calibration.yaml`), read by `eye/xcon.py`.
       wl-xcon fixed the name on 2026-12-08 (design spec
       `2026-12-08-calibration-valid-frames-design.md` section 4). Until
       then this took the first of `*.bhv2` and `*.yaml` sorted together, so

@@ -46,3 +46,13 @@ starts after today. wl-xcon's fuzzed sessions carry 2027 dates.
 
 - **Cost:** the reader's Tasks 4 and 5 went unrecorded until a later task's run showed the failure (2026-12-08).
 - **Rule:** dispatch by a plain lazy `import` inside a function, and run both guardrail files with every task.
+
+## A file name another repository writes comes from its code, not a message
+
+The plan pinned wl-xcon's online calibration map as `gaze_calibration.yaml`, taken from a peer session's message.
+wl-xcon's writer (`wl_xcon/gaze.py`) and its contract test both use `eye_calibration.yaml`, and the message's name
+came from a class name. With that pin, every real session's online map would have been silently ignored.
+
+- **Cost:** a Critical in the final review of `fix/calibration-valid-frames` (2026-12-08), caught before merge.
+- **Rule:** before pinning a name, path or code another repository writes, read the line in its code that writes
+  it, and the test that holds it, and cite both in the constant's comment.
