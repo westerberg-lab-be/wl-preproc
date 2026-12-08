@@ -8,10 +8,11 @@ import datetime
 from pathlib import Path
 
 from wl_xpreproc.nwb.checksums import dataset_checksums
-from wl_xpreproc.nwb.describe import describe
+from wl_xpreproc.nwb.describe import _commit, describe
 from wl_xpreproc.nwb.eye import add_eye_series, add_eye_tables
 from wl_xpreproc.nwb.eye_events import add_agreement, add_detections, add_sources
 from wl_xpreproc.nwb.gather import Refused, gather, readiness
+from wl_xpreproc.nwb.identity import add_file_identity, identity_row
 from wl_xpreproc.nwb.intervals import add_blocks, add_conditions, add_runs, add_task_events, add_trials
 from wl_xpreproc.nwb.probes import add_probes
 from wl_xpreproc.nwb.rig_record import add_rig_record, add_rig_tables
@@ -70,6 +71,11 @@ def build(activation_key: dict, nwb_root: Path) -> BuildResult:
     add_trials(nwb, data.trials, data.systems)
     add_conditions(nwb, data.conditions)
     add_task_events(nwb, data.events)
+    # Taken before the file is written: the file's identity record carries it,
+    # and the description says the same (design spec
+    # `2026-12-08-nwb-reader-design.md` section 4).
+    built_at = datetime.datetime.now(datetime.timezone.utc)
+    add_file_identity(nwb, identity_row(data, built_at, _commit()))
     add_timebase(nwb, **data.timebase)
     add_probes(nwb, data.probes)
     if data.rig_record is not None:
@@ -93,7 +99,6 @@ def build(activation_key: dict, nwb_root: Path) -> BuildResult:
     findings = inspect_file(path)
     status = "invalid" if n_critical(findings) else "written"
     checksums = dataset_checksums(path)
-    built_at = datetime.datetime.now(datetime.timezone.utc)
     return BuildResult(
         status=status,
         path=path,
