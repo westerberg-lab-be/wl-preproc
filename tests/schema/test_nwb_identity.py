@@ -51,3 +51,25 @@ def test_a_built_file_carries_its_identity(built):
     assert datetime.datetime.fromisoformat(text["session_datetime"]) == stored
     assert "built_at" not in text and "pipeline_commit" not in text
     assert text["supersedes_activation_id"] == -1
+
+
+def test_its_events_carry_their_code_trial_and_place(built):
+    import h5py
+    import numpy as np
+
+    _key, _activation, result = built
+    with h5py.File(result.path, "r") as handle:
+        events = handle["/intervals/task_events"]
+        start = events["start_time"][:]
+        index = events["stream_index"][:]
+        names = [name.decode() if isinstance(name, bytes) else name for name in events["event_type"][:]]
+        trial_id, in_trial, code = events["trial_id"][:], events["in_trial"][:], events["code"][:]
+    assert len(start) > 0
+    # The table is ordered by time, then by the stream: within one time the
+    # stream's order holds, and across the table each place appears once.
+    order = np.lexsort((index, start))
+    assert (order == np.arange(len(start))).all()
+    assert len(set(index.tolist())) == len(index)
+    numbered = [i for i, name in enumerate(names) if name == "TRIAL_NUMBER"]
+    assert numbered and all(in_trial[i] == trial_id[i] for i in numbered)
+    assert all(code[i] == 0x8001 for i in numbered)
