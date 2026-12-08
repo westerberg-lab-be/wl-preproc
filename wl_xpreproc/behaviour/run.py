@@ -283,7 +283,9 @@ def kill_left(root: Path, job_id: int) -> None:
     except (OSError, ValueError):
         pidfile.unlink(missing_ok=True)
         return
-    command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+    # `-ww`: Linux's ps cuts the line to $COLUMNS otherwise, and `wlxe`
+    # sits far into a long environment path (CI run 48017936435).
+    command = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
     if "wlxe" in command:
         _kill_group(pid)
     pidfile.unlink(missing_ok=True)

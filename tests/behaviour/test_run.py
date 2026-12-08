@@ -519,7 +519,7 @@ def test_an_oversize_file_is_refused_unread(dj_conn, prefix, setting, monkeypatc
 def _command(pid: int) -> str:
     import subprocess
 
-    return subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+    return subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
 
 
 def test_a_side_job_starts_from_an_empty_tree(dj_conn, prefix, setting):
