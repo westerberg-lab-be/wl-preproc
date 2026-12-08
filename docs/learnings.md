@@ -20,3 +20,29 @@ GitHub Actions sets it. macOS `ps` ignores it, so a suite green on macOS can fai
 Numbers computed through `sin`, `cos`, `atan2` or `hypot` on macOS can differ in their last digits on CI's Linux
 runners; this failed `main` three times (2026-10-20, 2026-11-06, 2026-11-07). Compare such numbers to a tolerance,
 never exactly or as text, and rebuild fixtures field by field.
+
+## A wl-xcon subject name may not fit the subject table
+
+element-animal's `subject` is `varchar(8)`. wl-xcon names a session's animal by its folder (`config.json` `subject`),
+and `wlx demo` wrote `REFERENCE`, nine characters: such a session cannot be landed at all.
+
+- **Cost:** the planned `popout-standard` frozen case was dropped (2026-12-08); wl-xcon made a `testmonk` reference in
+  its place and filed a fix for `wlx demo`.
+- **Rule:** before building a fixture from another repository's session, check its subject fits eight characters.
+
+## A session dated in the future cannot be written as NWB
+
+nwbinspector's `check_session_start_time_future_date` is CRITICAL, so the builder refuses (`invalid`) a session that
+starts after today. wl-xcon's fuzzed sessions carry 2027 dates.
+
+- **Cost:** a failed freeze of the frozen files (2026-12-08).
+- **Rule:** a fixture's session day is in the past; a grafted session's day is ours to choose, since nothing reads the
+  record's own.
+
+## The guardrail scan flags `importlib`
+
+`tests/test_cli_guardrails.py::test_nothing_in_wl_xpreproc_opens_an_outbound_connection` scans all source and flags
+`importlib`, so a dispatch table of module names fails it.
+
+- **Cost:** the reader's Tasks 4 and 5 went unrecorded until a later task's run showed the failure (2026-12-08).
+- **Rule:** dispatch by a plain lazy `import` inside a function, and run both guardrail files with every task.
