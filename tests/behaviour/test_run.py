@@ -572,3 +572,155 @@ def test_the_running_wlxe_is_named_by_a_pid_file(dj_conn, prefix, setting):
         watcher.join()
     assert "pid" in seen and "wlxe" in seen["command"]
     assert not pidfile.exists()
+
+
+def _after_wlxe(monkeypatch, then):
+    """`run._run_wlxe` runs the stand-in, then `then()`, before the job reads."""
+    from wl_xpreproc.behaviour import run
+
+    real = run._run_wlxe
+
+    def run_then(*args, **kwargs):
+        out = real(*args, **kwargs)
+        then()
+        return out
+
+    monkeypatch.setattr(run, "_run_wlxe", run_then)
+
+
+def test_a_manifest_of_the_wrong_shape_is_one_error(dj_conn, prefix, setting, monkeypatch):
+    """The final review's Important 1: a manifest whose rows are not objects
+    is one error that finishes the job, never an exception that re-runs it."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn22", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    folder = _identifier_folder(config, key)
+    _after_wlxe(monkeypatch, lambda: (folder / "manifest.json").write_text(
+        json.dumps({"created_at": "x", "tasks": ["popout"]})))
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "manifest.json could not be read" in result["reason"]
+    assert _state(job) == "finished"
+
+
+def test_a_lock_held_past_the_limit_is_an_error(dj_conn, prefix, setting):
+    """The final review's minor 1: the lock is waited for only within the
+    job's time; a holder that never lets go stops one job, not the daemon."""
+    import dataclasses
+    import fcntl
+
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    config = dataclasses.replace(config, timeout_s=2.0)
+    key = _placed("bhvrn23", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    folder = _identifier_folder(config, key)
+    folder.parent.mkdir(parents=True)
+    with open(folder.parent / f".{folder.name}.lock", "a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        job = _job(key, origin="auto")
+        began = time.monotonic()
+        run_job(job, config, code, prefix=prefix)
+        waited = time.monotonic() - began
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "lock" in result["reason"] and waited < 10
+
+
+def _dead(pid: int) -> bool:
+    import subprocess
+
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return state == "" or state.startswith("Z")
+
+
+def test_wlxe_is_killed_when_its_pid_file_cannot_be_written(dj_conn, prefix, setting, monkeypatch):
+    """The final review's minor 3: no wlxe runs unrecorded."""
+    import subprocess
+
+    from wl_xpreproc.behaviour import run
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn24", prefix, config)
+    _stand_in(xtasks, "hang", key)
+    started: list[int] = []
+    real_popen = subprocess.Popen
+
+    def popen(*args, **kwargs):
+        process = real_popen(*args, **kwargs)
+        started.append(process.pid)
+        return process
+
+    real_write = Path.write_text
+
+    def write_text(self, *args, **kwargs):
+        if self.suffix == ".pid":
+            raise OSError("No space left on device")
+        return real_write(self, *args, **kwargs)
+
+    monkeypatch.setattr(run.subprocess, "Popen", popen)
+    monkeypatch.setattr(Path, "write_text", write_text)
+    job = _job(key, origin="auto")
+    try:
+        run.run_job(job, config, code, prefix=prefix)
+    finally:
+        monkeypatch.setattr(Path, "write_text", real_write)
+        monkeypatch.setattr(run.subprocess, "Popen", real_popen)
+    [pid] = started
+    for _ in range(100):
+        if _dead(pid):
+            break
+        time.sleep(0.05)
+    alive = not _dead(pid)
+    if alive:
+        os.killpg(pid, 9)
+    assert not alive
+    [result] = _results(job)
+    assert result["outcome"] == "error"
+
+
+def test_a_dangling_subject_link_is_one_error(dj_conn, prefix, setting, monkeypatch):
+    """The final review's minor 5: links are refused before the lock is taken."""
+    import shutil
+
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn25", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    subject = Path(config.root) / "reports" / key["subject"]
+
+    def dangle():
+        shutil.rmtree(subject)
+        subject.symlink_to(subject.parent / "nowhere")
+
+    _after_wlxe(monkeypatch, dangle)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "is a link" in result["reason"]
+
+
+def test_a_linked_manifest_is_one_error(dj_conn, prefix, setting, monkeypatch):
+    """The final review's minor 5: the manifest that decides the outcomes is
+    never read through a link."""
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrn26", prefix, config)
+    _stand_in(xtasks, "ok", key)
+    manifest = _identifier_folder(config, key) / "manifest.json"
+
+    def link():
+        moved = manifest.parent.parent / "elsewhere.json"
+        manifest.rename(moved)
+        manifest.symlink_to(moved)
+
+    _after_wlxe(monkeypatch, link)
+    job = _job(key, origin="auto")
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+    assert result["outcome"] == "error" and "is a link" in result["reason"]

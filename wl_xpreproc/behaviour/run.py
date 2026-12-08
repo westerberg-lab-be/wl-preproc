@@ -23,6 +23,7 @@ import os
 import shutil
 import signal
 import subprocess
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -56,6 +57,11 @@ def _this_run(manifest: dict) -> dict[str, dict]:
     it did not run this time (`merge_manifest`), and stamps both from one
     datetime, so they are compared as written. A manifest without the stamps
     has no row of this run's."""
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("tasks"), list) or not all(
+            isinstance(row, dict) for row in manifest["tasks"]):
+        # Caught as an unreadable manifest: one error, never a re-run (the
+        # final review's Important 1).
+        raise TypeError("it is not shaped as wl-xeval's manifest: an object whose tasks are objects")
     created = manifest.get("created_at")
     if created is None:
         return {}
@@ -151,14 +157,29 @@ def record_error(job: dict, reason: str, commits: dict, prefix: str = DEFAULT_PR
     return 1
 
 
+class LockHeld(TimeoutError):
+    """wl-xeval's identifier lock was not free within the time given."""
+
+
 @contextlib.contextmanager
-def identifier_lock(tree: Path, subject: str, identifier: str) -> Iterator[None]:
+def identifier_lock(tree: Path, subject: str, identifier: str, timeout_s: float) -> Iterator[None]:
     """Hold wl-xeval's lock for the identifier (`<tree>/<subject>/.<identifier>.lock`,
-    an exclusive `flock`), as `wl_xeval/report.py`'s `locked` takes it."""
+    an exclusive `flock`), as `wl_xeval/report.py`'s `locked` takes it.
+    Waited for at most `timeout_s`, then `LockHeld`: a holder that never
+    lets go stops one job, never the daemon (the final review's minor 1)."""
     lock = Path(tree) / subject / f".{identifier}.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     with open(lock, "a") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        deadline = time.monotonic() + timeout_s
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise LockHeld(f"wl-xeval's lock on this file was still held after {timeout_s:g} s, so nothing "
+                                   "was read") from None
+                time.sleep(0.1)
         try:
             yield
         finally:
@@ -229,10 +250,16 @@ def _run_wlxe(line: list[str], timeout_s: float, home: Path, pidfile: Path) -> t
     so a daemon killed outright leaves a record of it (`kill_left`).
     `OSError` when it cannot be started."""
     environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home)}
+    pidfile.parent.mkdir(parents=True, exist_ok=True)
     process = subprocess.Popen(line, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                stderr=subprocess.PIPE, env=environment, cwd=home)
-    pidfile.parent.mkdir(parents=True, exist_ok=True)
-    pidfile.write_text(f"{process.pid}\n")
+    try:
+        pidfile.write_text(f"{process.pid}\n")
+    except OSError:
+        # No wlxe runs unrecorded (the final review's minor 3).
+        _kill_group(process.pid)
+        process.communicate()
+        raise
     try:
         _, stderr = process.communicate(timeout=timeout_s)
         code: int | None = process.returncode
@@ -353,11 +380,20 @@ def run_job(job: dict, config: BehaviourConfig, code: Code, prefix: str = DEFAUL
     if exit_code != 0:
         return record_error(job, f"wlxe exited {exit_code}\n{stderr}".rstrip("\n"), commits, prefix)
 
+    # Minor 3: nothing is read, nor the lock taken, through a link (the
+    # final review's minor 5: a dangling one would raise outside any handler).
+    if any(path.is_symlink() for path in (tree / subject, tree / subject / identifier,
+                                          tree / subject / identifier / "manifest.json")):
+        return record_error(job, "wlxe's report folder or manifest for this file is a link, so nothing was read "
+                            "from it", commits, prefix)
     # Minor 2: the manifest that decides the outcomes, and every copy made
     # from it, are read under one hold of wl-xeval's lock.
-    with identifier_lock(tree, subject, identifier):
-        return _read_and_record(job, code, tree=tree, subject=subject, identifier=identifier, root=root,
-                                prefix=prefix)
+    try:
+        with identifier_lock(tree, subject, identifier, config.timeout_s):
+            return _read_and_record(job, code, tree=tree, subject=subject, identifier=identifier, root=root,
+                                    prefix=prefix)
+    except LockHeld as exc:
+        return record_error(job, str(exc), commits, prefix)
 
 
 def _read_and_record(job: dict, code: Code, *, tree: Path, subject: str, identifier: str,
@@ -365,9 +401,6 @@ def _read_and_record(job: dict, code: Code, *, tree: Path, subject: str, identif
     """The results of the run whose report tree is `tree`; the caller holds
     the identifier's lock."""
     commits = code.commits
-    if (tree / subject).is_symlink() or (tree / subject / identifier).is_symlink():
-        return record_error(job, "wlxe's report folder for this file is a link, so nothing was read from it",
-                            commits, prefix)
     try:
         manifest = json.loads((tree / subject / identifier / "manifest.json").read_text())
         rows = _this_run(manifest)
