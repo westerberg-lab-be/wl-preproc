@@ -1572,7 +1572,7 @@ def _held_gaze_recipe(
 
 def _held_gaze_session(
     daemon_module, prefix, root, *, session_id, subject, seed, session_datetime,
-    holds_px, task_type, target_of,
+    holds_px, task_type, target_of, edit_recording=None,
 ):
     """Generate, land, align, then write targets derived from the REAL raw
     points and run the daemon once.
@@ -1602,6 +1602,9 @@ def _held_gaze_session(
 
     targets = [target_of(raw) for raw in raw_points]
     _write_fixations(session_dir, recipe, truth, list(zip(window_starts, targets, strict=True)))
+    # After the targets, so they stay those of the clean recording.
+    if edit_recording is not None:
+        edit_recording(session_dir, segment, fixation_windows)
 
     # The gaze-calibration task's code is None until wl-xtasks allocates it
     # (the paradigms piece); the pass takes the synthetic stand-in as it.
@@ -2269,3 +2272,113 @@ def test_the_frame_gap_criterion_is_silent_on_a_clean_session(dj_conn, prefix, f
         "assertion below compare None to 0 and fail for the wrong reason"
     )
     assert all(row["frac_frame_gap"] == 0 for row in rows)
+
+
+# -- Calibration points from measured frames only (design spec
+# `2026-12-08-calibration-valid-frames-design.md`). Six spread holds, so a
+# point moved by a blink shows as residual even after one hold is dropped:
+# five points overdetermine an affine fit.
+_LOSSY_HOLDS_PX = [(x, y) for y in (-20.0, 20.0) for x in (-30.0, 0.0, 30.0)]
+_LOSSY_TRUE_AFFINE = (0.05, 0.01, 2.0, -0.02, 0.06, -1.5)
+
+
+def _apply_lossy_affine(raw) -> tuple[float, float]:
+    a = _LOSSY_TRUE_AFFINE
+    x, y = raw
+    return (a[0] * x + a[1] * y + a[2], a[3] * x + a[4] * y + a[5])
+
+
+def _lose_rows(session_dir, file_eye: str, rows) -> None:
+    """The tracker losing `file_eye` at `rows`, as OpenIrisDPI writes a
+    blink: the pupil not found, and P1 at 0."""
+    from wl_xpreproc.synth.ohdpi import HEADER
+
+    (path,) = (session_dir / "ohdpi").glob("*.txt")
+    columns = [HEADER.index(f"{file_eye}{name}") for name in ("PupilWidth", "PupilHeight", "CR1X", "CR1Y")]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for row in rows:
+        fields = lines[1 + row].split(" ")
+        for column in columns:
+            fields[column] = "0.0000"
+        lines[1 + row] = " ".join(fields)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _blink_holds(session_dir, segment, windows) -> None:
+    """Left: a short blink mid hold 1, and hold 2 two thirds lost. Right:
+    every hold four fifths lost."""
+    path = next((session_dir / "ohdpi").glob("*.txt"))
+    offsets = _frame_offsets_of(path)
+    spans = [sorted((_row_for_time(segment, start, offsets), _row_for_time(segment, end, offsets)))
+             for start, end in windows]
+    (lo1, hi1), (lo2, hi2) = spans[1], spans[2]
+    middle = (lo1 + hi1) // 2
+    _lose_rows(session_dir, "Left", range(middle, middle + max(3, (hi1 - lo1) // 20)))
+    _lose_rows(session_dir, "Left", range(lo2, lo2 + 2 * (hi2 - lo2 + 1) // 3 + 1))
+    for lo, hi in spans:
+        _lose_rows(session_dir, "Right", range(lo, lo + 4 * (hi - lo + 1) // 5 + 1))
+
+
+@pytest.fixture(scope="module")
+def lossy_holds_session(daemon_module, prefix, tmp_path_factory):
+    root = tmp_path_factory.mktemp("eyelossyholds")
+    return _held_gaze_session(
+        daemon_module, prefix, root,
+        session_id="2027-04-21_01", subject="eyelsh01", seed=1208,
+        session_datetime=datetime.datetime(2027, 4, 21, 9, 0),
+        holds_px=_LOSSY_HOLDS_PX,
+        task_type=SyntheticTask.GAZE_CALIBRATION,
+        target_of=_apply_lossy_affine,
+        edit_recording=_blink_holds,
+    )
+
+
+def test_a_blink_inside_a_hold_does_not_move_its_point(lossy_holds_session):
+    from wl_xpreproc.schema import eye
+
+    session_key, report, _raw = lossy_holds_session
+    assert _no_eye_stage_errors(report)
+    row = (eye.EyeCalibration & {**session_key, "eye": "left"}).fetch1()
+
+    assert row["calibration_source"] == "fitted", row["reason"]
+    recovered = (row["gx_dx"], row["gx_dy"], row["gx_const"], row["gy_dx"], row["gy_dy"], row["gy_const"])
+    for got, want in zip(recovered, _LOSSY_TRUE_AFFINE, strict=True):
+        assert got == pytest.approx(want, abs=0.01)
+    assert row["residual_deg_rms"] < 0.05
+
+
+def test_a_hold_mostly_lost_is_dropped_and_counted(lossy_holds_session):
+    from wl_xpreproc.schema import eye
+
+    session_key, _report, _raw = lossy_holds_session
+    row = (eye.EyeCalibration & {**session_key, "eye": "left"}).fetch1()
+
+    assert row["n_points"] == len(_LOSSY_HOLDS_PX) - 1
+    assert row["n_from_calibration_block"] == len(_LOSSY_HOLDS_PX) - 1
+    assert "1 of 6 fixation windows lost more than half their frames" in row["reason"]
+
+
+def test_each_eye_is_judged_on_its_own_loss(lossy_holds_session):
+    from wl_xpreproc.schema import eye
+
+    session_key, _report, _raw = lossy_holds_session
+    right = (eye.EyeCalibration & {**session_key, "eye": "right"}).fetch1()
+    left = (eye.EyeCalibration & {**session_key, "eye": "left"}).fetch1()
+
+    assert right["calibration_source"] == "refused"
+    assert right["reason"].startswith("6 fixation window(s) named a target, but each lost more than half")
+    assert right["n_points"] == 0
+    assert left["calibration_source"] == "fitted"
+
+
+def test_the_loss_note_joins_the_coverage_note_within_the_column():
+    from wl_xpreproc.schema import eye
+
+    reason = eye._combine_reason("x" * 248, eye._dropped_note(2, 5, 1, 3))
+
+    assert len(reason) <= 255
+    assert "2 of 5 fixation windows had no ohDPI coverage" in eye._dropped_note(2, 5, 1, 3)
+    assert "1 of 3 fixation windows lost more than half their frames" in eye._dropped_note(2, 5, 1, 3)
+    assert eye._dropped_note(0, 5, 0, 5) == ""
+    assert eye._dropped_note(0, 5, 1, 5) == (
+        "1 of 5 fixation windows lost more than half their frames to tracking loss or blinks")
