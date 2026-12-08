@@ -365,7 +365,6 @@ def main(argv: list[str] | None = None) -> int:
     rerun_p.add_argument("session_datetime", help="the session's start, as ISO 8601")
     rerun_p.add_argument("montage_id", type=int)
     rerun_p.add_argument("activation_id", type=int)
-    rerun_p.add_argument("--behaviour-root", type=absolute_path, required=True)
     rerun_p.add_argument("--prefix", default=DEFAULT_PREFIX)
 
     archive_p = subparsers.add_parser("archive", help="compress and verify a session")
@@ -973,13 +972,17 @@ def main(argv: list[str] | None = None) -> int:
         import datetime as _datetime
 
         from wl_xpreproc.behaviour.stage import rerun
-        from wl_xpreproc.behaviour.code import BehaviourConfig
 
+        # Every stored time is naive UTC (minor 10): a time given with an
+        # offset is converted, never read as if it had none.
+        when = _datetime.datetime.fromisoformat(args.session_datetime)
+        if when.tzinfo is not None:
+            when = when.astimezone(_datetime.timezone.utc).replace(tzinfo=None)
         activation = {"subject": args.subject,
-                      "session_datetime": _datetime.datetime.fromisoformat(args.session_datetime),
+                      "session_datetime": when,
                       "montage_id": args.montage_id, "activation_id": args.activation_id}
         try:
-            job_id = rerun(activation, BehaviourConfig(root=args.behaviour_root), prefix=args.prefix)
+            job_id = rerun(activation, prefix=args.prefix)
         except ValueError as exc:
             print(f"error: {exc}")
             return 1

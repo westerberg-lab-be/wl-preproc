@@ -107,7 +107,7 @@ def queue_auto(prefix: str = DEFAULT_PREFIX) -> tuple[int, list[str]]:
     return queued, errors
 
 
-def rerun(activation: dict, config: BehaviourConfig, prefix: str = DEFAULT_PREFIX) -> int:
+def rerun(activation: dict, prefix: str = DEFAULT_PREFIX) -> int:
     """A new waiting `auto` job for `activation`'s file, keyed `-r<n>` after
     its `n` earlier auto jobs. Returns its id. `ValueError` when the file is
     not a written canonical."""

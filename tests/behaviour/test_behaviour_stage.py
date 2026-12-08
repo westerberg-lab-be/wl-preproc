@@ -192,7 +192,7 @@ def test_rerun_queues_a_new_job(dj_conn, prefix, stage_setting):
     config, _ran = stage_setting
     key = _placed("bhvstgr", prefix, config)
     queue_auto(prefix=prefix)
-    job_id = rerun(key, config, prefix=prefix)
+    job_id = rerun(key, prefix=prefix)
     jobs = _jobs(["bhvstgr"])
     assert len(jobs) == 2 and jobs[-1]["job_id"] == job_id and jobs[-1]["state"] == "waiting"
     assert (behaviour.BehaviourJob.Key & {"job_id": job_id}).fetch1("idempotency_key") == auto_key(key) + "-r1"

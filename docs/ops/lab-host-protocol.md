@@ -1248,7 +1248,7 @@ A refused file is a `404` whose body carries the refusal's reason. A file whose 
 With `wlxpp daemon --auto-analyse` (off unless asked, and needing `--behaviour-root`), the daemon queues one `auto` job
 for each written, placed canonical file, demos included, oldest session first. Their results are in the same log.
 wl.works files its own by key and may ignore these. `wlxpp behaviour rerun SUBJECT SESSION_DATETIME MONTAGE_ID
-ACTIVATION_ID --behaviour-root PATH` queues one more for a file.
+ACTIVATION_ID` queues one more for a file (a time with an offset is read as UTC).
 
 ---
 

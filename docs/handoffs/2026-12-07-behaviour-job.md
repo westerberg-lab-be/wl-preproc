@@ -63,23 +63,25 @@ every byte bound match. Fixed in one pass, each by a test that failed first:
 
 ## Deferred minors
 
-From the review, left for the requester to choose:
+From the review. The requester chose on 2026-12-08 to fix them before P1: 1-13 are fixed on
+`feat/behaviour-minors` (`docs/superpowers/specs/2026-12-08-behaviour-minors-design.md`), each by a
+test that failed first; 14 is wl-xeval's, now pushed on its `build-1` (`970818c`).
 
-1. An auto job covers every manifest row, including a row an earlier wl-xeval run left; cover only this run's rows.
-2. The manifest that decides outcomes is read outside wl-xeval's identifier lock.
-3. A symlinked task or identifier folder is followed when frozen.
-4. A file is read whole before its bound is checked.
-5. A new key can join a job whose result was already listed (the in-flight lookup does not lock).
-6. One activation that raises in `queue_auto` stops queueing every later file that pass.
-7. A daemon killed outright leaves `wlxe` running while the next pass starts another.
-8. A re-run side job reuses its side tree rather than a fresh one.
-9. A fetch failure records no commits, not those already fetched.
-10. `wlxpp behaviour rerun` requires an unused `--behaviour-root` and reads the session time without its offset.
+1. An auto job covers every manifest row, including a row an earlier wl-xeval run left; cover only this run's rows. *Fixed `438bb3a`.*
+2. The manifest that decides outcomes is read outside wl-xeval's identifier lock. *Fixed `333e768`.*
+3. A symlinked task or identifier folder is followed when frozen. *Fixed `333e768`.*
+4. A file is read whole before its bound is checked. *Fixed `333e768`.*
+5. A new key can join a job whose result was already listed (the in-flight lookup does not lock). *Fixed `c579322`.*
+6. One activation that raises in `queue_auto` stops queueing every later file that pass. *Fixed `877e3b1`.*
+7. A daemon killed outright leaves `wlxe` running while the next pass starts another. *Fixed `e2bd9e7`.*
+8. A re-run side job reuses its side tree rather than a fresh one. *Fixed `e2bd9e7`.*
+9. A fetch failure records no commits, not those already fetched. *Fixed `e1c72d5`.*
+10. `wlxpp behaviour rerun` requires an unused `--behaviour-root` and reads the session time without its offset. *Fixed in the branch's last commit.*
 11. The stand-in `wlxe` exits 0 for a task the file lacks, where wl-xeval exits 1: the result is an error either way,
-    but its reason is wl-xeval's traceback, not "not recorded in this file".
-12. One pass runs every waiting job, so the first pass with `--auto-analyse` delays archival for hours.
-13. `responder/health.py` still says no stage exists.
-14. `--past-from` is on wl-xeval's local `build-1` only, not pushed; side jobs exit 2 until it reaches `main`.
+    but its reason is wl-xeval's traceback, not "not recorded in this file". *Fixed `438bb3a`.*
+12. One pass runs every waiting job, so the first pass with `--auto-analyse` delays archival for hours. *Fixed `877e3b1`.*
+13. `responder/health.py` still says no stage exists. *Fixed in the branch's last commit.*
+14. `--past-from` is on wl-xeval's local `build-1` only, not pushed; side jobs exit 2 until it reaches `main`. *Pushed by wl-xeval 2026-12-08.*
 
 **Environments are never pruned** (spec section 12 left it to the builder): one per wl-xeval commit under
 `<root>/envs/`, removable by hand at any time, since a missing one is built again.
