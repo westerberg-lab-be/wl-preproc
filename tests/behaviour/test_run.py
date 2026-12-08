@@ -133,6 +133,34 @@ def test_exit_3_names_p1(dj_conn, prefix, setting):
     assert (result["outcome"], result["reason"], result["task"]) == ("error", P1, None)
 
 
+def test_a_refused_file_is_recorded_in_the_readers_words(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import REFUSED_EXIT, run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrfd1", prefix, config)
+    _stand_in(xtasks, "refused", key)
+    job = _job(key)
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+
+    assert REFUSED_EXIT == 5
+    assert (result["outcome"], result["reason"], result["task"]) == (
+        "error", "wl-xeval's reader refused this file: LayoutUnknown: /x/y.nwb carries layout 99", None)
+
+
+def test_exit_5_without_its_line_keeps_stderr(dj_conn, prefix, setting):
+    from wl_xpreproc.behaviour.run import run_job
+
+    config, code, xtasks = setting
+    key = _placed("bhvrfd2", prefix, config)
+    _stand_in(xtasks, "exit5_bare", key)
+    job = _job(key)
+    run_job(job, config, code, prefix=prefix)
+    [result] = _results(job)
+
+    assert result["reason"] == "wlxe exited 5 (the reader refused the file)\nsomething else went wrong"
+
+
 def test_other_exits_carry_the_stderr_tail(dj_conn, prefix, setting):
     from wl_xpreproc.behaviour.run import run_job
 

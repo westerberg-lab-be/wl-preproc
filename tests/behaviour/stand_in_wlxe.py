@@ -1,7 +1,7 @@
 """A stand-in for `wlxe run` (wl-xeval's CLI), for the behaviour job's tests.
 
 It parses `wlxe run`'s options and does what `<xtasks>/stand_in_mode` says:
-ok, no_declaration, exit3, exit1, hang, fork_and_hang, fork_and_exit, oversize, bad_png,
+ok, no_declaration, exit3, refused, exit5_bare, exit1, hang, fork_and_hang, fork_and_exit, oversize, bad_png,
 link_identifier, link_task. The
 file's subject, identifier and tasks come from `<xtasks>/stand_in_identity.json`
 (the real `wlxe` reads them from the NWB file). It records its argv in
@@ -45,6 +45,14 @@ def main() -> int:
     if mode == "exit3":
         print("wl-preproc publishes no NWB reader yet", file=sys.stderr)
         return 3
+    if mode == "refused":
+        # wl-xeval's XE-018: a ReadRefused from our reader, one line, exit 5.
+        print("loading the file", file=sys.stderr)
+        print("wlxe run: the reader refused /x/y.nwb: LayoutUnknown: /x/y.nwb carries layout 99", file=sys.stderr)
+        return 5
+    if mode == "exit5_bare":
+        print("something else went wrong", file=sys.stderr)
+        return 5
     if mode == "exit1":
         sys.stderr.write("x" * 100_000 + "THE-LAST-LINE\n")
         return 1
