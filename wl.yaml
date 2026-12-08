@@ -654,7 +654,8 @@ third_party:
     constraint: ">=3.16"
     why: >-
       wl_xpreproc/nwb/checksums.py and correct.py read and rewrite NWB files
-      with it directly. It arrived only through pynwb, so `wlo stack` named it
+      with it directly, and the published reader (nwb/read.py, for wl-xeval)
+      reads with it alone. It arrived only through pynwb, so `wlo stack` named it
       nowhere. The floor is the version the suite runs on; no ceiling.
   - name: hdmf
     constraint: ">=6.1"
