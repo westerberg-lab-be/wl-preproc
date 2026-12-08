@@ -1,17 +1,19 @@
 # Where this build actually is
 
-**Last updated 2026-12-07**, describing `main` at `6f39f2e`: the merge of `feat/rename-xpreproc`. **wl-preproc is
-wl-xpreproc** (`handoffs/2026-12-06-rename-xpreproc.md`). The repository is renamed on GitHub, the checkout is
+**Last updated 2026-12-08**, describing `main` at `5fb6ecc`: the merge of `feat/behaviour-job`, **the behaviour
+job** (`handoffs/2026-12-07-behaviour-job.md`). wl.works' 18b requests (`POST /jobs` with `domain: "behaviour"`, no
+experimenter) become jobs the daemon's behaviour stage runs with wl-xeval's `wlxe`, fetched at `main` for each job;
+results are frozen, hashed and served from `GET /behaviour/results` and each file's own path. Real files fail with
+P1's error until this repository's NWB reader (wl-xeval's ask P1). `--auto-analyse` stays off until then. Both units
+need `--behaviour-root`; serv needs outbound GitHub and `uv`. The edge to wl-xeval is `consumes: wlxe-run`, the lab
+owner's decision through wl-orchestrator. CI read off `5fb6ecc` is green (`gh run view 47946395008`). wl.works and
+xcon are told. The review's thirteen minors are being fixed on `feat/behaviour-minors`, before P1.
+
+**Before that, `6f39f2e`**: the merge of `feat/rename-xpreproc`. **wl-preproc is wl-xpreproc**
+(`handoffs/2026-12-06-rename-xpreproc.md`). The repository is renamed on GitHub, the checkout is
 `~/GitHub/wl-xpreproc`, and wl-orchestrator's registry has it with the alias `wl-preproc` (its `94ebd0f`). CI read off
 `6f39f2e` is green on both interpreters (`gh run view 47771356941`). wl-phantom has switched (its `0b8fc2a`); wl-xcon
 and wl-xeval switch on wl-xcon's next branch bound for main, and the `wl_preproc` alias goes only after both.
-
-**Built 2026-12-07 on `feat/behaviour-job`, awaiting the requester's merge: the behaviour job**
-(`handoffs/2026-12-07-behaviour-job.md`). wl.works' 18b requests (`POST /jobs` with `domain: "behaviour"`, no
-experimenter) become jobs the daemon's behaviour stage runs with wl-xeval's `wlxe`, fetched at `main` for each job;
-results are frozen, hashed and served from `GET /behaviour/results` and each file's own path. Real files fail with
-P1's error until this repository's NWB reader (wl-xeval's ask P1), which is next. `--auto-analyse` stays off until
-then. Both units need `--behaviour-root`; serv needs outbound GitHub and `uv`.
 
 **Before that, `d0cb211`**: the merge of `feat/auto-reclaim`. `wlxpp daemon --auto-reclaim`
 frees a session's scratch copy once every reclamation condition clears unforced and its canonicals have been published
