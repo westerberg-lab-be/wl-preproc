@@ -295,7 +295,8 @@ def _left_running(subject, prefix, config) -> tuple[dict, "Path"]:
     return job, pidfile
 
 
-def test_a_crashed_daemons_wlxe_is_killed_before_the_job_runs_again(dj_conn, prefix, stage_setting, tmp_path):
+def test_a_crashed_daemons_wlxe_is_killed_before_the_job_runs_again(dj_conn, prefix, stage_setting, tmp_path,
+                                                                    monkeypatch):
     """Minor 7: a daemon killed outright leaves wlxe running in its own
     group; the next pass kills that group before running the job again."""
     import subprocess
@@ -303,6 +304,9 @@ def test_a_crashed_daemons_wlxe_is_killed_before_the_job_runs_again(dj_conn, pre
     from wl_xpreproc.behaviour.stage import run_stage
 
     config, ran = stage_setting
+    # A narrow terminal: Linux's ps cuts its lines to $COLUMNS unless told
+    # not to, and a real wlxe's command line is long (CI run 48017936435).
+    monkeypatch.setenv("COLUMNS", "40")
     job, pidfile = _left_running("bhvstgk", prefix, config)
     wlxe = tmp_path / "bin" / "wlxe"
     wlxe.parent.mkdir()
