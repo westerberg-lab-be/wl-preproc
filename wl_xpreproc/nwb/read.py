@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
-import importlib
 from pathlib import Path
 
 import h5py
@@ -28,8 +27,8 @@ from wl_xpreproc.nwb.layout import IDENTITY_PATH
 #: A table: its columns by name, in the file's column order.
 Table = dict[str, np.ndarray]
 
-# Each layout this reader reads, and the module that reads it.
-_BRANCHES = {1: "wl_xpreproc.nwb.read_layouts.v1"}
+# Each layout this reader has a branch for.
+_BRANCHES = (1,)
 
 
 class ReadRefused(Exception):
@@ -144,6 +143,14 @@ def _layout(handle: h5py.File, named: str) -> int:
     return number
 
 
+def _branch(number: int):
+    """Layout `number`'s branch, imported only when a file of it is read."""
+    if number == 1:
+        from wl_xpreproc.nwb.read_layouts import v1
+        return v1
+    raise LayoutUnknown(f"layout {number} has no branch")  # unreachable: `_layout` refused it
+
+
 def _open(path: Path):
     """The open file, its name for refusals, its layout and that layout's branch."""
     handle = h5py.File(path, "r")
@@ -153,7 +160,7 @@ def _open(path: Path):
     except BaseException:
         handle.close()
         raise
-    return handle, named, number, importlib.import_module(_BRANCHES[number])
+    return handle, named, number, _branch(number)
 
 
 def layout_of(path: Path) -> int:
