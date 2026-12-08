@@ -6,7 +6,7 @@
   "runs": "d250871c180de594c25b6ee3ef7010089ab85d64705fc8c9e2bc1aeffd5cdb08",
   "stimuli": "4f57e7c11fb0601186d1e140f7c906eb1e84a9acb2496f513e4eea45f9553dad",
   "stimulus_objects": "38a5d0d3ee2f8450102b0924637f76e8ed067bb4a2cc02bd31179cbfa8a5a087",
-  "task_events": "d34b03040063422a1f20ccf444ce54d84e4e823b4ae41f599a57515abb4e6526",
+  "task_events": "37ba5ae247aafc44108b27bf33b88b8f3f9d27ef8fc14d4b37490e2c67f86caf",
   "trials": "0626fe7fcb2ee5946d4157e81142a6f021a7119494c21afb65cae50179559796"
  },
  "identity": {
@@ -38,7 +38,7 @@
   "runs": 1,
   "stimuli": 13,
   "stimulus_objects": 4,
-  "task_events": 55,
+  "task_events": 56,
   "trials": 5
  },
  "series": {
