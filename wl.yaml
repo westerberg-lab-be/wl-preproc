@@ -397,7 +397,8 @@ learnings:
       runners, each with how to prove a fix where macOS cannot; a wl-xcon
       subject longer than element-animal's eight characters; nwbinspector
       refusing a session dated in the future; the guardrail scan flagging
-      importlib.
+      importlib; git add skipping ignored fixtures while local tests read
+      them.
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and

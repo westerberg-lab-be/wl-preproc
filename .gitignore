@@ -6,6 +6,9 @@ venv/
 .DS_Store
 scratch/
 *.nwb
+# Except the frozen files wl-xeval tests against (docs/fixtures/nwb/README.md):
+# they are the published set, so they are committed.
+!docs/fixtures/nwb/**/*.nwb
 *.bin
 *.meta
 .venv/
