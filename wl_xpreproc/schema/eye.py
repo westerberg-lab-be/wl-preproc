@@ -923,14 +923,14 @@ def _frame_offsets(path: Path, cache: dict[Path, np.ndarray]) -> np.ndarray:
     of its bounds, so a `read_ohdpi` per window would re-read the largest
     file in the pipeline (~2.5 s on a real 1.18M-row recording --
     `eye/gaze.py`'s own module docstring) once per window instead of once per
-    session. The same shape of cache as `make()`'s own `purkinje_vector`
+    session. The same shape of cache as `make()`'s own `hold_inputs`
     one, and a SEPARATE one deliberately: the trace is per eye and is read
     inside the per-eye loop, while the row resolution is identical for both
     eyes and is settled before that loop begins.
 
-    A second read of the same file rather than an extension of the Purkinje
-    cache, because the two want different columns: `purkinje_vector` reads
-    four `CR*` columns and `read_ohdpi` reads the frame counter, the
+    A second read of the same file rather than an extension of the hold
+    cache, because the two want different columns: `hold_inputs` reads the
+    seven tracker-loss columns and `read_ohdpi` reads the frame counter, the
     timestamp and the sync word. Widening either read to serve both would
     put the eye module's column list in the format reader, or the reader's
     in the eye module, to save one pass per file per session.

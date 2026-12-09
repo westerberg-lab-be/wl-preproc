@@ -84,8 +84,9 @@ def graft(xcon_dir: Path, root: Path, recipe: SessionRecipe) -> GroundTruth:
     and, as its `xcon/`, a byte-for-byte copy of `xcon_dir`. The synthetic
     task file goes: a real session has none (`test_nwb_trials._no_task_file`).
 
-    The recipe's subject must be the one the record names: landing reads
-    another animal's record as none (`rigruns.read_rig_runs`), and the record
+    The recipe's subject must be the animal the record names, its folder
+    spelling or its ID (`contracts/animals.py`): landing reads another
+    animal's record as none (`rigruns.read_rig_runs`), and the record
     is never altered to fit. Its folder may take any session id: nothing
     reads the record's own."""
     named = subject_of(xcon_dir)

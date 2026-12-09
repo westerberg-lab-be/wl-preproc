@@ -64,7 +64,8 @@ real job exited 3, "no reader yet"). P1 asks for a reader it can call; P2 for fr
    raised it with the PI. *Answered 2026-12-08:* wl-xcon emits the codes (on its main from 57c99ec9).
 2. **`config.json`'s subject is a folder name; the animal id is its lowercase form.** Our exact compare would refuse
    `Ziggy` against `ziggy`. wl-xcon suggests lowercasing until its XC-356 puts the id in the manifest.
-   *Built 2026-12-09:* `contracts/animals.py::same_animal`, used by the run, session and trial readers.
+   *Built 2026-12-09:* `contracts/animals.py::same_animal`, used by the run, session and trial readers, the lab-time
+   clock's rig-record check (its `CHOICE_RULES` bumped) and the graft.
 
 ## The suite
 
