@@ -47,6 +47,18 @@ starts after today. wl-xcon's fuzzed sessions carry 2027 dates.
 - **Cost:** the reader's Tasks 4 and 5 went unrecorded until a later task's run showed the failure (2026-12-08).
 - **Rule:** dispatch by a plain lazy `import` inside a function, and run both guardrail files with every task.
 
+## `git add` skips an ignored file without a word, and local tests still read it
+
+`.gitignore`'s `*.nwb` kept every frozen NWB file out of the commit that published them. `git add <folder>`
+added the JSON beside them and said nothing about the rest. Every local run read the files from the working tree,
+so the branch's suite, its review and its merge all passed. CI's fresh checkout had none of them.
+
+- **Cost:** a red `main` after `f2cec1a` (CI run 48154852358, 2026-12-08), all 27 frozen-file tests failing on both
+  interpreters.
+- **Rule:** fixtures meant to ship get a test that they are in `git ls-files`
+  (`tests/nwb/test_frozen_files.py::test_every_frozen_file_is_committed`). Before pushing new fixtures, run
+  `git status --short --ignored <folder>`.
+
 ## A file name another repository writes comes from its code, not a message
 
 The plan pinned wl-xcon's online calibration map as `gaze_calibration.yaml`, taken from a peer session's message.

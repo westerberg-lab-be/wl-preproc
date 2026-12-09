@@ -397,7 +397,8 @@ learnings:
       runners, each with how to prove a fix where macOS cannot; a wl-xcon
       subject longer than element-animal's eight characters; nwbinspector
       refusing a session dated in the future; the guardrail scan flagging
-      importlib; a file name another repository writes taken from a message
+      importlib; git add skipping ignored fixtures while local tests read
+      them; a file name another repository writes taken from a message
       rather than its code.
 
 runs_on: [serv]

@@ -60,6 +60,24 @@ def test_the_set_covers_p2():
     assert any(name.startswith("detections/") for case in CASES for name in _expected(case)["rows"])
 
 
+def test_every_frozen_file_is_committed():
+    """The frozen set is what wl-xeval tests against, so it must be in git,
+    not only in a working tree: `.gitignore`'s `*.nwb` once kept every .nwb
+    out of the commit while every local run passed (main's CI 48154852358,
+    2026-12-08)."""
+    import subprocess
+
+    root = V1.parents[3]
+    tracked = set(subprocess.run(["git", "-C", str(root), "ls-files", "--", "docs/fixtures/nwb/v1"],
+                                 capture_output=True, text=True, check=True).stdout.split())
+    on_disk = {str(path.relative_to(root)) for path in V1.rglob("*") if path.is_file()}
+
+    assert CASES
+    assert on_disk - tracked == set()
+    assert all(any(name.startswith(f"docs/fixtures/nwb/v1/{case}/") and name.endswith(".nwb") for name in tracked)
+               for case in CASES)
+
+
 def test_the_set_is_small():
     total = sum(path.stat().st_size for path in V1.rglob("*") if path.is_file()) if V1.is_dir() else 0
 
