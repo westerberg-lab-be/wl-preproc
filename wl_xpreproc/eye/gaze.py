@@ -87,10 +87,19 @@ def measured_rows(loss: TrackerLoss, pad_before: int, pad_after: int) -> np.ndar
     the whole file so a blink just outside a hold still pads into it).
     Calibration runs before there is gaze, so the mask's gaze-based tests
     cannot apply here."""
-    from wl_xpreproc.eye.detect.validity import _blink_pads
+    from wl_xpreproc.eye.detect.validity import blink_pads
 
-    unmeasured = loss.lost | loss.unreadable | _blink_pads(loss.blink, pad_before, pad_after)
+    unmeasured = loss.lost | loss.unreadable | blink_pads(loss.blink, pad_before, pad_after)
     return ~unmeasured
+
+
+def hold_inputs(path: Path, eye: str, pad_before: int, pad_after: int) -> tuple[np.ndarray, np.ndarray]:
+    """One eye's Purkinje vector and its measured rows (`measured_rows`),
+    from one parse of the file: the loss rule's columns are read first, and
+    hold the four the vector needs, which `ohdpi.read_columns` then serves
+    without parsing again."""
+    measured = measured_rows(read_tracker_loss(path, eye), pad_before, pad_after)
+    return purkinje_vector(path, eye), measured
 
 
 def hold_point(trace: np.ndarray, measured: np.ndarray, lo: int, hi: int) -> np.ndarray | None:

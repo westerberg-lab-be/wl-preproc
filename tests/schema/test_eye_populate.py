@@ -1883,7 +1883,7 @@ def test_the_xcon_log_is_found_in_its_own_directory(tmp_path):
 
 def test_the_rig_agents_sqlite_file_is_not_the_calibration_map(tmp_path):
     """wl-xcon's agent rebuilds a SQLite file in `xcon/`; the eye stage's
-    search takes only `*.bhv2` and `*.yaml` there, so it is never the map, and
+    search takes only `*.bhv2` and `eye_calibration.yaml` there, so it is never the map, and
     the map beside it is still found (design spec
     `2026-10-18-training-records-and-backup-clock-design.md` section 3.5)."""
     from wl_xpreproc.contracts.paths import XCON_DIRNAME
@@ -1955,9 +1955,9 @@ def _write_xcon_yaml(path) -> None:
 
 
 def test_the_xcon_log_is_found_when_it_is_the_new_format(tmp_path):
-    """The second glob `_find_xcon_log`'s own docstring reserved a
-    place for (HANDOVER-wl-expcontroller.md Ask 1): `*.yaml`, alongside the
-    pre-existing `*.bhv2`, in the same role-named directory."""
+    """wl-xcon's map (HANDOVER-wl-expcontroller.md Ask 1), read by its pinned
+    name `eye_calibration.yaml` beside any `*.bhv2`, in the same role-named
+    directory."""
     from wl_xpreproc.contracts.paths import XCON_DIRNAME
     from wl_xpreproc.schema import eye
 
@@ -2379,7 +2379,7 @@ def test_each_eye_is_judged_on_its_own_loss(lossy_holds_session):
     left = (eye.EyeCalibration & {**session_key, "eye": "left"}).fetch1()
 
     assert right["calibration_source"] == "refused"
-    assert right["reason"].startswith("6 fixation window(s) named a target, but each lost more than half")
+    assert right["reason"].startswith("6 fixation windows named a target, but each lost more than half")
     assert right["n_points"] == 0
     assert left["calibration_source"] == "fitted"
 
@@ -2390,8 +2390,24 @@ def test_the_loss_note_joins_the_coverage_note_within_the_column():
     reason = eye._combine_reason("x" * 248, eye._dropped_note(2, 5, 1, 3))
 
     assert len(reason) <= 255
+    assert reason.startswith("x") and reason.endswith(eye._dropped_note(2, 5, 1, 3))
+    assert "2 of 5 fixation windows had no ohDPI coverage" in reason
+    assert "1 of 3 fixation windows lost more than half their frames" in reason
     assert "2 of 5 fixation windows had no ohDPI coverage" in eye._dropped_note(2, 5, 1, 3)
     assert "1 of 3 fixation windows lost more than half their frames" in eye._dropped_note(2, 5, 1, 3)
     assert eye._dropped_note(0, 5, 0, 5) == ""
     assert eye._dropped_note(0, 5, 1, 5) == (
         "1 of 5 fixation windows lost more than half their frames to tracking loss or blinks")
+
+
+def test_an_eye_losing_every_hold_is_refused_in_words_that_count_them():
+    """One hold or several, and the coverage drop beside it kept (the final
+    review of fix/calibration-valid-frames, Review Focus 5)."""
+    from wl_xpreproc.schema import eye
+
+    assert eye._every_hold_lost_reason(1, 0, 4) == (
+        "1 fixation window named a target, but it lost more than half its frames to tracking loss or blinks")
+    both = eye._every_hold_lost_reason(3, 1, 4)
+    assert both.startswith("3 fixation windows named a target, but each lost more than half its frames")
+    assert both.endswith("; 1 of 4 fixation windows had no ohDPI coverage")
+    assert len(both) <= 255

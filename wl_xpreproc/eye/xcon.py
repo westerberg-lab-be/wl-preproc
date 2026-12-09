@@ -15,8 +15,9 @@ the format below has no vendor name of its own to borrow -- it is defined by
 this module, for this one cross-repo contract.
 
 **They write the file, we read it.** A small YAML file, one per session, at
-`<session>/xcon/*.yaml` (`contracts.paths.XCON_DIRNAME`;
-`schema/eye.py::_find_xcon_log` finds it). Wire format is YAML, not
+`<session>/xcon/eye_calibration.yaml` (`contracts.paths.XCON_DIRNAME` and
+`XCON_MAP_FILENAME`; `schema/eye.py::_find_xcon_log` reads it by that name
+only, since 2026-12-08). Wire format is YAML, not
 JSON, matching every other file this pipeline reads that a DIFFERENT repository
 writes: `contracts/sidecar.py` (the FLIR behaviour-camera project's own
 sidecar), `contracts/done.py` (a transfer's own completion marker),

@@ -666,11 +666,13 @@ def _eye_row_line(
         if calibration["reason"]:
             # A session can SUCCEED and still carry a note: `schema/eye.py::
             # EyeCalibration.make()`'s own `_combine_reason` stores a
-            # partial-coverage-drop note in `reason` even when
+            # note of dropped holds in `reason` even when
             # `calibration_source` is not `refused` -- `resolve_calibration`
             # returns `reason=""` on every successful outcome, so a non-
             # empty `reason` reaching here is purely that method's own
-            # coverage note ("a coverage gap that happens not to change the
+            # drop note: holds without ohDPI coverage, holds that lost more
+            # than half their frames, or both (`_dropped_note`). Its comment
+            # on coverage: ("a coverage gap that happens not to change the
             # verdict this time is still worth knowing about before it
             # grows into one that does" -- that method's own comment).
             # Skipping this because the row is not `refused` would drop

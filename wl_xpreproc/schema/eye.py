@@ -56,7 +56,7 @@ from wl_xpreproc.eye.calibration import (
     resolve_calibration,
     validate_map,
 )
-from wl_xpreproc.eye.gaze import hold_point, measured_rows, purkinje_vector
+from wl_xpreproc.eye.gaze import hold_inputs, hold_point
 from wl_xpreproc.eye.ohdpi import read_ohdpi, read_tracker_loss
 from wl_xpreproc.eye.span import Span, clip_to_span, eye_span, inside_span, rows_inside
 from wl_xpreproc.contracts.paths import XCON_DIRNAME, XCON_MAP_FILENAME
@@ -145,16 +145,25 @@ def _dropped_note(n_uncovered: int, n_found: int, n_lost: int, n_sampled: int) -
     return "; ".join(parts)
 
 
+def _every_hold_lost_reason(n_lost: int, n_uncovered: int, n_found: int) -> str:
+    """Why an eye whose every sampled hold lost more than half its frames is
+    refused, with the coverage drop beside it, if any."""
+    held = (f"{n_lost} fixation window named a target, but it" if n_lost == 1
+            else f"{n_lost} fixation windows named a target, but each")
+    return _combine_reason(f"{held} lost more than half its frames to tracking loss or blinks",
+                           _dropped_note(n_uncovered, n_found, 0, 0))
+
+
 def _combine_reason(primary: str, note: str) -> str:
     """Combine `resolve_calibration`'s own `primary` reason (or `""`) with
-    this method's own coverage-drop `note` (or `""`) into one string
+    this method's own drop `note` (`_dropped_note`, or `""`) into one string
     guaranteed to fit `_REASON_MAX_LEN`.
 
     **`primary` is truncated FIRST, from its own end -- not the already-
-    joined string, from ITS end.** `note` is always short (`{n} of {m}
-    fixation windows had no ohDPI coverage`, bounded by how many windows a
-    real session's own code stream can hold, realistically well under 60
-    characters), so reserving its own room and truncating `primary` to
+    joined string, from ITS end.** `note` is short: at most its two parts,
+    the coverage drop and the loss drop, about 150 characters with both
+    (`test_the_loss_note_joins_the_coverage_note_within_the_column`), so
+    reserving its own room and truncating `primary` to
     whatever remains is what keeps BOTH causes visible in the stored text:
     `primary`'s own beginning -- its most load-bearing text -- survives,
     and `note` is never silently dropped entirely the way slicing the
@@ -739,8 +748,7 @@ class EyeCalibration(dj.Computed):
             for lo, hi, target_xy, block_id, is_calibration, segment in row_ranges:
                 path = session_dir / "ohdpi" / segment["segment_id"]
                 if path not in cache:
-                    cache[path] = (purkinje_vector(path, file_eye),
-                                   measured_rows(read_tracker_loss(path, file_eye), *_blink_pad_rows(segment)))
+                    cache[path] = hold_inputs(path, file_eye, *_blink_pad_rows(segment))
                 trace, measured = cache[path]
                 # Design spec `2026-12-08-calibration-valid-frames-design.md`:
                 # only the rows the tracker measured, and no point from a hold
@@ -835,10 +843,7 @@ class EyeCalibration(dj.Computed):
             if not raw_points and n_lost_holds:
                 # `resolve_calibration`'s own "no fixation epoch named a target
                 # position" would be false here, as for the coverage refusal.
-                reason = _combine_reason(
-                    f"{n_lost_holds} fixation window(s) named a target, but each lost more than "
-                    "half its frames to tracking loss or blinks",
-                    _dropped_note(n_windows_dropped, n_windows_found, 0, 0))
+                reason = _every_hold_lost_reason(n_lost_holds, n_windows_dropped, n_windows_found)
             else:
                 reason = _combine_reason(result.reason, note)
 
