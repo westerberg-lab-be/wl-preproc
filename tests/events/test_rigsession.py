@@ -173,6 +173,13 @@ def test_a_warning_whose_kinds_are_not_a_list_is_acceptable_in_none(tmp_path):
     assert warning.accepted_in == ()
 
 
+def test_a_record_naming_the_animals_folder_spelling_is_this_sessions(tmp_path):
+    from wl_xpreproc.events.rigsession import read_rig_session
+
+    session = read_rig_session(_record(tmp_path, {"subject": "Pico", "session_kind": "training"}), "pico")
+    assert session.of_this_session is True and session.kind == "training"
+
+
 def test_a_record_of_this_animal_is_this_sessions(tmp_path):
     from wl_xpreproc.events.rigsession import read_rig_session
 

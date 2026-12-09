@@ -18,6 +18,7 @@ from pathlib import Path
 
 from wl_sync.session import SessionId
 
+from wl_xpreproc.contracts.animals import same_animal
 from wl_xpreproc.contracts.paths import SessionLayout
 from wl_xpreproc.synth import rhs
 from wl_xpreproc.synth.recipe import EYE_RECIPE, BlockSpec, MontageSpec, SessionRecipe, SyntheticTask
@@ -88,7 +89,7 @@ def graft(xcon_dir: Path, root: Path, recipe: SessionRecipe) -> GroundTruth:
     is never altered to fit. Its folder may take any session id: nothing
     reads the record's own."""
     named = subject_of(xcon_dir)
-    if named is not None and named != recipe.subject:
+    if named is not None and not (isinstance(named, str) and same_animal(named, recipe.subject)):
         raise ValueError(f"{xcon_dir}'s record names subject {named!r}, and the recipe {recipe.subject!r}: a graft "
                          "lands under the record's own animal")
     words = words_of(xcon_dir)

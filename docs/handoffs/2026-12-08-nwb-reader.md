@@ -61,9 +61,10 @@ real job exited 3, "no reader yet"). P1 asks for a reader it can call; P2 for fr
 
 1. **No real wl-xcon session gets a calibrated eye here.** wl-xcon emits no `FIXATION_ACQUIRED`/`FIXATION_END` or
    `TARGET_POSITION`. Either wl-xcon emits them, or we read targets from `trials.jsonl` (host clock). wl-xcon has
-   raised it with the PI.
+   raised it with the PI. *Answered 2026-12-08:* wl-xcon emits the codes (on its main from 57c99ec9).
 2. **`config.json`'s subject is a folder name; the animal id is its lowercase form.** Our exact compare would refuse
    `Ziggy` against `ziggy`. wl-xcon suggests lowercasing until its XC-356 puts the id in the manifest.
+   *Built 2026-12-09:* `contracts/animals.py::same_animal`, used by the run, session and trial readers.
 
 ## The suite
 

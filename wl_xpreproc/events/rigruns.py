@@ -36,7 +36,8 @@ reads as before; unreadable, it is none, said once per field.
 **One record is one wl-xcon session, which is one animal** (wl-xcon's own
 vocabulary). Its rows carry no subject, so the session's `config.json` is
 checked instead: a record whose `config.json` names another subject is not
-read at all.
+read at all. It names the animal's folder (`Ziggy`), which is the same animal
+as its ID (`ziggy`): `contracts/animals.py`.
 """
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ import json
 import math
 from pathlib import Path
 
+from wl_xpreproc.contracts.animals import same_animal
 from wl_xpreproc.contracts.paths import XCON_DIRNAME
 from wl_xpreproc.events.rigfields import ANY, BOOLEAN, MAPPING, OBJECTS, TEXT, TEXTS, WHOLE, Fields
 
@@ -375,7 +377,7 @@ def read_rig_runs(session_dir: Path, subject: str) -> RigRuns | None:
         recorded = json.loads((xcon / CONFIG_NAME).read_text(encoding="utf-8")).get("subject")
     except (OSError, ValueError, AttributeError):
         recorded = None
-    if recorded is not None and recorded != subject:
+    if recorded is not None and not (isinstance(recorded, str) and same_animal(recorded, subject)):
         return RigRuns(runs=(), problems=(f"{CONFIG_NAME} names subject {recorded!r}, not {subject!r}, so "
                                           "its runs are not this session's",))
     fields: dict[int, dict] = {}
