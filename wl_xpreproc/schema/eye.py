@@ -56,10 +56,10 @@ from wl_xpreproc.eye.calibration import (
     resolve_calibration,
     validate_map,
 )
-from wl_xpreproc.eye.gaze import purkinje_vector
+from wl_xpreproc.eye.gaze import hold_point, measured_rows, purkinje_vector
 from wl_xpreproc.eye.ohdpi import read_ohdpi, read_tracker_loss
 from wl_xpreproc.eye.span import Span, clip_to_span, eye_span, inside_span, rows_inside
-from wl_xpreproc.contracts.paths import XCON_DIRNAME
+from wl_xpreproc.contracts.paths import XCON_DIRNAME, XCON_MAP_FILENAME
 from wl_xpreproc.schema import DEFAULT_PREFIX, core, pipeline
 
 schema = dj.Schema()
@@ -119,6 +119,30 @@ def _bounded_reason(text: str, max_len: int = _REASON_MAX_LEN) -> str:
         return text
     keep = max(max_len - len(_REASON_TRUNCATED_SUFFIX), 0)
     return text[:keep] + _REASON_TRUNCATED_SUFFIX
+
+
+def _blink_pad_rows(segment: dict) -> tuple[int, int]:
+    """The validity mask's blink pads (`DEFAULT_VALIDITY_PARAMS`), in rows
+    at `segment`'s own rate, rounded as `validity.py` rounds them."""
+    from wl_xpreproc.eye.detect.validity import DEFAULT_VALIDITY_PARAMS
+
+    fs_hz = segment["n_samples"] / (segment["end_s"] - segment["start_s"])
+    return (round(DEFAULT_VALIDITY_PARAMS.blink_pad_before_ms * fs_hz / 1000.0),
+            round(DEFAULT_VALIDITY_PARAMS.blink_pad_after_ms * fs_hz / 1000.0))
+
+
+def _dropped_note(n_uncovered: int, n_found: int, n_lost: int, n_sampled: int) -> str:
+    """What `EyeCalibration.make()` dropped before fitting: windows no ohDPI
+    segment covered, then holds that lost more than half their frames (design
+    spec `2026-12-08-calibration-valid-frames-design.md` section 3), each
+    named only when it happened."""
+    parts = []
+    if n_uncovered:
+        parts.append(f"{n_uncovered} of {n_found} fixation windows had no ohDPI coverage")
+    if n_lost:
+        parts.append(f"{n_lost} of {n_sampled} fixation windows lost more than half their frames "
+                     "to tracking loss or blinks")
+    return "; ".join(parts)
 
 
 def _combine_reason(primary: str, note: str) -> str:
@@ -706,16 +730,28 @@ class EyeCalibration(dj.Computed):
             target_points: list[tuple[float, float]] = []
             n_from_calibration_block = 0
             n_from_task_fixation = 0
-            cache: dict[Path, np.ndarray] = {}
+            n_lost_holds = 0
+            # Each kept point's block, in `raw_points`' order: a dropped hold
+            # leaves `row_ranges` one longer than the points.
+            point_blocks: list[int | None] = []
+            cache: dict[Path, tuple[np.ndarray, np.ndarray]] = {}
 
-            for lo, hi, target_xy, _block_id, is_calibration, segment in row_ranges:
+            for lo, hi, target_xy, block_id, is_calibration, segment in row_ranges:
                 path = session_dir / "ohdpi" / segment["segment_id"]
-                trace = cache.get(path)
-                if trace is None:
-                    trace = purkinje_vector(path, file_eye)
-                    cache[path] = trace
-                raw_points.append(trace[lo : hi + 1].mean(axis=0))
+                if path not in cache:
+                    cache[path] = (purkinje_vector(path, file_eye),
+                                   measured_rows(read_tracker_loss(path, file_eye), *_blink_pad_rows(segment)))
+                trace, measured = cache[path]
+                # Design spec `2026-12-08-calibration-valid-frames-design.md`:
+                # only the rows the tracker measured, and no point from a hold
+                # that lost more than half of them.
+                point = hold_point(trace, measured, lo, hi)
+                if point is None:
+                    n_lost_holds += 1
+                    continue
+                raw_points.append(point)
                 target_points.append(target_xy)
+                point_blocks.append(block_id)
                 if is_calibration:
                     n_from_calibration_block += 1
                 else:
@@ -795,13 +831,16 @@ class EyeCalibration(dj.Computed):
             # silently drop this method's OWN coverage note in full every
             # time, the one case where a reader most needs to see both
             # causes at once. See `_combine_reason`'s own docstring.
-            coverage_note = (
-                f"{n_windows_dropped} of {n_windows_found} fixation windows "
-                "had no ohDPI coverage"
-                if n_windows_dropped > 0
-                else ""
-            )
-            reason = _combine_reason(result.reason, coverage_note)
+            note = _dropped_note(n_windows_dropped, n_windows_found, n_lost_holds, len(row_ranges))
+            if not raw_points and n_lost_holds:
+                # `resolve_calibration`'s own "no fixation epoch named a target
+                # position" would be false here, as for the coverage refusal.
+                reason = _combine_reason(
+                    f"{n_lost_holds} fixation window(s) named a target, but each lost more than "
+                    "half its frames to tracking loss or blinks",
+                    _dropped_note(n_windows_dropped, n_windows_found, 0, 0))
+            else:
+                reason = _combine_reason(result.reason, note)
 
             rows.append(
                 {
@@ -835,9 +874,7 @@ class EyeCalibration(dj.Computed):
                 # drift over a long session shows as a residual that grows --
                 # measured here, never corrected.
                 by_block: dict[int, list[int]] = {}
-                for index, (_lo, _hi, _target, block_id, _is_calib, _segment) in enumerate(
-                    row_ranges
-                ):
+                for index, block_id in enumerate(point_blocks):
                     if block_id is not None:
                         by_block.setdefault(block_id, []).append(index)
                 for block_id, indices in by_block.items():
@@ -1004,29 +1041,21 @@ def _find_xcon_log(session_dir: Path) -> Path | None:
     indistinguishable from "log in the wrong place". A log the transfer put
     elsewhere is now a visibly absent one.
 
-    Two globs now, both format-named, because two readers exist:
-    `*.bhv2` for `eye/bhv2.py` (MonkeyLogic), and `*.yaml` for
-    `eye/xcon.py` (wl-xcon, added when ADR-0005 made
-    MonkeyLogic permanently undeployed and `.bhv2` therefore permanently
-    absent -- HANDOVER-wl-expcontroller.md Ask 1). This is the second glob
-    this function's own prior docstring reserved a place for: "the glob is
-    format-named because a reader for that controller's own format does not
-    exist yet. When it does, this is where the second glob goes, and nothing
-    above it changes" -- true on both counts. The DIRECTORY stays role-named
-    (`XCON_DIRNAME`), so neither glob nor either reader needed a
-    path change; `read_online_map` itself picks the reader by extension, so
-    this function still returns a bare `Path | None` and nothing above it
-    (`EyeCalibration.make()`, `resolve_calibration`, the schema, the report)
-    changed to add the second format.
+    Two readers exist, and each file is found its own way:
+    - **wl-xcon's map is one file by its name**, `contracts.paths.
+      XCON_MAP_FILENAME` (`eye_calibration.yaml`), read by `eye/xcon.py`.
+      wl-xcon fixed the name on 2026-12-08 (design spec
+      `2026-12-08-calibration-valid-frames-design.md` section 4). Until
+      then this took the first of `*.bhv2` and `*.yaml` sorted together, so
+      any stray `.yaml` there would silently have been read as the map. Any
+      other `.yaml` is now ignored. Where the pinned file is present, it is
+      the one read: MonkeyLogic is undeployed (ADR-0005).
+    - **MonkeyLogic's `.bhv2` keeps its glob**, the first by name
+      (`test_the_first_log_by_name_is_taken_when_a_session_has_several`),
+      read by `eye/bhv2.py`.
 
-    Both globs are sorted together, not tried one after the other, matching
-    this function's own prior behaviour for several `.bhv2` files (still
-    proven by `test_the_first_log_by_name_is_taken_when_a_session_has_several`):
-    the choice among matches is by name, not by format. In practice a given
-    session has files from exactly one controller, so this ordering is never
-    exercised by two DIFFERENT formats at once -- but it is the same rule
-    applied uniformly rather than a second, format-aware rule invented for a
-    case that is not expected to occur.
+    `read_online_map` picks the reader by extension, so this function still
+    returns a bare `Path | None`.
 
     A session with no such directory -- every session this project's synthetic
     generator produces, since `synth/peripherals.py::write_task_file` "stands
@@ -1038,7 +1067,10 @@ def _find_xcon_log(session_dir: Path) -> Path | None:
     directory = session_dir / XCON_DIRNAME
     if not directory.is_dir():
         return None
-    matches = sorted((*directory.glob("*.bhv2"), *directory.glob("*.yaml")))
+    pinned = directory / XCON_MAP_FILENAME
+    if pinned.is_file():
+        return pinned
+    matches = sorted(directory.glob("*.bhv2"))
     return matches[0] if matches else None
 
 

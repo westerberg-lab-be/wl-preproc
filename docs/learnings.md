@@ -58,3 +58,13 @@ so the branch's suite, its review and its merge all passed. CI's fresh checkout 
 - **Rule:** fixtures meant to ship get a test that they are in `git ls-files`
   (`tests/nwb/test_frozen_files.py::test_every_frozen_file_is_committed`). Before pushing new fixtures, run
   `git status --short --ignored <folder>`.
+
+## A file name another repository writes comes from its code, not a message
+
+The plan pinned wl-xcon's online calibration map as `gaze_calibration.yaml`, taken from a peer session's message.
+wl-xcon's writer (`wl_xcon/gaze.py`) and its contract test both use `eye_calibration.yaml`, and the message's name
+came from a class name. With that pin, every real session's online map would have been silently ignored.
+
+- **Cost:** a Critical in the final review of `fix/calibration-valid-frames` (2026-12-08), caught before merge.
+- **Rule:** before pinning a name, path or code another repository writes, read the line in its code that writes
+  it, and the test that holds it, and cite both in the constant's comment.

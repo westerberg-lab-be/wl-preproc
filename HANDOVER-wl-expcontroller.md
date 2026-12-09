@@ -246,6 +246,10 @@ read them.
     `events/rigruns.py`: `runs.jsonl` and `config.json`), but `schema/eye.py::_find_xcon_log` takes the
     first `*.bhv2` or `*.yaml` there, sorted by name, as the online calibration map. A YAML file sorting
     before the map would be read in its place, and the session's map lost.
+    *Superseded 2026-12-08:* `_find_xcon_log` now reads the online map only as `xcon/eye_calibration.yaml`,
+    the name `wl_xcon/gaze.py` writes (`contracts.paths.XCON_MAP_FILENAME`). Any other `.yaml` there is
+    ignored, never read as the map, so the extension advice above no longer protects the map. wl-xcon has
+    also agreed to keep the map the only `.yaml` in `xcon/`.
   - **A rebuild after archiving is not in the archive.** Archival stores every file in the session folder
     as it is at that moment (`archive/store.py`). Freeing the scratch copy afterwards refuses, naming the
     changed files, until a person re-archives with `wlxpp archive` (`archive/scratch.py`), so nothing is

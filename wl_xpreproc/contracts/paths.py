@@ -41,6 +41,12 @@ SYSTEMS: tuple[str, ...] = ("syncbox", "spikeglx", "rhs", "ohdpi", "bcam")
 # is simply ignored rather than treated as an unknown system.
 XCON_DIRNAME = "xcon"
 
+# wl-xcon's online gaze calibration map, directly in `XCON_DIRNAME`: the one
+# name wl-xcon's calibration block writes, the only `.yaml` there (wl-xcon,
+# 2026-12-08; its writer `wl_xcon/gaze.py` and contract test pin the same
+# name). `schema/eye.py::_find_xcon_log` reads it by this name only.
+XCON_MAP_FILENAME = "eye_calibration.yaml"
+
 MANIFEST_FILENAME = "session_manifest.yaml"
 DONE_MARKER_FILENAME = "DONE"
 
