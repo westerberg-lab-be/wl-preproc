@@ -385,8 +385,9 @@ status:
   # Was `d0cb211` until the rename's merge `6f39f2e` on 2026-12-07.
   # Was `6f39f2e` until the behaviour job's merge `5fb6ecc` on 2026-12-08.
   # Was `5fb6ecc` until the behaviour minors' fix `5e4ec99` on 2026-12-08.
+  # Was `5e4ec99` until the calibration fix's merge `17db07a` on 2026-12-09.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "5e4ec99"
+  describes: "17db07a"
 
 learnings:
   - at: docs/learnings.md

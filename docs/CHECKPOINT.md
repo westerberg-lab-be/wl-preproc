@@ -1,6 +1,18 @@
 # Where this build actually is
 
-**Last updated 2026-12-08**, describing `main` at `5e4ec99`: the merge of `fix/ps-wide`, after `f1f5a62`, the merge of
+**Last updated 2026-12-09**, describing `main` at `17db07a`: the merge of `fix/calibration-valid-frames`, after
+`4fd7715` (`fix/frozen-nwb-committed`) and `f2cec1a` (`feat/nwb-reader`).
+- **The NWB reader wl-xeval reads with** (its ask P1; `handoffs/2026-12-08-nwb-reader.md`): `nwb/read.py`, layout 1,
+  and nine frozen test files under `docs/fixtures/nwb/v1`. CI on `f2cec1a` failed because `.gitignore`'s `*.nwb` had
+  kept the frozen files out of git; `4fd7715` commits them, with a test that they are tracked (`docs/learnings.md`).
+- **Calibration from measured frames only** (`handoffs/2026-12-08-calibration-valid-frames.md`): each hold's point
+  leaves out tracker-lost frames and padded blinks, and a hold under half measured is dropped and counted.
+  wl-xcon's online map is read only as `xcon/eye_calibration.yaml`, the name its writer uses.
+- CI on `4fd7715` and `17db07a` is green on both interpreters (`gh run view 48368041310`, `48371767226`).
+- Next: wl-xcon's subject spelling (`Ziggy`) read as its animal ID (`ziggy`), and the calibration review's minors,
+  on `fix/subject-case-and-minors`; `GAZE_CALIBRATION_TASK_CODE` once wl-xtasks allocates it.
+
+**Before that, `5e4ec99`**: the merge of `fix/ps-wide`, after `f1f5a62`, the merge of
 `feat/behaviour-minors`. The behaviour job's thirteen review minors are fixed
 (`docs/superpowers/specs/2026-12-08-behaviour-minors-design.md`; its review and suite are in
 `handoffs/2026-12-07-behaviour-job.md`); five minors of that branch's own review are left there. CI on `f1f5a62`
