@@ -401,7 +401,8 @@ learnings:
       refusing a session dated in the future; the guardrail scan flagging
       importlib; git add skipping ignored fixtures while local tests read
       them; a file name another repository writes taken from a message
-      rather than its code.
+      rather than its code; a scaling ratio timed with the garbage
+      collector on.
 
 runs_on: [serv]
 # The pipeline is deployed to the preprocessing server, but it is written and

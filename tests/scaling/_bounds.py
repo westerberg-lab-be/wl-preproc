@@ -6,6 +6,7 @@ machine and fails on a regression to quadratic. Memory is `tracemalloc`'s peak, 
 
 from __future__ import annotations
 
+import gc
 import time
 import tracemalloc
 from collections.abc import Callable
@@ -15,11 +16,21 @@ PEAK_RATIO_BOUND = 1.5
 
 
 def _best_time(fn: Callable[[int], object], n: int, repeats: int = 5) -> float:
+    """With the cyclic collector off, as `timeit` times: a collection that
+    lands in one run is the interpreter's, not the algorithm's, and the `4n`
+    run allocates enough to draw one (CI's 3.13 read 6.02 once, run
+    48648506378, where it reads 4.05-4.12). Memory is held by `peak_ratio`."""
     best = float("inf")
-    for _ in range(repeats):
-        start = time.perf_counter()
-        fn(n)
-        best = min(best, time.perf_counter() - start)
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        for _ in range(repeats):
+            start = time.perf_counter()
+            fn(n)
+            best = min(best, time.perf_counter() - start)
+    finally:
+        if was_enabled:
+            gc.enable()
     return best
 
 

@@ -68,3 +68,14 @@ came from a class name. With that pin, every real session's online map would hav
 - **Cost:** a Critical in the final review of `fix/calibration-valid-frames` (2026-12-08), caught before merge.
 - **Rule:** before pinning a name, path or code another repository writes, read the line in its code that writes
   it, and the test that holds it, and cite both in the constant's comment.
+
+## A scaling ratio timed with the collector on can cross its bound
+
+`tests/scaling/_bounds.py` bounds the time ratio of `n` against `4n` at 6, where linear reads about 4. The
+conjunction's timing at `n` is 1.6 ms. On CI's 3.13 it read 6.02 once, from a merge that changed only tests, while
+it reads 4.05-4.12 locally: the `4n` run allocates four times the objects, which can draw a collection into its
+timing.
+
+- **Cost:** a red `main` after `7dc04bd` (CI run 48648506378, 2026-12-11), and a rerun.
+- **Rule:** time an algorithm the way `timeit` does, with the cyclic collector off, and restore it after. Memory has
+  its own bound (`peak_ratio`), so this hides nothing a scaling test is for.
