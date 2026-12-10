@@ -2,7 +2,7 @@
 
 Each folder holds one session's `xcon/` folder as wl-xcon wrote it, copied byte for byte. The graft
 (`wl_xpreproc/synth/graft.py`, `tools/graft_xcon_session.py`) builds a synthetic sync-box session
-around each, and `docs/fixtures/nwb/v1/` freezes the files built from them (design spec
+around each, and `docs/fixtures/nwb/v1/` freezes the files built from all but the demo (design spec
 `docs/superpowers/specs/2026-12-08-nwb-reader-design.md` section 7). Never edit them: the record is
 what the frozen files mean.
 
@@ -10,6 +10,7 @@ what the frozen files mean.
 |---|---|
 | `fuzz-blfo8er8`, `fuzz-dmpt52j8`, `fuzz-mqar0dl2` | wl-xeval `origin/build-1` (`970818ca`), `tests/fixtures/sessions/fuzz/c3fuzz<seed>/task/2027-01-14_01/xcon/`: wl-xcon's `tools/fuzz_sessions.py 3 none 0` at `f9be72dd` (branch `paradigms`), animal `A` |
 | `reference` | wl-xcon's session, 2026-12-08: `make_reference.py OUT 5 70` at wl-xcon `f9be72dd` and wl-xtasks `31d7beb`, animal `testmonk`, operator `xcon-reference`, session `2026-12-08_01`; 5 trials, clock rows open, pair and close |
+| `demo-testmonk` | wl-xcon's session, 2026-12-10: a real `wlx demo` on the simulated rig, gaze scripted by mouse, at wl-xcon `test-monkey-id` `dd1c46b5` (XC-639: the test monkey's folder and ID became `testmonk`; approved, not yet on wl-xcon's main); animal `testmonk`, session `demo-20261210-082900`, kind `training`, 5 pop-out trials, all correct; `config.json` carries `demo` |
 
 wl-xeval's copies were scrubbed there before they were committed, because wl-xeval is public: home
 folders at the head of a path became `/placeholder-root/`. Its
@@ -18,8 +19,11 @@ was written for us under an 8-character animal, since our `subject` is element-a
 `varchar(8)` and wl-xeval's `REFERENCE` sessions cannot land here; its only paths are under
 `/private/tmp/wlr/`, a temporary folder that no longer exists, and it names no person.
 
-Not here yet: a `wlx demo` folder. `wlx demo` opens the test animal `REFERENCE`, which cannot land
-here; wl-xcon is changing it to an id of 8 characters or fewer (2026-12-08).
+The demo is an end-to-end test of the chain (the requester's ruling of 2026-11-14), landed and built
+like any session by `tests/schema/test_nwb_graft.py`, which checks its file says it is a demo. It was
+recorded from copies under `/tmp`, so its only paths are under `/tmp/wlx-tm/` and `/private/tmp/wlx-tm/`,
+and it names no person (read through before it was committed, 2026-12-10). It is not in the frozen set,
+whose cases are permanent in v1; a real demo there would be v2's.
 
 A record whose stream names no fixation target cannot calibrate its eye here (no wl-xcon stream
 does yet: its fixation events are wl-xtasks' codes, with no target position), so a grafted file

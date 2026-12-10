@@ -57,3 +57,38 @@ def test_a_grafted_session_builds_with_its_record_and_its_pupils(daemon_module, 
     types = list(read.task_events["event_type"])
     assert types.count("RUN_START") == types.count("RUN_END") == len(read.runs["run_number"])
     assert types[0] == "RUN_START" and types[-1] == "RUN_END"
+
+
+def test_a_wl_xcon_demo_lands_and_builds_marked_a_demo(daemon_module, prefix, tmp_path_factory):
+    """A real `wlx demo` session (tests/fixtures/xcon/PROVENANCE.md) is an
+    end-to-end test of the chain, so it lands and builds like any session and
+    its file says it is a demo, with what stood in for the eye (the
+    requester's ruling of 2026-11-14; design spec
+    `2026-12-05-demo-marking-design.md`)."""
+    from tests.schema.test_eye_populate import _land
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.nwb.read import read_identity, read_session
+    from wl_xpreproc.nwb.read_layouts.declared import findings, load
+    from wl_xpreproc.synth.graft import GRAFT_RECIPE, graft, subject_of
+    from wl_xpreproc.synth.recipe import SessionRecipe
+
+    source, session = FIXTURES / "demo-testmonk" / "xcon", new_animal().session()
+    assert subject_of(source) == "testmonk"
+    recipe = SessionRecipe.model_validate(
+        {**GRAFT_RECIPE.model_dump(), "subject": subject_of(source), "session_id": session.session_id})
+    root = tmp_path_factory.mktemp("graft-demo")
+    graft(source, root, recipe)
+    key = _land(root, recipe, session.session_datetime, acquisition_systems=recipe.systems)
+    daemon_module.run_once(prefix=prefix)
+    _position_each_probe(daemon_module, prefix, key)
+    result = build(_canonical(daemon_module, prefix, key, f"{key['subject']}-d1", []),
+                   tmp_path_factory.mktemp("graft-demo-nwb"))
+
+    assert result.status == "written", (result.reason, result.findings)
+    assert findings(result.path, load(1)) == []
+    assert read_identity(result.path).demo == {"gaze": "mouse", "noise_deg": 0.02, "stand_in_housings": True}
+    read = read_session(result.path)
+    # The demo ran 5 trials of the pop-out task.
+    assert len(read.trials["trial_id"]) == 5
+    types = list(read.task_events["event_type"])
+    assert types.count("RUN_START") == types.count("RUN_END") == len(read.runs["run_number"])
