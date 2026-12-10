@@ -92,3 +92,46 @@ def test_a_wl_xcon_demo_lands_and_builds_marked_a_demo(daemon_module, prefix, tm
     assert len(read.trials["trial_id"]) == 5
     types = list(read.task_events["event_type"])
     assert types.count("RUN_START") == types.count("RUN_END") == len(read.runs["run_number"])
+
+
+def test_a_wl_xcon_demo_with_eye_codes_pairs_its_holds_and_refuses_one_place(daemon_module, prefix,
+                                                                             tmp_path_factory):
+    """wl-xcon's eye codes end to end (its main from 57c99ec9): each hold's
+    TARGET_POSITION, FIXATION_ACQUIRED and FIXATION_END reach the file, and
+    calibration pairs the holds but refuses a fit from one place, saying the
+    targets coincide. A 9-point calibration block will test the fit
+    (tests/fixtures/xcon/PROVENANCE.md)."""
+    from tests.schema.test_eye_populate import _land
+    from wl_xpreproc.nwb.build import build
+    from wl_xpreproc.nwb.read import read_identity, read_session
+    from wl_xpreproc.nwb.read_layouts.declared import findings, load
+    from wl_xpreproc.schema import eye
+    from wl_xpreproc.synth.graft import GRAFT_RECIPE, graft, subject_of
+    from wl_xpreproc.synth.recipe import SessionRecipe
+
+    source, session = FIXTURES / "demo-testmonk-eyecodes" / "xcon", new_animal().session()
+    recipe = SessionRecipe.model_validate(
+        {**GRAFT_RECIPE.model_dump(), "subject": subject_of(source), "session_id": session.session_id})
+    root = tmp_path_factory.mktemp("graft-eyecodes")
+    graft(source, root, recipe)
+    key = _land(root, recipe, session.session_datetime, acquisition_systems=recipe.systems)
+    daemon_module.run_once(prefix=prefix)
+
+    for side in ("left", "right"):
+        row = (eye.EyeCalibration & {**key, "eye": side}).fetch1()
+        assert row["calibration_source"] == "refused", row
+        assert "coincident" in row["reason"] and "affine" in row["reason"], row["reason"]
+
+    _position_each_probe(daemon_module, prefix, key)
+    result = build(_canonical(daemon_module, prefix, key, f"{key['subject']}-e1", []),
+                   tmp_path_factory.mktemp("graft-eyecodes-nwb"))
+    assert result.status == "written", (result.reason, result.findings)
+    assert findings(result.path, load(1)) == []
+    assert read_identity(result.path).demo is not None
+    read = read_session(result.path)
+    assert len(read.trials["trial_id"]) == 8
+    types = list(read.task_events["event_type"])
+    codes = [int(code) for code in read.task_events["code"]]
+    # TaskEvent's 256 and 257 are wl-xtasks' to name (ADR-0007), so the file
+    # carries them as CODE_256 and CODE_257, each with its code.
+    assert types.count("TARGET_POSITION") == codes.count(256) == codes.count(257) == 8
