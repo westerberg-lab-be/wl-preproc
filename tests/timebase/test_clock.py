@@ -761,6 +761,20 @@ def test_lab_time_needs_the_rigs_own_record(tmp_path):
         choose(session_dir, "pico")
 
 
+def test_a_rig_record_naming_the_animals_folder_spelling_keeps_lab_time(tmp_path):
+    """wl-xcon's `config.json` names the folder (`Pico`), the same animal as
+    the ID `pico` (`contracts/animals.py`); an exact compare left the session
+    with no clock (the final review of fix/subject-case-and-minors, I1)."""
+    import json
+
+    from wl_xpreproc.timebase.clock import choose
+
+    session_dir = _lab_session(tmp_path)
+    config = session_dir / "xcon" / "config.json"
+    config.write_text(json.dumps({**json.loads(config.read_text()), "subject": "Pico"}), encoding="utf-8")
+    assert choose(session_dir, "pico").source == "lab"
+
+
 def test_a_sync_box_that_holds_every_run_stays_the_clock_beside_the_lab_files(tmp_path):
     from wl_xpreproc.timebase.clock import choose
 

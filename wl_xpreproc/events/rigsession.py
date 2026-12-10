@@ -31,6 +31,7 @@ import json
 import math
 from pathlib import Path
 
+from wl_xpreproc.contracts.animals import same_animal
 from wl_xpreproc.contracts.paths import XCON_DIRNAME
 from wl_xpreproc.events.rigruns import CONFIG_NAME
 
@@ -204,7 +205,7 @@ def read_rig_session(session_dir: Path, subject: str) -> RigSession | None:
         problems.append(f"{CONFIG_NAME}: not a JSON object")
         config = {}
     recorded = config.get("subject")
-    if recorded is not None and recorded != subject:
+    if recorded is not None and not (isinstance(recorded, str) and same_animal(recorded, subject)):
         return RigSession(kind=None, calibration=None, warnings=(), of_this_session=False, problems=(
             f"{CONFIG_NAME} names subject {recorded!r}, not {subject!r}, so its kind, calibration and warnings "
             "are not this session's",))

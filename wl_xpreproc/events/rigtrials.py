@@ -12,7 +12,8 @@ settings it actually ran with.
 **Read, never repaired.** A line that is not a JSON object with those fields is
 reported as a problem, by line number, and left out; nothing is guessed. Two
 animals routinely share one day's session directory, so the record carries the
-subject on every line and only this subject's lines are kept.
+subject on every line and only this subject's lines are kept: a line naming the
+animal's folder spelling (`Ziggy`) is this animal's (`contracts/animals.py`).
 
 **Each line is keyed by its `trial_number`** (design spec
 `2026-10-01-runs-and-trials-design.md` section 3.1). Since wl-xcon's slice
@@ -52,6 +53,7 @@ import dataclasses
 import json
 from pathlib import Path
 
+from wl_xpreproc.contracts.animals import same_animal
 from wl_xpreproc.contracts.paths import XCON_DIRNAME
 from wl_xpreproc.events.rigfields import (
     BOOLEAN,
@@ -331,7 +333,7 @@ def read_rig_trials(session_dir: Path, subject: str) -> RigRecord | None:
         if not isinstance(row["index"], int) or isinstance(row["index"], bool) or not isinstance(row["params"], dict):
             problems.append(f"line {number_of_line}: index is not an integer or params is not an object")
             continue
-        if row["subject"] != subject:
+        if not (isinstance(row["subject"], str) and same_animal(row["subject"], subject)):
             continue
         if "trial_number" in row:
             number = row["trial_number"]

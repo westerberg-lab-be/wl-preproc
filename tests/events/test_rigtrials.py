@@ -33,6 +33,13 @@ def test_each_line_is_one_of_this_subjects_trials(tmp_path):
     assert record.problems == ()
 
 
+def test_a_line_naming_the_animals_folder_spelling_is_kept(tmp_path):
+    from wl_xpreproc.events.rigtrials import read_rig_trials
+
+    record = read_rig_trials(_record(tmp_path, [_line(0, subject="Pico"), _line(1, subject="Other")]), "pico")
+    assert [trial.index for trial in record.trials] == [0]
+
+
 def test_a_bad_line_is_reported_by_number_and_left_out(tmp_path):
     from wl_xpreproc.events.rigtrials import read_rig_trials
 

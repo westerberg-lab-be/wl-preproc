@@ -76,6 +76,15 @@ def test_a_record_of_another_animal_is_not_read(tmp_path):
     assert len(record.problems) == 1 and "'other'" in record.problems[0]
 
 
+def test_a_record_naming_the_animals_folder_spelling_is_read(tmp_path):
+    """wl-xcon's `config.json` names the animal's folder (`Ziggy`), and the
+    ID that lands is that lowercased (`ziggy`): the same animal."""
+    from wl_xpreproc.events.rigruns import read_rig_runs
+
+    record = read_rig_runs(_record(tmp_path, [_start(0, "rf_map")], config={"subject": "Pico"}), "pico")
+    assert len(record.runs) == 1 and record.problems == ()
+
+
 def test_a_session_without_a_record_has_none(tmp_path):
     from wl_xpreproc.events.rigruns import read_rig_runs
 

@@ -37,6 +37,7 @@ from types import MappingProxyType
 # sync box's wall clock; read from here by `nwb/gather.py` too.
 from wl_sync.clock import BARCODE_EPOCH
 
+from wl_xpreproc.contracts.animals import same_animal
 from wl_xpreproc.contracts.events import DecodedEvent, decode_stream
 from wl_xpreproc.contracts.paths import XCON_DIRNAME
 from wl_xpreproc.events import rigruns, rigtrials
@@ -119,7 +120,9 @@ REASON_WIDTH = 255
 # rather than reused (the final review's I2). Bump it whenever `choose`, or
 # anything it reads a session through (`timebase/holding.py`, the NI's
 # reader, the sync box's), changes which clock it chooses or why.
-CHOICE_RULES = "lab-time"
+# "+animal-id" (2026-12-09): a rig record naming the animal's folder spelling
+# is this animal's (`contracts/animals.py`), here and in `rigruns`/`rigtrials`.
+CHOICE_RULES = "lab-time+animal-id"
 
 
 def clipped(reason: str, width: int = REASON_WIDTH) -> str:
@@ -232,12 +235,16 @@ def _no_clock(session_dir: Path, why: str, because: str, *, no_ni: bool) -> NoCl
 
 def _rig_record_of_this_animal(session_dir: Path, subject: str) -> bool:
     """A `config.json` naming this animal, or naming none (amendment 21: a
-    lab-time session has its own rig record)."""
+    lab-time session has its own rig record). It names the animal's folder
+    (`Ziggy`), the same animal as its ID (`ziggy`): `contracts/animals.py`."""
     try:
         config = json.loads((session_dir / XCON_DIRNAME / rigruns.CONFIG_NAME).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return isinstance(config, dict) and config.get("subject", subject) == subject
+    if not isinstance(config, dict):
+        return False
+    recorded = config.get("subject", subject)
+    return isinstance(recorded, str) and same_animal(recorded, subject)
 
 
 def unplaced_devices(session_dir: Path) -> list[str]:

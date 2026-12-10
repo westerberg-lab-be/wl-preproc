@@ -187,7 +187,7 @@ class ValidityMask:
       `feature_lost`, `out_of_region`, `too_fast`, `frame_gap` and
       `non_finite` are counted BEFORE `_dilate` grows every rejected
       region: the halo dilation adds belongs to no one criterion, nor do
-      the blink pads (`_blink_pads`), and attributing either to whichever
+      the blink pads (`blink_pads`), and attributing either to whichever
       criterion it happens to surround would be an invention. `short_epoch`
       can only be counted after, because dilation is what creates most of
       the short epochs it drops. So they
@@ -310,7 +310,7 @@ def validity_labels(
     # the margin sits inside a pad rather than adding to it, and before
     # `short_epoch`, so a fragment stranded between two pads is dropped as
     # any short epoch is (design spec `2026-10-11-blink-padding-design.md`).
-    pads = _blink_pads(
+    pads = blink_pads(
         blink,
         round(params.blink_pad_before_ms * fs_hz / 1000.0),
         round(params.blink_pad_after_ms * fs_hz / 1000.0),
@@ -481,7 +481,7 @@ def _fraction(mask: np.ndarray) -> float:
     return float(mask.mean()) if mask.size else 0.0
 
 
-def _blink_pads(blink: np.ndarray, before: int, after: int) -> np.ndarray:
+def blink_pads(blink: np.ndarray, before: int, after: int) -> np.ndarray:
     """`before` samples ahead of each run of `blink` and `after` samples
     behind it, the run itself excluded: it keeps its own label. Pads that
     meet make one stretch."""

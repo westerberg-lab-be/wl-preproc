@@ -70,6 +70,14 @@ def test_a_graft_under_another_animal_is_refused(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_a_graft_under_the_records_id_is_its_own_animal(tmp_path):
+    """A record naming its folder spelling lands under its ID."""
+    from wl_xpreproc.synth.graft import graft
+
+    graft(FIXTURES / "fuzz-mqar0dl2" / "xcon", tmp_path, _as("a"))
+    assert list(tmp_path.iterdir())
+
+
 @pytest.fixture(scope="module")
 def grafted(tmp_path_factory):
     from wl_xpreproc.synth.graft import graft

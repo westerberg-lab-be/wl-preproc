@@ -357,9 +357,9 @@ def read_online_map(path: str | Path | None) -> OnlineCalibration | None:
     absent (HANDOVER-wl-expcontroller.md Ask 1). Both were anticipated
     exactly here: `CalibrationSource.ONLINE`'s own docstring already said
     "whatever replaces MonkeyLogic will also save a calibration", and
-    `schema/eye.py::_find_xcon_log`'s docstring already reserved
-    "this is where the second glob goes, and nothing above it changes" for
-    the day a second reader existed.
+    `schema/eye.py::_find_xcon_log` already had a place for a second
+    reader. It now reads wl-xcon's map by its pinned name,
+    `xcon/eye_calibration.yaml` (2026-12-08).
 
     **Returns `OnlineCalibration | None`, not `CalibrationMap | None`.**
     Review round 1 corrected an earlier version of this function (and this

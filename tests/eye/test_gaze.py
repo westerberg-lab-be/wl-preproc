@@ -186,3 +186,26 @@ def test_a_hold_with_no_loss_is_its_plain_mean():
 
     np.testing.assert_array_equal(hold_point(trace, measured_rows(_loss(50), 25, 40), 10, 39),
                                   trace[10:40].mean(axis=0))
+
+
+def test_a_holds_inputs_are_one_pass_over_the_file(tmp_path, monkeypatch):
+    """The trace and its measured rows come from one parse of the file: the
+    loss rule's seven columns hold the four the Purkinje vector needs (the
+    final review of fix/calibration-valid-frames, minor 3: a second parse
+    cost about 2.5 s per eye on a real recording)."""
+    import shutil
+
+    from wl_xpreproc.eye import ohdpi
+    from wl_xpreproc.eye.gaze import hold_inputs
+
+    path = tmp_path / "fresh.txt"
+    shutil.copyfile(FIXTURE, path)
+    passes = []
+    parse = ohdpi._parse_columns
+    monkeypatch.setattr(ohdpi, "_parse_columns", lambda p, names: passes.append(list(names)) or parse(p, names))
+
+    trace, measured = hold_inputs(path, "Left", 2, 3)
+
+    assert len(passes) == 1
+    assert trace.shape == (measured.shape[0], 2)
+    np.testing.assert_array_equal(trace, purkinje_vector(path, "Left"))
