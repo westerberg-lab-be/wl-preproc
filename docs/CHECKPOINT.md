@@ -1,6 +1,19 @@
 # Where this build actually is
 
-**Last updated 2026-12-09**, describing `main` at `17db07a`: the merge of `fix/calibration-valid-frames`, after
+**Last updated 2026-12-10**, describing `main` at `ab4f292`: the merge of `test/xcon-demo`, after `04acc57`
+(`fix/subject-case-and-minors`).
+- **wl-xcon's subject read as its animal ID:** `config.json` and `trials.jsonl` name the animal's folder (`Ziggy`);
+  `contracts/animals.py::same_animal` reads it as the ID (`ziggy`), A to Z lowercased as wl-xcon's `animal_id` does,
+  in the run, session and trial readers, the graft and the lab-time clock (`CHOICE_RULES` is `lab-time+animal-id`),
+  until wl-xcon's XC-356 puts the ID in the manifest. With it, the calibration review's five minors, one parse of each
+  ohDPI file per eye among them (`handoffs/2026-12-08-calibration-valid-frames.md`).
+- **A real wl-xcon demo is an end-to-end test:** `tests/fixtures/xcon/demo-testmonk` (wl-xcon XC-639's `testmonk`)
+  lands, builds and is marked a demo (`tests/schema/test_nwb_graft.py`).
+- CI on `04acc57` and `ab4f292` is green on both interpreters (`gh run view 48495826141`, `48536760341`).
+- Next: `GAZE_CALIBRATION_TASK_CODE` once wl-xtasks allocates it; wl-xcon's demos with eye codes (central, then its
+  9-point calibration block) as end-to-end tests; one parse per file in the detect stage and EyeQuality.
+
+**Before that, `17db07a`**: the merge of `fix/calibration-valid-frames`, after
 `4fd7715` (`fix/frozen-nwb-committed`) and `f2cec1a` (`feat/nwb-reader`).
 - **The NWB reader wl-xeval reads with** (its ask P1; `handoffs/2026-12-08-nwb-reader.md`): `nwb/read.py`, layout 1,
   and nine frozen test files under `docs/fixtures/nwb/v1`. CI on `f2cec1a` failed because `.gitignore`'s `*.nwb` had
