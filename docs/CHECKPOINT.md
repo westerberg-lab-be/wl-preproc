@@ -1,6 +1,13 @@
 # Where this build actually is
 
-**Last updated 2026-12-11**, describing `main` at `7dc04bd`: the merge of `test/xcon-eyecode-demo`. wl-xcon's eye
+**Last updated 2026-12-11**, describing `main` at `c8c88b8`: the merge of `fix/scaling-timer-gc`. The scaling
+tests' timer (`tests/scaling/_bounds.py`) times with the garbage collector off, as `timeit` does, after a collection
+read the conjunction's ratio 6.02 against 6 on CI's 3.13 (`docs/learnings.md`). CI read off `c8c88b8` is green on
+both interpreters (`gh run view 48757456740`). Next: `GAZE_CALIBRATION_TASK_CODE` once wl-xtasks allocates it;
+wl-xcon's 9-point calibration-block demo, to test the fit end to end; one parse per file in the detect stage and
+EyeQuality.
+
+**Before that, `7dc04bd`**: the merge of `test/xcon-eyecode-demo`. wl-xcon's eye
 codes end to end, from a real demo at wl-xcon main `a5f1b819` (`tests/fixtures/xcon/demo-testmonk-eyecodes`): each
 eye's calibration pairs the 8 holds and refuses the fit as coincident targets, all at the centre, and the file carries
 8 of each code (256 and 257 as `CODE_256`/`CODE_257`, by ADR-0007). CI read off `7dc04bd` is green on both

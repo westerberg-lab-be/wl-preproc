@@ -388,8 +388,9 @@ status:
   # Was `5e4ec99` until the calibration fix's merge `17db07a` on 2026-12-09.
   # Was `17db07a` until the wl-xcon demo test's merge `ab4f292` on 2026-12-10.
   # Was `ab4f292` until the eye-code demo test's merge `7dc04bd` on 2026-12-11.
+  # Was `7dc04bd` until the scaling timer's merge `c8c88b8` on 2026-12-11.
   # Quoted: an all-digit SHA is otherwise read by YAML as an integer.
-  describes: "7dc04bd"
+  describes: "c8c88b8"
 
 learnings:
   - at: docs/learnings.md
