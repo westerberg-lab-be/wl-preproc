@@ -1,6 +1,15 @@
 # Where this build actually is
 
-**Last updated 2026-12-10**, describing `main` at `ab4f292`: the merge of `test/xcon-demo`, after `04acc57`
+**Last updated 2026-12-11**, describing `main` at `7dc04bd`: the merge of `test/xcon-eyecode-demo`. wl-xcon's eye
+codes end to end, from a real demo at wl-xcon main `a5f1b819` (`tests/fixtures/xcon/demo-testmonk-eyecodes`): each
+eye's calibration pairs the 8 holds and refuses the fit as coincident targets, all at the centre, and the file carries
+8 of each code (256 and 257 as `CODE_256`/`CODE_257`, by ADR-0007). CI read off `7dc04bd` is green on both
+interpreters after one rerun (`gh run view 48648506378`, attempt 2): attempt 1's 3.13 job read the conjunction's
+scaling ratio 6.02 against 6, timing noise that `fix/scaling-timer-gc` removes by timing with the garbage collector
+off. Next: that fix; `GAZE_CALIBRATION_TASK_CODE` once wl-xtasks allocates it; wl-xcon's 9-point calibration-block
+demo, to test the fit end to end.
+
+**Before that, `ab4f292`**: the merge of `test/xcon-demo`, after `04acc57`
 (`fix/subject-case-and-minors`).
 - **wl-xcon's subject read as its animal ID:** `config.json` and `trials.jsonl` name the animal's folder (`Ziggy`);
   `contracts/animals.py::same_animal` reads it as the ID (`ziggy`), A to Z lowercased as wl-xcon's `animal_id` does,
